@@ -131,7 +131,7 @@ def functions():
        # another height: the seat first stops gliding, and jumps a tick later (the client hears of a move before it hears of the gliding)
        when('m_==mode',calc('pend=0')),when('m_!=mode and pend==1',calc('snapc=1;pend=0;q=min(m_,mode);t=max(m_,mode);mode=m_'),when('q!=1 or t!=4',calc('cx=x;cz=z;cy=y;ax1=x;az1=z;ay1=y'))),when('m_!=mode and pend==0 and snapc==0',calc('pend=1'),f'data modify entity {SEAT} teleport_duration set value 0'),
        # first person: from the eyes of the body, also on the seat of a car (its own seat, not the middle of the car) and in the water
-       when('m_==2 or m_==5',calc('cx=x;cz=z;cy=y;ax1=x;az1=z;ay1=y;cd=15900-crouch*42//100;t=1200+swm*56//100'),when('st==1',calc('cx=bx_;cz=bz_;t=150;cd=13250'),when('vk>6',calc('t=4900;cd=16050')),when('vk==9',calc('t=1500;cd=14600'))),calc('cx+=hx*(t//10)//1000;cz+=hz*(t//10)//1000')),
+       when('m_==2 or m_==5',calc('cx=x;cz=z;cy=y;ax1=x;az1=z;ay1=y;cd=15900-crouch*42//100;t=1200+swm*56//100+crouch*14//100'),when('st==1',calc('cx=bx_;cz=bz_;t=150;cd=13250'),when('vk>6',calc('t=4900;cd=16050')),when('vk==9',calc('t=1500;cd=14600'))),calc('cx+=hx*(t//10)//1000;cz+=hz*(t//10)//1000')),
        calc('gx=cx;gz=cz'),'function ultra:ground',calc('sy=cy+cd-gh-637'),*[when(f'mode=={m}',calc(f'sy-={o}')) for m,o in OFF.items()],when('slot>0',when('mode!=3',calc('sy+=1000000+slot*640000')),when('mode==3',calc('sy+=3680000+slot*400000'))),f'execute as {SEAT} run function ultra:seat',when('snapc==0 and pend==0 and snapq==1',f'data modify entity {SEAT} teleport_duration set value 2'),when('snapc==1',calc('snapq=1')),when('snapc==0 and pend==0',calc('snapq=0')),
        # what follows the player everywhere
        f'execute store result score #fy v run data get entity {SEAT} Pos[1] 100','function ultra:far/go',calc('t=now%20'),when('t==0',f'execute at {SEAT} run tp {FAR} ~ ~-200 ~',f'execute at {SEAT} run tp {SKIN} ~ -95 ~'),when('live>1','function ultra:ghost'))
@@ -161,7 +161,7 @@ def functions():
     # stamps count to 256, so a finished move is taken away before its stamp comes round again
     word=lambda i,n='':f'execute store result entity {BUS[i]} item.components."minecraft:custom_model_data".colors[0] int 1 run scoreboard players get #w{i} v'
     fn('words',calc('quiet=40;w0=combo*256+acts;w1=pw*256+lands'),word(0),word(1));fn('quiet',calc('pw=0;w0=0;w1=0;quiet=0'),word(0),word(1))
-    fn('ear',calc('t=ex-cx;s_=ez-cz;u_=ey-cy'),*[f'execute store result storage ultra:g {k} double 0.0001 run scoreboard players get #{n} v' for k,n in(('x','t'),('y','u_'),('z','s_'))],'function ultra:ear2 with storage ultra:g')
+    fn('ear',calc('ea_=ex-cx;s_=ez-cz;u_=ey-cy'),*[f'execute store result storage ultra:g {k} double 0.0001 run scoreboard players get #{n} v' for k,n in(('x','ea_'),('y','u_'),('z','s_'))],'function ultra:ear2 with storage ultra:g')
     fn('ear2',f'$execute at {SEAT} positioned ~$(x) ~$(y) ~$(z) run tp {props.EAR} ~ ~ ~')
     world.functions(fn);world.far(fn);game.functions(fn,word);multi.functions(fn,game.sound);multi.split(F);multi.swap(F)
     F['load']=[x for l in F['load'] for x in([l] if l!='#CONST' else [])]+[f'scoreboard players set #c{k} {o} {k}' for o in('v','w') for k in sorted(mc.CONST)]+['scoreboard players set #zero v 0']

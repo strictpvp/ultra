@@ -379,7 +379,7 @@ def functions(fn,word):
     # ======================================================= people
     mo=lambda n:[calc(f'mo={ID[n]}'),'function ultra:npc/mo']
     fn('npc/mo',when('s.nm==mo','return 0'),calc('s.nl=s.nm;s.nm=mo;s.mt=now%256'),'function ultra:npc/tint')
-    fn('npc/tint',calc('t=(max(s.nm,0)+max(s.nl,0)*16)*65536+s.mt*256+s.nk+s.ng*128'),col)
+    fn('npc/tint',calc('tnt_=(max(s.nm,0)+max(s.nl,0)*16)*65536+s.mt*256+s.nk+s.ng*128'),col.replace('#t v','#tnt_ v'))
     fn('npc/put',g('x','@s u.nx',XZ,'double'),g('z','@s u.nz',XZ,'double'),g('r','@s u.nh',.01,'double'),*low('s.ny'),'function ultra:npc/put_ with storage ultra:g')
     fn('npc/put_','$tp @s $(x) $(y) $(z) $(r) 0')
     fn('npc/face',calc('dx=x-s.nx;dz=z-s.nz'),'function ultra:dir',calc('s.nh=dh'))
@@ -524,7 +524,7 @@ def functions(fn,word):
        # where to, how fast
        calc('ex=s.tx-s.nx;ez=s.tz-s.nz;l=max(abs(ex),abs(ez))+min(abs(ex),abs(ez))*4//10'),when('l<100000','function ultra:pol/next',calc('ex=s.tx-s.nx;ez=s.tz-s.nz;l=max(abs(ex),abs(ez))+min(abs(ex),abs(ez))*4//10')),calc('goal=min(5600+l//20,15500);jn_=17000'),when('s.wa>0',calc('jn_=-19000')),
        calc('q=max(l,1);t=ex*jn_//q;ex-=ez*jn_//q;ez+=t'),
-       when('s.n4==1',calc('ex=ax+vx*8;ez=az+vz*8;goal=15500'),when('st!=1',calc('ex=ax;ez=az;goal=clamp((d-120000)//18,0,15500)'))),when('dead==1',calc('goal=0')),calc('dx=ex;dz=ez'),'function ultra:dir',calc('ang_=(dh-s.nh+18000)%36000-18000;t=abs(ang_)'),when('t>2600',calc('goal=min(goal,5200)')),when('t>6000',calc('goal=min(goal,2800)')),when('wall_==1 and s.nt<=0',calc('goal=min(goal,1200)')),'function ultra:pol/apart',
+       when('s.n4==1',calc('ax=x-s.nx;az=z-s.nz;ex=ax+vx*8;ez=az+vz*8;goal=15500'),when('st!=1',calc('ex=ax;ez=az;goal=clamp((d-120000)//18,0,15500)'))),when('dead==1',calc('goal=0')),calc('dx=ex;dz=ez'),'function ultra:dir',calc('ang_=(dh-s.nh+18000)%36000-18000;t=abs(ang_)'),when('t>2600',calc('goal=min(goal,5200)')),when('t>6000',calc('goal=min(goal,2800)')),when('wall_==1 and s.nt<=0',calc('goal=min(goal,1200)')),'function ultra:pol/apart',
        'function ultra:car/roll',
        when('goal>1500 and t<500',calc('s.ct+=1')),when('t>=500',calc('s.ct=max(s.ct-2,0)')),when('s.ct>24',calc('s.ct=0;s.nt=26;s.ah+=1'),'function ultra:pol/back',when('s.ah>3 and d>300000','return run function ultra:car/gone')),calc('t=(now+s.slot)%4;s.bh=ang_'),when('t==0','function ultra:car/word'),calc('t=bl_'),'function ultra:car/put',
        when('d<240000 and st!=1 and s.nj==0 and s.cv<1800 and s.n4==1 and heat>0 and dead==0','function ultra:pol/out'),when('st==1 and d>300000',calc('s.nj=0')),when('heat>0 and d<1200000',calc('srd=min(srd,d)'),when('d<=srq+4000 and srn==0','function ultra:pol/siren')),when('d<130000 and dy<25000','function ultra:car/near'))
@@ -540,7 +540,7 @@ def functions(fn,word):
        when('ps<pf',calc('t=ps//2'),when('sd_<0',calc('t=-t')),calc('apx+=uz_*t//10000;apz-=ux_*t//10000')),when('ps>=pf',calc('t=pf//2'),when('f_<0',calc('t=-t')),calc('apx+=ux_*t//10000;apz+=uz_*t//10000')))
     fn('pol/back_','$execute store result score #i_ v run data get storage ultra:way rc[$(c)]')
     # the one beside the driver gets out on the right
-    fn('pol/out',calc('s.nj=1'),'execute if score #cops v matches 5.. run return 0',calc('sx=s.nx-uz_*17//10;sz=s.nz+ux_*17//10;sy=s.ny;sh=s.nh-9000;job=3;t=d'),'function ultra:pol/face','function ultra:npc/new','execute as @e[type=item_display,tag=u.npc,tag=!u.set] run function ultra:pol/set',calc('d=t;cops+=1'),near('block.iron_door.close',.6,1.2))
+    fn('pol/out',calc('s.nj=1'),'execute if score #cops v matches 5.. run return 0',calc('sx=s.nx-uz_*17//10;sz=s.nz+ux_*17//10;sy=s.ny;sh=s.nh-9000;job=3;dk_=d'),'function ultra:pol/face','function ultra:npc/new','execute as @e[type=item_display,tag=u.npc,tag=!u.set] run function ultra:pol/set',calc('d=dk_;cops+=1'),near('block.iron_door.close',.6,1.2))
     fn('pol/set','tag @s add u.set',calc('s.ns=6;s.nt=0;s.nf=12;s.nc=0;s.nw=0;s.tx=s.nx;s.tz=s.nz'))
     # up and down again within two seconds
     # up in seventeen ticks, down in thirty-three; every tick a short note into the end of the one before, so it is one gliding tone
