@@ -6,7 +6,7 @@ sys.path.append(str(Path(__file__).parent/'city'))
 import terrain as T
 W=Path(__file__).parent/'city/work';C,U=[dict(np.load(W/n)) for n in('city.npz','outer.npz')]
 C['paints'][11]=C['paints'][1];C['place_paint'][C['place_paint']==11]=4          # paint 11: a police car with its lamps on, white like the others
-SRC=T.SRC;FAR=96.;RT=128.;TX,TZ=40,30
+BARK=(.27,.32,.40);SRC=T.SRC;FAR=112.;RT=160.;TX,TZ=40,30
 def code(k,s):return T.CODE[k]+5*s                                                   # 0..9
 tx=lambda i:T.X0+64*i
 tz=lambda j:T.Z0+64*j
@@ -16,7 +16,7 @@ def shift(t):
 def weld(P,mat,tint):
     """Trunks bend a little at every joint; the rings above and below a joint are put together so that no sky shows between them."""
     P=P.copy();up=P[:,(0,3)].mean(1)-P[:,(1,2)].mean(1);L=np.linalg.norm(up,axis=1);w=np.linalg.norm(P[:,1]-P[:,2],axis=1)
-    f=np.nonzero((mat==5)&(np.abs(tint-(.42,.37,.33)).max(1)<.004)&(up[:,1]>.93*L)&(w>.05))[0];n=0
+    f=np.nonzero((mat==5)&(np.abs(tint-BARK).max(1)<.004)&(up[:,1]>.93*L)&(w>.05))[0];n=0
     if not len(f):return P
     T=P[f][:,(0,3)].reshape(-1,3);B=P[f][:,(1,2)].reshape(-1,3);cell={}
     for i,b in enumerate(B):cell.setdefault((int(b[0]//1),int(b[2]//1)),[]).append(i)
@@ -54,6 +54,11 @@ def things():
         x=a[0]+11.4+2.7*[0,2,3,6,9,12][i]+(56 if [0,2,3,6,9,12][i]>8 else 0);o.append((((int(x)-T.X0)//64,(int(a[3])-T.Z0)//64),k,p,x,float(T.height(x,a[3]-4)),a[3]-4.,180.))
     for i in range(6):x=a[0]+30+i*12.;o.append((((int(x)-T.X0)//64,(int(a[3])+3-T.Z0)//64),'bench',0,x,float(T.height(x,a[3]-.2)),a[3]-.4,180.))
     for i in range(2):x=U['rest'][0]+9.8+i*1.2;z=U['rest'][1]+6-11.4;o.append((((int(x)-T.X0)//64,(int(z)-T.Z0)//64),'vending',0,x,float(T.height(x,z)),z,180.))
+    for x0,z0,t,v in[(U['rest'][0],U['rest'][1]+6,180,y)]+T.STATION:                        # the pumps of the filling stations
+        s=-1 if t else 1
+        for a_ in(-6,6):
+            for b_ in(-1.4,1.4):x,z=x0+a_*s,z0+b_*s;o.append((((int(x)-T.X0)//64,(int(z)-T.Z0)//64),'pump',0,x,v+.16,z,0.))
+    for i,(x,z,t) in enumerate(U['boat'].tolist()):o.append((((int(x)-T.X0)//64,(int(z)-T.Z0)//64),'boat',(2,5,8,3)[i%4],x,T.SEA-.45,z,t%360))
     return o
 THINGS=things();NAMES=U['names'].tolist();PUT=[(NAMES[int(a)],*map(float,q)) for a,*q in U['put']]
 BOXES=[tuple(b) for b in C['boxes']]                                                 # source solids: x0 z0 x1 z1 low high material camera

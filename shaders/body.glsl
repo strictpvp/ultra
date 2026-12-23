@@ -10,80 +10,61 @@ const float FULL[8]=float[8](12.,8.,12.,12.,4.8,4.8,8.2,8.2);
 const float ROUND=.32;
 vec3 qrot(vec4 q,vec3 v){return v+2.*cross(q.xyz,cross(q.xyz,v)+q.w*v);}
 vec2 halfs(int i){return i==0?vec2(4.,2.):i==1?vec2(4.):i<4&&slim?vec2(1.5,2.):vec2(2.);}
-float best;vec3 bm;                         // box coordinates of the nearest section: across, along, through
-void sect(int i,float n,float b,float s,vec2 e,float tw){
-    vec2 q=e*n+vec2(-e.y,e.x)*b;
-    if(abs(tw)>.002){float a=tw*clamp(s/FULL[i],0.,1.),c=cos(a),g=sin(a);q=vec2(c*q.x-g*q.y,g*q.x+c*q.y);}
-    vec2 h=halfs(i);float L=FULL[i]*.5;
-    vec3 d=abs(vec3(q.x,s-L,q.y))-vec3(h.x,L,h.y)+ROUND;
-    float v=length(max(d,0.))+min(max(d.x,max(d.y,d.z)),0.)-ROUND;
-    if(v<best){best=v;bm=vec3(q.x,s,q.y);}
-}
+vec3 bm;                                    // box coordinates of the nearest section: across, along, through
 vec4 back(int i){return vec4(-bQ[i].xyz,sqrt(max(0.,1.-dot(bQ[i].xyz,bQ[i].xyz))));}
-float local(int i,vec3 q){                  // q in the frame of the piece; leaves bm
-    best=1e9;
-    vec2 t=vec2(bA[i].w,bQ[i].w);float h=length(t);vec2 e=h>1e-4?t/h:vec2(0.,1.);
-    vec4 E=bE[i/2];float t2=i%2==0?E.x:E.z,tw=i%2==0?E.y:E.w;
-    float n=dot(q.xz,e),b=dot(q.xz,vec2(-e.y,e.x)),y=q.y;
-    if(LA0[i]==0.||h<.002&&abs(t2)<.002){sect(i,n,b,y,e,tw);return best;}
-    float l=LL0[i],A=LA0[i],s0=l;
-    if(y<l||h<.002)sect(i,n,b,min(y,h<.002?l+A:l),e,tw);
-    if(h>=.002){
-        float R=A/h;vec2 v=vec2(R-n,y-l);float w=atan(v.y,v.x);
-        if(w>0.&&w<h)sect(i,R-length(v),b,l+w*R,e,tw);
-        v=vec2(n-R*(1.-cos(h)),y-l-R*sin(h));n=cos(h)*v.x-sin(h)*v.y;y=sin(h)*v.x+cos(h)*v.y;
-    }else y-=l+A;
-    s0+=A;
-    if(LA1[i]==0.){if(y>0.)sect(i,n,b,s0+y,e,tw);return best;}
-    l=LL1[i];if(y>0.&&y<l)sect(i,n,b,s0+y,e,tw);
-    // second bend, in the same plane
-    float g=t2*(e.y<0.?-1.:1.);A=LA1[i];
-    if(abs(g)<.002){if(y>=l)sect(i,n,b,s0+y,e,tw);return best;}
-    float k=sign(g),R=A/abs(g);n*=k;vec2 v=vec2(R-n,y-l);float w=atan(v.y,v.x);g=abs(g);
-    if(w>0.&&w<g)sect(i,k*(R-length(v)),b,s0+l+w*R,e,tw);
-    v=vec2(n-R*(1.-cos(g)),y-l-R*sin(g));n=cos(g)*v.x-sin(g)*v.y;y=sin(g)*v.x+cos(g)*v.y;
-    if(y>0.)sect(i,k*n,b,s0+l+A+y,e,tw);
-    return best;
+// One piece at a time: load() works out everything that is the same for the whole ray, near() is the distance in its frame.
+int pi_;vec2 pe,ph;float ph_,pl_,pa_,pr_,pc_,ps_,pl2,pa2,pg_,pk_,pr2,pc2,ps2,ptw,pf_;bool pb1,pb2;
+void load(int i){
+    vec2 t=vec2(bA[i].w,bQ[i].w);ph_=length(t);pe=ph_>1e-4?t/ph_:vec2(0.,1.);vec4 E=bE[i/2];float t2=i%2==0?E.x:E.z;ptw=i%2==0?E.y:E.w;
+    pi_=i;ph=halfs(i);pf_=FULL[i];pl_=LL0[i];pa_=LA0[i];pb1=pa_>0.&&ph_>=.002;pr_=pa_/max(ph_,.002);pc_=cos(ph_);ps_=sin(ph_);
+    pl2=LL1[i];pa2=LA1[i];pg_=t2*(pe.y<0.?-1.:1.);pk_=pg_<0.?-1.:1.;pg_=abs(pg_);pb2=pa2>0.&&pg_>=.002;pr2=pa2/max(pg_,.002);pc2=cos(pg_);ps2=sin(pg_);
 }
-float piece(int i,vec3 p){return local(i,qrot(back(i),p-bA[i].xyz));}     // p relative to the feet
-int who;vec3 where_;bool noHead=false;
-bool near_[8]=bool[8](true,true,true,true,true,true,true,true);
-const float MID[8]=float[8](6.,4.,6.,6.,2.4,2.4,4.,4.);const float BALL[8]=float[8](9.4,8.,9.9,9.9,6.4,6.4,8.6,8.6);
-vec2 span(vec3 o,vec3 d){                   // stretch of a ray that can meet the body; pieces it misses are switched off
-    vec2 s=vec2(1e9,-1e9);
-    for(int i=0;i<8;i++){
-        if(i==1&&noHead){near_[i]=false;continue;}
-        vec4 Q=vec4(bQ[i].xyz,sqrt(max(0.,1.-dot(bQ[i].xyz,bQ[i].xyz))));vec3 c=o-bA[i].xyz-qrot(Q,vec3(0.,MID[i],0.));
-        float b=dot(c,d),q=b*b-dot(c,c)+BALL[i]*BALL[i];near_[i]=q>0.;if(q>0.){q=sqrt(q);near_[i]=q-b>0.;if(near_[i])s=vec2(min(s.x,-b-q),max(s.y,q-b));}
+float cm_,cn_,cs_;
+void cand(float n,float s){float m=abs(n)+max(0.,max(-s,s-pf_));if(m<cm_){cm_=m;cn_=n;cs_=s;}}      // the sections differ only in these two: the one closest to the middle line counts
+float near(vec3 q){
+    float n=dot(q.xz,pe),b=dot(q.xz,vec2(-pe.y,pe.x)),y=q.y;
+    if(!pb1&&!pb2){cn_=n;cs_=y;}
+    else{
+        cm_=1e9;float s0=pl_;
+        if(pb1){
+            if(y<pl_)cand(n,y);vec2 v=vec2(pr_-n,y-pl_);float w=atan(v.y,v.x);if(w>0.&&w<ph_)cand(pr_-length(v),pl_+w*pr_);
+            v=vec2(n-pr_*(1.-pc_),y-pl_-pr_*ps_);n=pc_*v.x-ps_*v.y;y=ps_*v.x+pc_*v.y;
+        }else{y-=pl_+pa_;if(y<=0.)cand(n,pl_+pa_+y);}
+        s0+=pa_;
+        if(!pb2){if(y>0.)cand(n,s0+y);}
+        else{
+            if(y>0.&&y<pl2)cand(n,s0+y);n*=pk_;vec2 v=vec2(pr2-n,y-pl2);float w=atan(v.y,v.x);if(w>0.&&w<pg_)cand(pk_*(pr2-length(v)),s0+pl2+w*pr2);
+            v=vec2(n-pr2*(1.-pc2),y-pl2-pr2*ps2);n=pc2*v.x-ps2*v.y;y=ps2*v.x+pc2*v.y;if(y>0.)cand(pk_*n,s0+pl2+pa2+y);
+        }
+        if(cm_>1e8){cn_=n;cs_=s0+y;}
     }
-    return s;
+    vec2 u=pe*cn_+vec2(-pe.y,pe.x)*b;if(abs(ptw)>.002){float a=ptw*clamp(cs_/pf_,0.,1.),c=cos(a),g=sin(a);u=vec2(c*u.x-g*u.y,g*u.x+c*u.y);}
+    float L=pf_*.5;vec3 d=abs(vec3(u.x,cs_-L,u.y))-vec3(ph.x,L,ph.y)+ROUND;bm=vec3(u.x,cs_,u.y);
+    return length(max(d,0.))+min(max(d.x,max(d.y,d.z)),0.)-ROUND;
 }
-void whole(){for(int i=0;i<8;i++)near_[i]=true;}
+int who;vec3 where_;bool noHead=false;int mask_=255;      // mask_: pieces that count at all
+const float MID[8]=float[8](6.,4.,6.,6.,2.4,2.4,4.,4.);const float BALL[8]=float[8](9.4,8.,9.9,9.9,6.4,6.4,8.6,8.6);
+vec2 ballAt(int i,vec3 o,vec3 d,float more,float wide){      // stretch of a ray in the ball round a piece, x>y when it passes by; the ball grows by more and, for a bundle of rays, with the way
+    vec3 c=o-bA[i].xyz-qrot(vec4(bQ[i].xyz,sqrt(max(0.,1.-dot(bQ[i].xyz,bQ[i].xyz)))),vec3(0.,MID[i],0.));float b=dot(c,d),R=BALL[i]+more+wide*(max(-b,0.)+BALL[i]),q=b*b-dot(c,c)+R*R;
+    if(q<=0.)return vec2(1.,-1.);q=sqrt(q);return vec2(max(-b-q,0.),q-b);
+}
+bool on_(int i){return (mask_>>i&1)>0&&!(i==1&&noHead);}
 float body(vec3 p,float lim){               // nearest piece; far pieces are skipped by their bounding ball
     float d=lim;who=-1;
     for(int i=0;i<8;i++){
-        if(!near_[i]||length(p-bA[i].xyz)-FULL[i]-(i==1?6.:4.7)>d)continue;
-        float v=piece(i,p);if(v<d){d=v;who=i;where_=bm;}
-    }
-    return d;
-}
-// Along a ray: the frames are worked out once, and a piece found far away waits until the ray may have come near it.
-vec3 rO[8],rD[8];float wait_[8];
-void aim(vec3 o,vec3 d){for(int i=0;i<8;i++)if(near_[i]){vec4 Q=back(i);rO[i]=qrot(Q,o-bA[i].xyz);rD[i]=qrot(Q,d);wait_[i]=-1e9;}}
-float along(float t,float lim){             // body(o+d*t,lim)
-    float d=lim;who=-1;
-    for(int i=0;i<8;i++){
-        if(!near_[i]||wait_[i]-t>d)continue;
-        vec3 q=rO[i]+rD[i]*t;float v=length(q)-FULL[i]-(i==1?6.:4.7);if(v<=d){v=local(i,q);if(v<d){d=v;who=i;where_=bm;}}
-        wait_[i]=t+v*.94;
+        if(!on_(i)||length(p-bA[i].xyz)-FULL[i]-(i==1?6.:4.7)>d)continue;
+        load(i);float v=near(qrot(back(i),p-bA[i].xyz));if(v<d){d=v;who=i;where_=bm;}
     }
     return d;
 }
 float bodySoft(vec3 p,vec3 l,float k){      // light that gets past the body, p in pixels
-    vec2 e=span(p,l);if(e.x>e.y){whole();return 1.;}
-    float t=max(1.2,e.x-6.),r=1.;aim(p,l);
-    for(int i=0;i<10;i++){float d=along(t,9.);r=min(r,k*d/t+.0);if(r<.01)break;t+=clamp(d,.9,7.);if(t>min(46.,e.y+8.))break;}
-    whole();return smoothstep(0.,1.,r);
+    float r=1.;
+    for(int i=0;i<8;i++){
+        if(!on_(i))continue;vec2 e=ballAt(i,p,l,1.5,0.);float t=max(1.2,e.x-1.);if(t>e.y||t>46.)continue;
+        load(i);vec4 Q=back(i);vec3 o=qrot(Q,p-bA[i].xyz),d=qrot(Q,l);
+        for(int j=0;j<9;j++){float v=near(o+d*t);r=min(r,k*v/t);if(r<.01)return 0.;t+=clamp(v,.9,7.);if(t>e.y)break;}
+    }
+    return smoothstep(0.,1.,r);
 }
 // --- skin
 const ivec2 BASE[8]=ivec2[8](ivec2(16,16),ivec2(0,0),ivec2(32,48),ivec2(40,16),ivec2(16,48),ivec2(0,16),ivec2(16,48),ivec2(0,16));

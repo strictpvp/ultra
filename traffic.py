@@ -9,7 +9,7 @@ def resample(p,step,closed=True):
     if closed:p=np.vstack([p,p[:1]])
     l=np.r_[0,np.cumsum(np.hypot(*np.diff(p,axis=0).T))];n=max(int(round(l[-1]/step)),3);t=np.linspace(0,l[-1],n+1)[:n if closed else n+1];return np.stack([np.interp(t,l,p[:,k]) for k in(0,1)],1)
 def soften(p,s,closed=True):
-    k=int(3*s);w=np.exp(-.5*(np.arange(-k,k+1)/s)**2);w/=w.sum();q=np.pad(p,((k,k),(0,0)),mode='wrap' if closed else 'edge');return np.stack([np.convolve(q[:,i],w,'valid') for i in(0,1)],1)
+    k=int(3*s);w=np.exp(-.5*(np.arange(-k,k+1)/s)**2);w/=w.sum();q=np.pad(p,((k,k),(0,0)),mode='wrap' if closed else 'edge');return np.stack([np.convolve(q[:,i],w,'valid') for i in range(q.shape[1])],1)
 def tangent(p):d=np.roll(p,-1,0)-np.roll(p,1,0);return d/np.maximum(np.hypot(*d.T),1e-9)[:,None]
 # --- on foot, in the frame of the baked town
 def walks():
@@ -108,8 +108,23 @@ def roads():
     for i in range(80):
         for j in range(60):cell[i,j]=np.hypot(X[:,0]-T.X0-32*i-16,X[:,1]-T.Z0-32*j-16).argmin()
     return X,step,cell
+def parked():
+    """Whatever stands on the road for good: middle, direction, half length and half width."""
+    o=[]
+    for q in town.things():
+        if q[1] in town.CARS or q[1] in('moto','scooter'):a=np.radians(q[6]);h=town.HULL[q[1]];o.append((q[3],q[5],np.sin(a),np.cos(a),h[2],h[0]))
+    return np.array(o,float)
+def blocked(x,z,h,K,room=.45,half=.97):
+    """How far to the left a lane has to move at each of its points to pass what is parked in it."""
+    need=np.zeros(len(x));g=np.radians(h);fx,fz=-np.sin(g),np.cos(g)
+    for px,pz,sx,sz,l,w in K:
+        k=np.flatnonzero(np.hypot(x-px,z-pz)<9.)
+        if not len(k):continue
+        a,b=px-x[k],pz-z[k];al=a*fx[k]+b*fz[k];sd=-a*fz[k]+b*fx[k];c=np.abs(sx*fx[k]+sz*fz[k]);s=np.sqrt(np.maximum(1-c*c,0));d=half+room-(sd-l*s-w*c)
+        k,d=k[(np.abs(al)<l*c+w*s+2.6)&(sd>-w*c-l*s-half)&(d>0)],d[(np.abs(al)<l*c+w*s+2.6)&(sd>-w*c-l*s-half)&(d>0)];need[k]=np.maximum(need[k],d)
+    return need
 def drives():
-    R=T.RING.p[:-1];L=dict((n,P.p) for n,P in T.ROAD);o=[];MID.clear()
+    R=T.RING.p[:-1];L=dict((n,P.p) for n,P in T.ROAD);o=[];MID.clear();K=parked()
     def ring(a,b,sign):
         i,j=[int(np.argmin(np.hypot(*(R-np.array(q)).T))) for q in(a,b)];n=len(R);k=[(i+sign*m)%n for m in range((sign*(j-i))%n+1)];return R[k]
     def add(parts,both=True):
@@ -120,17 +135,20 @@ def drives():
         P=np.concatenate(P);O=np.array(O,float);V=np.array(V,float)
         for r in(0,1) if both else (0,):
             p,off,v=(P,O,V) if r==0 else (P[::-1],O[::-1],V[::-1]);k=np.r_[True,np.hypot(*np.diff(p,axis=0).T)>.3];p,off,v=p[k],off[k],v[k]
-            c=soften(p,3.2);t=tangent(c);f=soften(np.stack([off,v],1),6.);w=c+np.stack([-t[:,1],t[:,0]],1)*f[:,:1];w=soften(w,1.5)
+            c=soften(p,3.2);t=tangent(c);f=np.concatenate([soften(off[:,None],11.),soften(v[:,None],6.)],1);w=c+np.stack([-t[:,1],t[:,0]],1)*f[:,:1];w=soften(w,1.5)
             l=np.r_[0,np.cumsum(np.hypot(*np.diff(np.vstack([w,w[:1]]),axis=0).T))];n=int(round(l[-1]/4.));s=np.linspace(0,l[-1],n+1)[:n];W=np.vstack([w,w[:1]]);x,z=[np.interp(s,l,W[:,i]) for i in(0,1)];vv=np.interp(s,l,np.r_[f[:,1],f[0,1]])
             d=np.stack([np.roll(x,-1)-x,np.roll(z,-1)-z],1);h=yaw(*d.T);turn=np.abs((np.roll(h,-1)-h+180)%360-180);cap=np.sqrt(3.2/np.maximum(np.radians(turn)/4.,1e-3));vv=np.minimum(vv,np.maximum(cap,3.8))
             for _ in range(8):vv=np.minimum(vv,np.roll(vv,-1)+1.6)                    # slow down before a bend
-            m=(np.roll(d,1,0)+d)/2;h=yaw(*m.T);o.append(np.stack([x,z,T.height(x,z),h,vv],1))
-    def block(x0,z0,x1,z1,v=9.):add([([(x0,z0),(x1,z0)],1.8,v),([(x1,z0),(x1,z1)],1.8,v*.8),([(x1,z1),(x0,z1)],1.8,v),([(x0,z1),(x0,z0)],1.8,v*.8)])
+            m=(np.roll(d,1,0)+d)/2;h=yaw(*m.T);b=blocked(x,z,h,K);q=b.copy()
+            for k in(-2,-1,1,2):q=np.maximum(q,np.roll(b,k)*(1-.22*abs(k)))
+            q=np.minimum(soften(q[:,None],.6)[:,0],3.3);g=np.radians(h);x,z=x+np.cos(g)*q,z+np.sin(g)*q;vv=np.where(q>.5,np.minimum(vv,6.),vv);d=np.stack([np.roll(x,-1)-x,np.roll(z,-1)-z],1);m=(np.roll(d,1,0)+d)/2;h=yaw(*m.T);o.append(np.stack([x,z,T.height(x,z),h,vv],1))
+    def block(x0,z0,x1,z1,v=9.):l=lambda z:2.8 if z%64==0 else 1.8;add([([(x0,z0),(x1,z0)],l(z0),v),([(x1,z0),(x1,z1)],3.,v*.8),([(x1,z1),(x0,z1)],l(z1),v),([(x0,z1),(x0,z0)],3.,v*.8)])        # main streets 11 m wide, the crossing ones 12, back streets 7
     for a in((-192,-128,192,0),(-256,0,128,128),(-128,-128,256,128),(-192,-41.5,64,41.5),(0,86.5,256,169.5),(-256,-169.5,0,-86.5),(64,-41.5,192,128),(-128,41.5,0,169.5),(448,448,704,489.5),(512,406.5,640,448),(-832,-448,-576,-406.5),(-768,-489.5,-640,-448)):block(*a)
     E,W=(986.4,0),(-986.4,0);main=[(-304,0),(304,0)]
-    for s in(1,-1):add([(main,1.8,10.),(L['east'],1.8,14.),(ring(E,W,-s),5.4,20.),(L['west'][::-1],1.8,14.)])   # over the ring road, south or north of the town
-    add([([(192,192),(192,0)],1.8,8.),([(192,0),(304,0)],1.8,10.),(L['east'],1.8,14.),(ring(E,(986.4,380),-1),5.4,18.),(L['harbour east'][::-1],1.8,13.),([(752,448),(400,448)],1.8,10.),(L['harbour west'],1.8,13.)])
-    add([([(-192,-192),(-192,0)],1.8,8.),([(-192,0),(-304,0)],1.8,10.),(L['west'],1.8,14.),(ring(W,(-986.4,-380),-1),5.4,18.),(L['hill west'][::-1],1.8,13.),([(-880,-448),(-528,-448)],1.8,10.),(L['hill east'],1.8,13.)])
+    # the motorway has three lanes each way, their middles 2.7, 6.3 and 9.8 m from the middle of the road; the rounds run in the middle one, car/way moves the cars to the others
+    for s,u in((1,6.28),(-1,6.28)):add([(main,2.8,10.),(L['east'],2.8,14.),(ring(E,W,-s),u,19.5),(L['west'][::-1],2.8,14.)])   # over the ring road, south or north of the town
+    add([([(192,192),(192,0)],2.8,8.),([(192,0),(304,0)],2.8,10.),(L['east'],2.8,14.),(ring(E,(986.4,380),-1),6.28,18.5),(L['harbour east'][::-1],2.8,13.),([(752,448),(400,448)],2.8,10.),(L['harbour west'],2.8,13.)])
+    add([([(-192,-192),(-192,0)],2.8,8.),([(-192,0),(-304,0)],2.8,10.),(L['west'],2.8,14.),(ring(W,(-986.4,-380),-1),6.28,21.),(L['hill west'][::-1],2.8,13.),([(-880,-448),(-528,-448)],2.8,10.),(L['hill east'],2.8,13.)])
     return o
 def ways():
     f=Path(__file__);src=[f,f.parent/'city/work/city.npz',f.parent/'city/work/outer.npz',f.parent/'city/terrain.py']

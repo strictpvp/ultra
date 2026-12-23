@@ -255,17 +255,37 @@ def clips():
     drag=make(py=-3.2,pz=.4,pelvis=(16,24,38),chest=(20,14,20),head=(-12,-12,20),larm=(84,46,0,18),rarm=(50,40,8,60),lleg=(58,26,8,60,4),rleg=(70,6,6,82,6))
     trip=make(py=-4.6,pz=1.,pelvis=(44,10,30),chest=(24,4,10),head=(-22,0,0),larm=(88,18,4,14),rarm=(76,24,4,22),lleg=(46,10,6,72,14),rleg=(8,8,6,60,20));trip[K['py']]-=lowest(trip)[0]
     keyed('pulled',30,[(0,seat),(.34,drag),(.68,trip),(1,up)])
-    # ---- in the water, flat on the belly: breast stroke while moving, slow sculling at rest. The feet stand 1.15 m under the surface, so the body is lifted
-    def f(p,m):
-        q=lambda *k:float(curve(*k)(p));b=lambda *k:q(*[(t,k[0][1]+(v-k[0][1])*m) for t,v in k])
-        arm=(b((0,172),(.22,168),(.44,112),(.60,78),(.72,120),(.86,170)),b((0,5),(.22,14),(.40,72),(.56,46),(.68,8),(.86,4)),b((0,0),(.40,24),(.60,40),(.86,0)),b((0,6),(.24,12),(.46,62),(.62,128),(.74,70),(.88,8)))
-        leg=(b((0,-4),(.46,-2),(.64,46),(.76,40),(.90,-2)),b((0,3),(.46,4),(.64,26),(.78,34),(.92,4)),b((0,4),(.60,24),(.80,30),(.92,4)),b((0,6),(.46,10),(.64,116),(.74,96),(.88,8)),b((0,62),(.50,50),(.64,-8),(.78,6),(.92,60)))
-        return dict(py=4.3+.5*S(p-.40)*m,pz=-5.+.9*S(p-.62)*m,pelvis=(83-5*S(p-.38)*m,0,0),chest=(-6-12*max(S(p-.32),0)*m,0,0),head=(-42-14*max(S(p-.34),0)*m,0,0),lsh=(.9,.3),rsh=(.9,.3),larm=arm,rarm=arm,lleg=leg,rleg=leg)
-    pose('swim',36,lambda p:f(p,1.))
+    # ---- in the water: front crawl while moving, treading water at rest. The feet stand .98 m (16.7 px) under the surface
+    def f(p):
+        def arm(q):return (float(curve((0,170),(.16,164),(.34,112),(.52,44),(.64,2),(.70,-14),(.80,10),(.90,96),(.97,160))(q)),float(curve((0,4),(.18,16),(.36,26),(.54,18),(.66,16),(.74,44),(.82,72),(.90,66),(.97,16))(q)),0.,float(curve((0,8),(.16,14),(.36,68),(.52,58),(.66,14),(.76,62),(.86,84),(.94,40))(q)))
+        r=S(p-.02);kick=lambda q:(3+15*S(3*q),3,3,14-13*C(3*q-.12),62)
+        return dict(py=2.7+.25*S(2*p),pz=-5.,pelvis=(82,0,17*r),chest=(-5,0,17*r),head=(-24-6*S(2*p),0,-30*r+float(curve((0,0),(.62,0),(.74,-58),(.86,-52),(.98,0))(p+.5))),lsh=(.8+.7*S(p+.12),.3),rsh=(.8+.7*S(p+.62),.3),larm=arm(p),rarm=arm(p+.5),lleg=kick(p),rleg=kick(p+1/6))
+    pose('swim',48,f)
     def g(p):
-        w=S(p);z=S(p+.5);return dict(py=4.2+.25*S(2*p),pz=-4.6,pelvis=(70+1.5*S(2*p),1.5*w,2*w),chest=(-10,0,3*w),head=(-46,0,-3*w),lsh=(.6,.3),rsh=(.6,.3),larm=(112+16*w,40+14*C(p),20,34+10*w),rarm=(112+16*z,40-14*C(p),20,34+10*z),lleg=(10+20*w,7,6,34+20*C(p),48),rleg=(10+20*z,7,6,34-20*C(p),48))
-    pose('float',48,g)
+        w=S(p);z=S(p+.5);sc=lambda q:(58+5*C(2*q),34+24*S(2*q),18*C(2*q),46-10*S(2*q));leg=lambda q:(52+24*S(q),16+13*C(q),-8,74-34*C(q-.08),16+18*S(q))
+        return dict(px=.3*w,py=-5.9+.35*S(2*p),pz=-.8,pelvis=(17+2*S(2*p),1.2*w,3*w),chest=(3,0,2*w),head=(-15,0,-4*w),lsh=(1.1,.3),rsh=(1.1,.3),larm=sc(p),rarm=sc(p+.06),lleg=leg(p),rleg=leg(p+.5))
+    pose('float',60,g)
+    pose('slump',2,lambda p:dict(py=-5.6,pz=-.6,pelvis=(-4,0,6),chest=(46,6,-8),head=(34,10,-16),lsh=(.1,1.),rsh=(.1,.6)),lambda p:((2.6,10.2,4.4,18,6),(-2.6,10.8,4.4,24,6)),lambda p:(('l',(5.4,-7.4,5.6),25),('r',(-4.6,-9.2,3.0),25)))
+    # ---- up a ledge: hanging by the hands, pulling up with a foot on the wall, a foot on the edge, standing. CLIMB: how far the edge is above the feet and in front of the body, tick by tick; the server moves the player by the same table
+    F=[];hands={};N=len(CLIMB);end=make(py=-.5,pelvis=(3,0,-6),chest=(4,0,4),head=(0,0,2),larm=(6,10,8,24),rarm=(2,9,8,26));end=stand(end,'climb',(2.45,.5,0,0,9),(-2.75,-.9,0,0,16))
+    for i,(r,f) in enumerate(CLIMB):
+        g=lambda *q:float(curve(*q,loop=False)(i));up=e3(i,13,18);on=e3(i,17,24);lean=g((0,-3),(6,-9),(9,4),(12,32),(16,50),(20,34),(N-1,3))
+        v=make(py=g((0,1.),(4,.4),(11,-.4),(16,-2.6),(20,-2.4),(N-1,-.5)),pz=g((0,0),(11,-1.6),(16,-1.8),(N-1,0)),pelvis=(lean*.62,0,g((0,0),(9,6),(16,-10),(N-1,-6))),chest=(lean*.5,0,g((0,0),(9,-5),(16,8),(N-1,4))),head=(g((0,-12),(8,-10),(15,-34),(N-1,0)),0,0),lsh=(g((0,1.6),(8,.6),(12,.8),(18,.2),(N-1,0)),0),rsh=(g((0,1.6),(8,.6),(12,.8),(18,.2),(N-1,0)),0),larm=(6,10,8,24),rarm=(2,9,8,26))
+        l=(2.4,g((0,-1.6),(3,-.6),(7,f-1.6),(12,f-2.),(17,f-4.2),(20,f+.4),(23,1.),(N-1,.5)),g((0,-1.),(3,1.4),(8,4.6),(13,1.6),(17,r-2.),(20,r+2.6),(23,r+.8),(N-1,0)),g((0,50),(7,20),(13,46),(19,34),(N-1,0)),9)
+        q=(-2.7,g((0,-2.6),(5,-2.4),(9,f-2.6),(12,f-1.6),(15,f+3.),(17,f+4.),(20,f+3.8),(N-1,-.9)),g((0,-1.6),(5,.4),(9,4.5),(12,r-3.),(14,r+1.6),(16,r+.3),(17,r),(20,r),(N-1,0)),g((0,56),(9,40),(13,16),(16,0),(N-1,0)),12)
+        v=stand(v,'climb',l,q);P=solve(v);n=P['head'][0];Q=turn(v[K['prx']],v[K['prz']],v[K['pry']])@turn(v[K['cx']],v[K['cz']],v[K['cy']]);w=v.copy()
+        for s,x in(('l',5.2),('r',-5.2)):
+            T=Q.T@(A([x,r+1.3,f+1.2])-n)
+            w,e=reach(w,s,T,g((0,4),(10,34),(N-1,20)),start=(0.,-2.95,.15) if i==0 else hands[s],only=True);hands[s]=w[[K[s+m] for m in('ax','az','e')]].copy()
+            if DEBUG:print(i,s,'hand off',round(e,2),(w[[K[s+m] for m in('ax','az','e')]]/D).round(),'feet',[round(float(v) if 0 else float(np.linalg.norm(feet(w)[c][0]-A(u[:3])[[0,2,1]])),1) for c,u in(('l',l),('r',q))])
+        a=e3(i,14.5,21);J=[K[s+m] for s in 'lr' for m in('ax','az','ay','e')];v[J]=w[J]*(1-a)+end[J]*a;F.append(v*(1-on)+end*on if i==N-1 else v)
+    F=A(F)
+    for _ in range(2):F[1:-1]=(F[:-2]+2*F[1:-1]+F[2:])/4                         # the solvers' small jumps
+    out['climb']=(F,0)
     return out
+DEBUG=False
+CK=lambda N,*q:[float(curve(*q,loop=False)(i)) for i in range(N)]
+CLIMB=list(zip(CK(26,(0,30.5),(3,29.6),(12,14.),(17,6.),(22,1.),(25,0)),CK(26,(0,4.6),(12,3.4),(17,-.4),(22,-3.8),(25,-4.5))))
 def lowest(v):
     """How low the lowest corner of the body lies, and where its middle is (z)."""
     lo=1e9;m=[]
@@ -284,4 +304,4 @@ def check(c):
         J=[i for i,f in enumerate(FIELDS) if f[0]!='g' and f not in('px','py','pz') and f[1:] not in('sy','sz')];d=np.abs(np.diff(np.concatenate([F,F[:1]]) if s or n in('idle','crouch','skid','sit','drive','ride','lie','scared','talk','swim','float') else F,axis=0))[:,J];i,q=np.unravel_index(d.argmax(),d.shape)
         print(f'{n:9s} frames {len(F):3d} stride {s:5.1f}  standing foot off by {worst.get(n,[0,0])[0]:.2f}px, swinging {worst.get(n,[0,0])[1]:.2f}px  lowest sole {lo:6.2f}px  biggest step {d.max()/D:5.1f} deg ({FIELDS[J[q]]} at {i})')
 if __name__=='__main__':
-    c=clips();check(c);print({k:round(v[0],2) for k,v in worst.items() if 'hands' in k});np.savez('work/clips.npz',names=list(c),frames=[len(F) for F,_ in c.values()],stride=[s for _,s in c.values()],data=np.concatenate([F for F,_ in c.values()]))
+    c=clips();check(c);print({k:round(v[0],2) for k,v in worst.items() if 'hands' in k});np.savez('work/clips.npz',names=list(c),frames=[len(F) for F,_ in c.values()],stride=[s for _,s in c.values()],data=np.concatenate([F for F,_ in c.values()]),climb=np.array(CLIMB))

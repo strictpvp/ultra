@@ -9,7 +9,7 @@ def inc(m):
     return expand(p.read_text() if p.exists() else jar.read(f'assets/{ns}/shaders/include/{n}').decode())
 def expand(s):return re.sub(r'#include <([^>]+)>',inc,re.sub(r'(?m)^#version.*$','',s))
 for f in sorted(T.glob('assets/*/shaders/**/*.?sh')):
-    seen.clear();s='#version 330 core\n#extension GL_ARB_separate_shader_objects : enable\n#extension GL_ARB_shading_language_420pack : enable\n'+expand(f.read_text());o=Path(sys.argv[2])/('x.vert' if f.suffix=='.vsh' else 'x.frag');o.write_text(s)
+    seen.clear();s='#version 330 core\n#extension GL_ARB_separate_shader_objects : enable\n#extension GL_ARB_shading_language_420pack : enable\n'+expand(f.read_text()).replace('gl_VertexIndex','gl_VertexID');o=Path(sys.argv[2])/('x.vert' if f.suffix=='.vsh' else 'x.frag');o.write_text(s)
     r=subprocess.run(['glslangValidator',str(o)],capture_output=True,text=True);l=[x for x in r.stdout.split('\n') if 'ERROR' in x][:6];print(f.name,'ok' if not l else l)
     for x in l[:3]:
         k=re.search(r':(\d+):',x)

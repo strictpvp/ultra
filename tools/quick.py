@@ -2,12 +2,12 @@
 import sys,pickle,shutil,zipfile,time
 from pathlib import Path
 S=Path(__file__).parent;R=Path(__file__).resolve().parents[1];sys.path.insert(0,str(R));a=sys.argv[1:];sys.argv=['x']
-import build,world
+import pack as build,world
 K=S/'const.pkl';W=S/'mc/saves/U'
 if 'full' in a:
     st=build.street
     def f(s,u,m):o=st(s,u,m);pickle.dump((o,world.FARS),open(K,'wb'));return o
-    build.street=f;src=(R/'build.py').read_text();exec(compile(src[src.index("if __name__=='__main__':"):].replace("if __name__=='__main__':","if 1:"),'b','exec'),{**vars(build),'sys':sys})
+    build.street=f;src=(R/"pack.py").read_text();exec(compile(src[src.index("if __name__=='__main__':"):].replace("if __name__=='__main__':","if 1:"),'b','exec'),{**vars(build),'sys':sys})
 t=time.time()
 if 'd' in a:
     c,F=pickle.load(open(K,'rb'));world.FARS[:]=F;dp=W/'datapacks/ultra';shutil.rmtree(dp,ignore_errors=True);build.datapack(dp)
@@ -16,7 +16,7 @@ if 's' in a:
     c,F=pickle.load(open(K,'rb'))
     class Stop(Exception):pass
     class Sh:
-        a=None;n=0;rows=0;s=None
+        a=None;n=0;rows=0;s=None;room=0
         def __init__(s,*k):pass
         def quads(s,*k,**q):return build.np.zeros(1,int)
         def model(s,*k):return {}

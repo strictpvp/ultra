@@ -9,4 +9,4 @@ if fab:
             if p.exists():libs=[x for x in libs if f'/{a}/' not in str(x)]+[p]
             else:print('missing',p)
 W,H=open('size').read().split();cp=':'.join(map(str,[v/'26.3.jar']+libs))
-os.execl(str(pl/'java/java-runtime-epsilon/bin/java'),'java','-Xmx1400M','-XX:MaxDirectMemorySize=512M','-cp',cp,'net.fabricmc.loader.impl.launch.knot.KnotClient' if fab else 'net.minecraft.client.main.Main','--username','TestDriver','--version','26.3','--accessToken','0','--gameDir',os.getcwd(),'--assetsDir',str(pl/'assets'),'--assetIndex','34','--quickPlaySingleplayer','U','--width',W,'--height',H)
+os.execl(str(pl/'java/java-runtime-epsilon/bin/java'),'java','-Xmx1500M','-XX:MaxDirectMemorySize=512M','-cp',cp,'net.fabricmc.loader.impl.launch.knot.KnotClient' if fab else 'net.minecraft.client.main.Main','--username','TestDriver','--version','26.3','--accessToken','0','--gameDir',os.getcwd(),'--assetsDir',str(pl/'assets'),'--assetIndex','34','--quickPlaySingleplayer','U','--width',W,'--height',H)

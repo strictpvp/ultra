@@ -29,12 +29,12 @@ static inline float quad(const float*p,const float*o,const float*d,float far){  
         float v=D*(d[0]*q[0]+d[1]*q[1]+d[2]*q[2]);if(v<-1e-4f||u+v>1.0002f)continue;float t=D*(f[0]*q[0]+f[1]*q[1]+f[2]*q[2]);if(t>1e-4f&&t<far)return t;}
     return -1;
 }
-// shop glass (2) turns into a painted room 21 m away, so nothing behind it counts from there on
+// shop glass (2) turns into a painted room 42 m away, so nothing behind it counts from there on
 // the frame of one tile: nearest face with t in (from,to) that is not see-through; see-through ones on the way are written down
 static int trace(const float*o,const float*d,float from,float*to,const uint8_t*clear,int*through,float*tt,int*nt){
     int st[64],sp=0,hit=-1;st[sp++]=0;float inv[3];for(int c=0;c<3;c++)inv[c]=1/(fabsf(d[c])<1e-9f?1e-9f:d[c]);
     while(sp){Node*q=nd+st[--sp];float a=from,b=*to;for(int c=0;c<3;c++){float x=(q->lo[c]-o[c])*inv[c],y=(q->hi[c]-o[c])*inv[c];if(x>y){float t=x;x=y;y=t;}if(x>a)a=x;if(y<b)b=y;}if(a>b)continue;
-        if(q->n){for(int i=q->a;i<q->a+q->n;i++){int f=idx[i];float t=quad(P+12*f,o,d,*to);if(t<from)continue;if(clear[f]==1||clear[f]==2&&t<23.f){if(*nt<24){through[*nt]=f;tt[(*nt)++]=t;}}else{*to=t;hit=f;}}}
+        if(q->n){for(int i=q->a;i<q->a+q->n;i++){int f=idx[i];float t=quad(P+12*f,o,d,*to);if(t<from)continue;if(clear[f]==1||clear[f]==2&&t<44.f){if(*nt<24){through[*nt]=f;tt[(*nt)++]=t;}}else{*to=t;hit=f;}}}
         else{int k=q->a;float m=(nd[k].lo[0]+nd[k].hi[0]-nd[k+1].lo[0]-nd[k+1].hi[0])*d[0]+(nd[k].lo[2]+nd[k].hi[2]-nd[k+1].lo[2]-nd[k+1].hi[2])*d[2];if(m>0){st[sp++]=k;st[sp++]=k+1;}else{st[sp++]=k+1;st[sp++]=k;}}}
     return hit;
 }

@@ -20,6 +20,7 @@ layout(location=10) flat in vec4 more;
 layout(location=11) flat in mat3 warp;
 layout(location=14) flat in int stars;
 layout(location=15) flat in float hud;
+layout(location=16) flat in vec2 hit;
 vec2 mid_;                                  // set once for all samples: the place
 vec3 S(vec2 o){return textureLod(InSampler,clamp(mid_+o,vec2(.5,float(DATA.y)+.5),ScreenSize-.5)/ScreenSize,0.).rgb;}
 vec3 fxaa(){
@@ -53,7 +54,7 @@ float number(vec2 p,vec2 at,float k,int n){    // right aligned
     float a=0.;for(int i=0;i<4;i++){at.x-=k*30.;a=max(a,label(p,at,k,vec4(float(n%10)*40.+5.,192.,30.,50.)));n/=10;if(n==0)break;}return a;
 }
 float boxAt(vec2 p,vec2 a,vec2 b,float r){vec2 q=abs(p-(a+b)*.5)-(b-a)*.5+r;return clamp(.5-(length(max(q,0.))+min(max(q.x,q.y),0.)-r),0.,1.);}
-const float WIDE[11]=float[11](//WIDE
+const float WIDE[12]=float[12](//WIDE
 );
 void over(inout vec3 c,vec3 k,float a){c=mix(c,k,clamp(a,0.,1.));}
 float seg(vec2 p,vec2 a,vec2 b){p-=a;b-=a;return length(p-b*clamp(dot(p,b)/dot(b,b),0.,1.));}
@@ -128,9 +129,13 @@ void main(){
     }
     if(gun.w>0&&abs(P.y-ScreenSize.y*.83)<60.*U){int i=gun.w-1;float w=WIDE[i]*.74*U;vec2 a=vec2(ScreenSize.x*.5-w*.5,ScreenSize.y*.81);over(c,vec3(.03,.04,.05),boxAt(P,a-vec2(20.,8.)*U,a+vec2(w,27.*U)+vec2(20.,6.)*U,20.*U)*.60);over(c,vec3(1.),label(P,a,.74*U,row(i))*.96);}
     if(gun.x<2&&more.x<0.&&stat.z<0.&&all(lessThan(abs(P-ScreenSize*.5),vec2(90.*U)))){          // cross hairs open up while walking and shooting
-        vec2 d=P-floor(ScreenSize*.5);float g=mix(12.,5.,stat.w)*U+(more.z>=0.?max(0.,5.-more.z)*1.8*U:0.),l=mix(7.,5.5,stat.w)*U,t=max(1.,.95*U);vec2 a=abs(d);
-        float k=max(step(a.x,t)*step(g,a.y)*step(a.y,g+l),step(a.y,t)*step(g,a.x)*step(a.x,g+l)),o=max(step(a.x,t+1.)*step(g-1.,a.y)*step(a.y,g+l+1.),step(a.y,t+1.)*step(g-1.,a.x)*step(a.x,g+l+1.));float dt=length(d);k=max(k,smoothstep(1.9*U,1.2*U,dt));o=max(o,smoothstep(3.2*U,1.8*U,dt));
+        vec2 d=P-floor(ScreenSize*.5);float g=mix(13.,7.,stat.w)*U+(more.z>=0.?max(0.,5.-more.z)*1.8*U:0.),l=mix(11.,9.5,stat.w)*U,t=max(1.,1.45*U);vec2 a=abs(d);
+        float k=max(step(a.x,t)*step(g,a.y)*step(a.y,g+l),step(a.y,t)*step(g,a.x)*step(a.x,g+l)),o=max(step(a.x,t+1.)*step(g-1.,a.y)*step(a.y,g+l+1.),step(a.y,t+1.)*step(g-1.,a.x)*step(a.x,g+l+1.));float dt=length(d);k=max(k,smoothstep(2.6*U,1.8*U,dt));o=max(o,smoothstep(4.*U,2.4*U,dt));
         over(c,vec3(0.),o*.40);over(c,vec3(1.),k*.95);if(more.w>=0.&&more.w<8.){float x=abs(a.x-a.y);over(c,vec3(1.,.30,.24),step(x,t*1.6)*step(g*.75,a.x)*step(a.x,g*.75+l*1.1)*(1.-more.w/8.));}
+    }
+    if(hit.y>=0.&&stat.z<0.){                  // a red bow round the middle on the side the shots come from
+        vec4 a4=inv*vec4(0.,0.,.5,1.),e4=inv*vec4(0.,0.,1.,0.);vec3 f=a4.xyz/a4.w-e4.xyz/e4.w;vec2 d=P-ScreenSize*.5;float l=length(d);
+        if(abs(l-104.*U)<16.*U){float a=mod(atan(d.x,-d.y)+(hit.x-atan(f.x,f.z))+3.14159265,6.2831853)-3.14159265;float w=(1.-smoothstep(.16,.42,abs(a)))*smoothstep(9.*U*(1.-abs(a)),5.*U*(1.-abs(a)),abs(l-104.*U));over(c,vec3(.95,.14,.10),w*.85*(1.-smoothstep(5.,22.,hit.y)));}
     }
     fragColor=vec4(c,1.);
 }

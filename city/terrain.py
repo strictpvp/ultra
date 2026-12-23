@@ -65,6 +65,9 @@ def nature(x,z):
 gx,gz=np.meshgrid(X0+G*np.arange(NX),Z0+G*np.arange(NZ))                               # [z][x]
 def rectd(x,z,a):return np.hypot(np.maximum(np.maximum(a[0]-x,x-a[2]),0),np.maximum(np.maximum(a[1]-z,z-a[3]),0))
 N=nature(gx,gz)
+LAKE=[(-640,285,110,74,12),(652,-286,104,70,-20),(424,-404,56,46,0),(-430,396,66,50,30)]                       # x, z, half axes, turn: basins below the level of the sea, so they fill by themselves
+for i,(x,z,a,b,t) in enumerate(LAKE):
+    c,s=np.cos(np.radians(t)),np.sin(np.radians(t));u,v=(gx-x)*c+(gz-z)*s,(gz-z)*c-(gx-x)*s;e=np.hypot(u/a,v/b)*(1+.13*np.sin(3*np.arctan2(v,u)+i)+.07*np.sin(5*np.arctan2(v,u)+2*i));w=ss(.62,1.12,e);w2=ss(1.12,2.5,e);N=(-14.5+7.2*w)*(1-w2)+N*w2
 for a in RECT:N=a[4]+(N-a[4])*ss(14,130,rectd(gx,gz,a))
 def bil(F,x,z):
     u=np.clip((np.asarray(x,float)-X0)/G,0,NX-1.001);v=np.clip((np.asarray(z,float)-Z0)/G,0,NZ-1.001);i,j=u.astype(int),v.astype(int);p,q=u-i,v-j;return (F[j,i]*(1-p)+F[j,i+1]*p)*(1-q)+(F[j+1,i]*(1-p)+F[j+1,i+1]*p)*q
@@ -86,11 +89,11 @@ def profile(P,pin,grade):
         if np.abs(n-h).max()<1e-4:break
         h=n
     h=smooth(h,60);return np.r_[h,h[0]] if P.closed else h
-def near(P,x,z):
-    """Distance to a road and the place along it."""
-    b=np.full(x.shape,1e9);s=np.zeros(x.shape)
-    for i in range(0,len(P.p),1):
-        d=np.hypot(x-P.p[i,0],z-P.p[i,1]);m=d<b;b[m]=d[m];s[m]=i
+def near(P,x,z,far=120.):
+    """Distance to a road and the place along it, on the grid of the land; beyond far nobody needs it (1e9)."""
+    b=np.full(x.shape,1e9);s=np.zeros(x.shape);k=int(far/G)+2
+    for i,(u,v) in enumerate(P.p):
+        a,c=int((u-X0)/G),int((v-Z0)/G);w=np.s_[max(c-k,0):max(c+k,0),max(a-k,0):max(a+k,0)];d=np.hypot(x[w]-u,z[w]-v);m=d<b[w];b[w][m]=d[m];s[w][m]=i
     return b,s.astype(int)
 H=N.copy();DROP=np.zeros_like(H);S_RING=lambda x,z:float(RING.t[np.argmin(np.hypot(RING.p[:,0]-x,RING.p[:,1]-z))]);hr=profile(RING,[],.055)
 for a in PADS:q=S_RING((a[0]+a[2])/2,RZ);v=float(np.interp(q,RING.t,hr));hr=profile(RING,[(q+o,v) for o in range(-90,91,30)],.055)
@@ -105,6 +108,10 @@ for n,P in ROAD:
     e=[f(P.p[0]),f(P.p[-1])];flat_=[v is not None for v in e];e=[float(bil(H,*(RING.p[np.argmin(np.hypot(*(RING.p-q).T))]))) if v is None else v for v,q in zip(e,(P.p[0],P.p[-1]))]
     h=profile(P,[(abs(q-o),v) for q,v,k in zip((0,P.L),e,flat_) for o in((0,14,28) if k else (0,))],.075);b,s=near(P,gx,gz);t=h[s];rb=near(RING,gx,gz)[0];w=1-(1-ss(5.5+11,5.5+11+42,b))*ss(HALF+8,HALF+34,rb);H[:]=t*(1-w)+H*w;DROP[:]=np.maximum(DROP,.45*ss(5.5+10,5.5+2.5,b));LEVEL.append(h)
 for a in RECT:q=rectd(gx,gz,a);w=ss(26,60,q);H[:]=np.where(q<26,a[4],H);DROP[:]=np.where(q<=0,.3,np.maximum(DROP,.45*ss(OFFSET+15,OFFSET+8,q)))
+# filling stations beside the roads round the districts: x, z, turn (the front looks to the road), level; and the paved place of each
+STATION=[(x,a[3]+OFFSET+18. if s>0 else a[1]-OFFSET-18.,0 if s>0 else 180,a[4]) for i,x,s in((0,-72,1),(0,88,-1),(1,592,1),(2,-700,1)) for a in[RECT[i]]]
+STATIONS=[(x-17.,z-11.,x+17.,z+23.) if t==0 else (x-17.,z-23.,x+17.,z+11.) for x,z,t,_ in STATION]
+for a,(*_,v) in zip(STATIONS,STATION):q=rectd(gx,gz,a);w=ss(9,46,q);H[:]=v*(1-w)+H*w;DROP[:]=np.maximum(DROP,.45*ss(16,8.5,q))
 H=np.clip(H,-30,220);height=lambda x,z:bil(H,x,z);land=lambda x,z:bil(H-DROP,x,z)
 if __name__=='__main__':
     import cairo;print('ring %.0f m, links %s'%(RING.L,[round(P.L) for _,P in ROAD]),'heights %.1f .. %.1f'%(H.min(),H.max()));h=height(*RING.p.T);print('ring heights %.1f .. %.1f, steepest %.3f'%(h.min(),h.max(),np.abs(np.diff(h)/(RING.L/RING.n)).max()))

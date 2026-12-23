@@ -4,7 +4,7 @@ from pathlib import Path
 import numpy as np,cairo
 import town
 T=town.T;W=Path(__file__).parent/'city/work';FONT='Noto Sans CJK KR'
-PROMPT=['우클릭   앉기','우클릭   음료 뽑기','우클릭   계산대 열기','우클릭   차에 타기','우클릭   오토바이 타기','우클릭   내리기','이동키   일어나기','Q   재장전','우클릭   물건 집기','음료를 마셔서 체력을 회복했습니다','병원에서 깨어났습니다']
+PROMPT=['우클릭   앉기','우클릭   음료 뽑기','우클릭   계산대 열기','우클릭   차에 타기','우클릭   오토바이 타기','우클릭   내리기','이동키   일어나기','Q   재장전','우클릭   물건 집기','음료를 마셔서 체력을 회복했습니다','병원에서 깨어났습니다','우클릭   보트 타기']
 def atlas():
     """1024 x 1024. Rows: prompts (two columns, 512 x 36 each), digits, weapon names, outlines. Returns the picture and the widths of the prompts."""
     s=cairo.ImageSurface(cairo.FORMAT_A8,1024,1024);c=cairo.Context(s);wide=[]
@@ -27,9 +27,11 @@ def atlas():
     s.flush();a=np.ndarray((1024,s.get_stride()),np.uint8,s.get_data())[:,:1024].copy();return np.repeat(a[...,None],3,2),wide
 def world():
     """The map outside the town, two pixels per metre, in the colours of the town map."""
-    H=T.H;up=lambda F:np.repeat(np.repeat(F[:-1,:-1],8,0),8,1);x=T.X0+(np.arange(5120)+.5)/2;z=T.Z0+(np.arange(3840)+.5)/2;X,Z=np.meshgrid(x,z);h=T.bil(H,X,Z);g=[2*v for v in np.gradient(h)];l=np.clip(1+(-g[1]*.5-g[0]*.7)*.55,.6,1.35);n=T.noise(X,Z,1/70.,31,3)
-    c=np.empty((*h.shape,3));c[:]=(58,82,62);c=c*(1+.10*n[...,None]);k=T.ss(45,95,h)[...,None];c=c*(1-k)+np.array((104,106,110))*k;c=c*l[...,None];k=T.ss(4.6,3.0,h-T.SEA)[...,None];c=c*(1-k)+np.array((186,170,130))*k;k=T.ss(.5,-.1,h-T.SEA)[...,None];d=np.clip(1+(h-T.SEA)/26,.55,1)[...,None];c=c*(1-k)+np.array((52,104,138))*d*k
-    s=cairo.ImageSurface(cairo.FORMAT_RGB24,5120,3840);b=np.ndarray((3840,s.get_stride()//4,4),np.uint8,s.get_data());b[:,:5120,:3]=np.clip(c,0,255)[...,::-1];s.mark_dirty();q=cairo.Context(s);q.scale(2,2);q.translate(-T.X0,-T.Z0)
+    H=T.H;x=T.X0+(np.arange(5120)+.5)/2;s=cairo.ImageSurface(cairo.FORMAT_RGB24,5120,3840);b=np.ndarray((3840,s.get_stride()//4,4),np.uint8,s.get_data())
+    for a in range(0,3840,128):                                                # in strips: all at once would need several gigabytes
+        r=np.arange(max(a-1,0),min(a+129,3840));X,Z=np.meshgrid(x,T.Z0+(r+.5)/2);h=T.bil(H,X,Z);k=np.s_[a-r[0]:a-r[0]+128];g=[(2*v)[k] for v in np.gradient(h)];h=h[k];l=np.clip(1+(-g[1]*.5-g[0]*.7)*.55,.6,1.35);n=T.noise(X[k],Z[k],1/70.,31,3)
+        c=np.empty((*h.shape,3));c[:]=(58,82,62);c=c*(1+.10*n[...,None]);k=T.ss(45,95,h)[...,None];c=c*(1-k)+np.array((104,106,110))*k;c=c*l[...,None];k=T.ss(4.6,3.0,h-T.SEA)[...,None];c=c*(1-k)+np.array((186,170,130))*k;k=T.ss(.5,-.1,h-T.SEA)[...,None];d=np.clip(1+(h-T.SEA)/26,.55,1)[...,None];c=c*(1-k)+np.array((52,104,138))*d*k;b[a:a+128,:5120,:3]=np.clip(c,0,255)[...,::-1]
+    s.mark_dirty();q=cairo.Context(s);q.scale(2,2);q.translate(-T.X0,-T.Z0)
     def line(P,w,col):
         q.set_source_rgb(*col);q.set_line_width(w);q.set_line_join(cairo.LINE_JOIN_ROUND);q.new_path();[q.line_to(*p) for p in P.p];P.closed and q.close_path();q.stroke()
     U=town.U
@@ -37,7 +39,7 @@ def world():
         if n_[:4]=='tree':q.set_source_rgba(.30,.52,.32,.8);q.arc(x_,z_,2.4,0,7);q.fill()
     for b_ in U['box']:
         if b_[5]-b_[4]>20:q.set_source_rgb(.52,.57,.64);q.rectangle(b_[0],b_[1],b_[2]-b_[0],b_[3]-b_[1]);q.fill()
-    a=T.PADS[0];q.set_source_rgb(.36,.42,.48);q.rectangle(a[0],T.RZ,a[2]-a[0],a[3]-T.RZ);q.fill()
+    a=T.PADS[0];q.set_source_rgb(.36,.42,.48);q.rectangle(a[0],T.RZ,a[2]-a[0],a[3]-T.RZ);q.fill();[(q.rectangle(b[0],b[1],b[2]-b[0],b[3]-b[1]),q.fill()) for b in T.STATIONS]
     for P in[P for _,P in T.ROAD]+T.AROUND:line(P,14,(.20,.24,.28));line(P,11,(.40,.46,.54))
     line(T.RING,31,(.20,.24,.28));line(T.RING,27,(.62,.53,.36));line(T.RING,1.6,(.25,.27,.3))
     for x0,z0,x1,z1,_ in T.RECT:q.set_source_rgb(.23,.27,.32);q.rectangle(x0,z0,x1-x0,z1-z0);q.fill()

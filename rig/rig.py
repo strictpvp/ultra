@@ -45,15 +45,15 @@ def hand(v,s,at=10.3):
     """Centre of the fist, from the neck, in the frame of the chest."""
     g=lambda *n:[v[K[i]] for i in n];sg=1 if s=='l' else -1;R=FLIP@turn(*g(s+'ax',s+'az',s+'ay'));o=A([sg*6.,-2+v[K[s+'sy']],v[K[s+'sz']]])-R@A([0,2.,0]);p,_=centre((o,R,(0,-v[K[s+'e']]),0,0,ARM),at);return p
 E3,E4=np.eye(3),np.eye(4)
-def reach(v,s,target,twist=0.,at=10.3,start=None):
-    """Bend one arm until its fist is on target (chest frame, from the neck). twist turns the elbow outwards (degrees). start: the angles of the frame before."""
+def reach(v,s,target,twist=0.,at=10.3,start=None,only=False):
+    """Bend one arm until its fist is on target (chest frame, from the neck). twist turns the elbow outwards (degrees). start: the angles of the frame before, only: nowhere else than close to them."""
     v=np.array(v,float);sg=1 if s=='l' else -1;ix=[K[s+n] for n in('ax','az','e')];ay=v[K[s+'ay']]=-sg*twist*D;T=A(target,float)-A([sg*6.,-2+v[K[s+'sy']],v[K[s+'sz']]]);far=float(np.linalg.norm(T));T=T*(1. if far<7.2 else (7.2+.9*np.tanh((far-7.2)/.9*1.))/far);T=(float(T[0]),-float(T[1]),-float(T[2]));cw,sw=math.cos(ay),math.sin(ay);l=at-ARM[0]-ARM[1]
     def err(x):                                                                  # hand() written out: fist (0,y,z) of the bent arm, spun by ay, swung by (ax,az)
         t=max(abs(x[2]),1e-5);r=ARM[1]/t;y=ARM[0]-2.+r*math.sin(t)+l*math.cos(t);z=-(r*(1-math.cos(t))+l*math.sin(t));px,pz=z*sw,z*cw
         w=max(math.hypot(x[0],x[1]),1e-9);kx,kz=x[1]/w,-x[0]/w;c,q=math.cos(w),math.sin(w);d=(kx*px+kz*pz)*(1-c)
         return A([px*c-kz*y*q+kx*d-T[0],y*c+(kz*px-kx*pz)*q-T[1],pz*c+kx*y*q+kz*d-T[2],.02*(x[2]-1.2)])
     best=None
-    for q in([start] if start is not None else [])+[(sg*.1,-1.2,1.),(-sg*.5,-1.3,1.5),(sg*.5,-.6,1.8),(-sg*.3,-2.,.8)]:
+    for q in([start] if start is not None else [])+([] if only else [(sg*.1,-1.2,1.),(-sg*.5,-1.3,1.5),(sg*.5,-.6,1.8),(-sg*.3,-2.,.8)]):
         x=A(q,float);e=err(x);lam=.05
         for _ in range(60):
             J=A([(err(x+dx)-e)/1e-5 for dx in E3*1e-5]).T;y=x+np.clip(np.linalg.solve(J.T@J+E3*lam,-J.T@e),-.4,.4);y[2]=min(max(y[2],.03),2.5);y[0]=min(max(y[0],-1.6),1.9);w=err(y);g=e@e-w@w

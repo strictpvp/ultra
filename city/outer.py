@@ -2,7 +2,7 @@
 W = near pieces, draped over the land (y counts from the road level), FAR = the same seen from afar, F = always there, I = things used many times (own origin), PUT = where they stand, BOX = solids. Writes work/outer.npz."""
 from shapes import *
 import core,terrain
-from terrain import RING,ROAD,JOIN,RECT,PADS,HALF,SEA,AROUND,MOUTH,OFFSET,height,land,rectd
+from terrain import LAKE,STATION,STATIONS,RING,ROAD,JOIN,RECT,PADS,HALF,SEA,AROUND,MOUTH,OFFSET,height,land,rectd
 R=np.random.default_rng(11);W=Mesh();FAR=Mesh();D=Mesh();F=Mesh();I={};PUT=[];BOX=[]
 W_=(.92,.90,.84);YL=(.92,.70,.16)
 def side_(d):return A(-d[1],d[0])                                                    # to the outside of the ring, to the right hand of the way on links
@@ -34,11 +34,6 @@ for i in range(n):
     for u in(-11.6,11.6):
         if not(u<0 and gap(m,15)) and not(u>0 and rest):strip(RING,s0,s1,u-.08,u+.08,.012,tint=W_)
     for u in(-8.05,-4.5,4.5,8.05):strip(RING,s0,s0+5.,u-.07,u+.07,.012,tint=W_)
-    for sg in(-1,1):
-        if sg<0 and gap(m,16) or sg>0 and rest:continue
-        u=sg*14.;fence(RING,s0,s1,u,.42,.76,.035,(.74,.76,.78),'ribbed')
-        for q in(0,.5):p,d=RING.at(s0+L*q);c=p+side_(d)*(u+sg*.10);W.box((c[0]-.05,-.4,c[1]-.05),(c[0]+.05,.70,c[1]+.05),'plain',(.60,.62,.64),'xXzZ')
-        solids(RING,s0,s1,u,.12,.9)
 # ---- link roads; the end at the ring reaches its edge
 CROSS=[]
 for (name,P) in ROAD:
@@ -111,10 +106,6 @@ def station(m):                                                                 
     for x in(-6,0,6):
         for z in(-4,4):m.quad([(x-.5,4.99,z-.5),(x+.5,4.99,z-.5),(x+.5,4.99,z+.5),(x-.5,4.99,z+.5)],'glow',(1,.97,.9))
         if x:m.box((x-.6,0,-2.6),(x+.6,.16,2.6),'concrete',(1.05,1.,.9),'xXzZY')
-        if x:
-            for z in(-1.4,1.4):
-                m.box((x-.32,.16,z-.5),(x+.32,1.95,z+.5),'plain',w,'xXzZY');m.box((x-.33,1.55,z-.51),(x+.33,1.85,z+.51),'plain',r_,'xXzZ')
-                for s in(-1,1):m.box((min(x+s*.325,x+s*.335),1.1,z-.3),(max(x+s*.325,x+s*.335),1.45,z+.3),'glow',(.16,.34,.30),'xX');m.bar((x+s*.36,1.0,z+.36),(x+s*.40,.62,z+.10),.03,tint=(.05,.05,.05));m.bar((x+s*.40,.62,z+.10),(x+s*.36,.95,z-.30),.03,tint=(.05,.05,.05))
     m.box((-9,0,12),(9,4.2,20),'stucco',(.95,.93,.88),'xXZY');m.box((-9.2,4.2,11.8),(9.2,4.6,20.2),'concrete',(1,1,1))
     m.quad([(9,4.2,12),(9,3.,12),(-9,3.,12),(-9,4.2,12)],'plain',r_);m.sign('mart',(0,3.62,11.97),(-1,0,0),(0,1,0),7.,1.0)
     for i in range(6):x=-9+i*3.;m.quad([(x+3,3.,12.),(x+3,.0,12.),(x,.0,12.),(x,3.,12.)],'glass',(1,1,1));m.box((x-.05,0,11.94),(x+.05,3.,12.04),'plain',(.3,.31,.33),'xXz')
@@ -126,17 +117,14 @@ def light(m):                                                                   
     for i in range(12):t=i*np.pi/6;u=t+np.pi/6;m.bar((2.15*np.cos(t),19.4,2.15*np.sin(t)),(2.15*np.cos(u),19.4,2.15*np.sin(u)),.05,tint=(.2,.2,.22))
     m.box((-.55,0,2.2),(.55,2.2,2.6),'planks',(.45,.32,.24),'xXZY')
 make('light',light,[(-2.3,-2.3,2.3,2.3,0,18.4,7,0)])
-def boat(m):
-    h=(.92,.93,.94);b=(.14,.34,.56);L=[(-3.2,.95,.0),(-1.,1.15,-.1),(1.4,1.0,.0),(3.6,.06,.45)]
-    for (x0,w0,y0),(x1,w1,y1) in zip(L,L[1:]):
-        for s in(-1,1):
-            P=[(x0,.75+y0*.6,s*w0),(x0,-.45,s*w0*.55),(x1,-.45+max(y1,0)*.5,s*w1*.55),(x1,.75+y1*.6,s*w1)];m.quad(P if s>0 else P[::-1],'plain',h);Q=[(x0,.62+y0*.6,s*(w0+.01)),(x0,.42+y0*.6,s*(w0*.95+.01)),(x1,.42+y1*.6,s*(w1*.95+.01)),(x1,.62+y1*.6,s*(w1+.01))];m.quad(Q if s>0 else Q[::-1],'plain',b)
-        m.quad([(x0,.55+y0*.6,-w0),(x0,.55+y0*.6,w0),(x1,.55+y1*.6,w1),(x1,.55+y1*.6,-w1)],'planks',(.8,.66,.5))
-    m.quad([(-3.2,.75,-.95),(-3.2,-.45,-.52),(-3.2,-.45,.52),(-3.2,.75,.95)],'plain',h);m.box((-1.7,.5,-.7),(.5,2.1,.7),'plain',h,'xXzZ');m.box((-1.9,2.1,-.85),(.7,2.2,.85),'plain',b);m.box((.5,1.35,-.6),(.515,1.95,.6),'glass',(.4,.4,.4),'X')
-    for s in(-1,1):m.box((-1.5,1.35,min(s*.70,s*.715)),(.3,1.95,max(s*.70,s*.715)),'glass',(.4,.4,.4),'zZ')
-    m.bar((-.6,2.2,0),(-.6,4.2,0),.05,tint=(.7,.7,.7))
-make('boat',boat,[(-3.2,-1.1,3.,1.1,-1,.9,7,0)])
-make('station',station,[(-6.25,-4.25,-5.75,-3.75,0,5,7,0),(5.75,-4.25,6.25,-3.75,0,5,7,0),(-6.25,3.75,-5.75,4.25,0,5,7,0),(5.75,3.75,6.25,4.25,0,5,7,0),(-6.4,-2.,-5.6,2.,0,2,7,0),(5.6,-2.,6.4,2.,0,2,7,0),(-9,12,9,20,0,4.6,7,0)])
+def jetty(m):                                                                   # wooden landing stage, from the shore along +z
+    c=(.62,.50,.38)
+    for i in range(12):m.box((-1.1,.0,i+.03),(1.1,.09,i+.97),'planks',tuple(v*(1+.10*((i*7)%5-2)/2) for v in c))
+    for x in(-.95,.95):
+        m.box((x-.07,-.16,0),(x+.07,0,12),'wood',(.42,.34,.27),'xXYZz')
+        for z in(.6,4.2,7.8,11.6):m.tube((x*1.1,-3.2,z),(x*1.1,.62,z),.10,.09,7,'wood',(.44,.35,.27),caps='b')
+make('jetty',jetty,[(-1.1,i,1.1,i+1,-3.,.09,7,0) for i in range(12)])
+make('station',station,[(-6.25,-4.25,-5.75,-3.75,0,5,7,0),(5.75,-4.25,6.25,-3.75,0,5,7,0),(-6.25,3.75,-5.75,4.25,0,5,7,0),(5.75,3.75,6.25,4.25,0,5,7,0),(-6.6,-2.6,-5.4,2.6,0,.16,7,0),(5.4,-2.6,6.6,2.6,0,.16,7,0),(-9,12,9,20,0,4.6,7,0)])
 # ---- where they stand: (name, x, y, z, turn)
 def stand(n,x,z,t,y=None):PUT.append((n,float(x),float(land(x,z)) if y is None else y,float(z),float(t)))
 P_=lambda P,s,u:(lambda p,d:(p+side_(d)*u,np.degrees(np.arctan2(d[0],d[1]))))(*P.at(s))
@@ -163,10 +151,14 @@ def mast1(m):
     m.box((1.3,6.98,-.13),(2.1,7.08,.13),'plain',c);m.quad([(1.35,6.975,-.1),(2.05,6.975,-.1),(2.05,6.975,.1),(1.35,6.975,.1)],'glow',(1,.88,.66))
 make('mast1',mast1,[(-.16,-.16,.16,.16,-1,6,7,0)])
 y0=float(height(*REST));stand('station',REST[0],REST[1]+6,180,y0)
+for x,z,t,v in STATION:stand('station',x,z,t,v)
 def pad(M,x0,z0,x1,z1,y=.0,m='asphalt',t=(1,1,1)):M.quad([(x0,y,z0),(x0,y,z1),(x1,y,z1),(x1,y,z0)],m,t)
 a=PADS[0];xs=np.arange(a[0],a[2]+.1,(a[2]-a[0])/9)
 for u,v in zip(xs,xs[1:]):
     for z0,z1 in((terrain.RZ+13.6,terrain.RZ+30),(terrain.RZ+30,terrain.RZ+46),(terrain.RZ+46,a[3])):pad(W,u,z0,v,z1,-.02)
+for x0,z0,x1,z1 in STATIONS:
+    for i in range(4):
+        for j in range(4):pad(W,x0+(x1-x0)*i/4,z0+(z1-z0)*j/4,x0+(x1-x0)*(i+1)/4,z0+(z1-z0)*(j+1)/4,-.02)
 for i in range(18):x=a[0]+10+i*2.7+(56 if i>8 else 0);pad(W,x,a[3]-6.5,x+.1,a[3]-1.2,.0,'plain',W_)
 # ---- harbour: a long pier with boats and a lighthouse at its head
 PX0,PZ0=560.,float(terrain.coast(560.))-26;PZ1=PZ0+190;top=SEA+2.4
@@ -179,12 +171,19 @@ def deck(x0,z0,x1,z1,y,th=.5):
             for s,X in((u==x0,[(u,y,v),(u,y-th-3,v),(u,y-th-3,v1),(u,y,v1)]),(u1==x1,[(u1,y,v1),(u1,y-th-3,v1),(u1,y-th-3,v),(u1,y,v)]),(v==z0,[(u1,y,v),(u1,y-th-3,v),(u,y-th-3,v),(u,y,v)]),(v1==z1,[(u,y,v1),(u,y-th-3,v1),(u1,y-th-3,v1),(u1,y,v1)])):s and F.quad(X,'concrete',(.70,.69,.67))
     BOX.append((x0,z0,x1,z1,y-5,y,7,0))
 deck(PX0-3.5,PZ0,PX0+3.5,PZ1,top);deck(PX0-14,PZ1,PX0+14,PZ1+20,top);stand('light',PX0,PZ1+10,0,top)
-for i,z in enumerate(np.arange(PZ0+50,PZ1-10,26)):s=1 if i%2 else -1;stand('boat',PX0+s*6.2,z,90+180*(i%3==0),SEA+.12)
+BOAT=[(PX0+(1 if i%2 else -1)*6.2,z,90.*2*(i%3==2)) for i,z in enumerate(np.arange(PZ0+102,PZ1-10,20))]                            # x, z, turn of every boat; anybody can take one
+# ---- lakes: a landing stage with two boats, and one more on the other side
+for i,(x,z,a_,b_,_) in enumerate(LAKE):
+    for k,t0 in enumerate((40+i*70,225+i*70)):
+      for t in(t0+a for b in range(0,90,6) for a in(b,-b)):                                 # the next place along the shore where the water by the stage is deep enough
+        d=A(np.cos(np.radians(t)),np.sin(np.radians(t)));q=next(q for q in np.arange(5,240,.5) if float(land(*(A(x,z)+d*q)))>SEA+.62);c=A(x,z)+d*q;n=A(-d[1],d[0]);g=float(np.degrees(np.arctan2(-d[0],-d[1])))
+        if min(SEA-float(land(*(c-d*v+n*2.85*s))) for v in(6.8,12.) for s in(1,-1))>.8:break
+      stand('jetty',*c,g,SEA+.62);BOAT+=[(*(c-d*9.4+n*2.85*s),g) for s in((1,-1) if k==0 else (1,))]
 for i in range(8):                                                                    # steps from the beach up to the deck
     yy=float(land(PX0,PZ0-4))+(top-float(land(PX0,PZ0-4)))*(i+1)/9;F.box((PX0-3.5,yy-1.6,PZ0-4+i*.5),(PX0+3.5,yy,PZ0),'concrete',(.9,.88,.84),'xXzY');BOX.append((PX0-3.5,PZ0-4+i*.5,PX0+3.5,PZ0,yy-2,yy,7,0))
 # ---- trees
 def free(x,z,r):
-    if min(rectd(x,z,a) for a in RECT)<r+5 or min(rectd(x,z,a) for a in PADS)<r+3 or height(x,z)<SEA+3.2:return False
+    if min(rectd(x,z,a) for a in RECT)<r+5 or min(rectd(x,z,a) for a in PADS+STATIONS)<r+3 or height(x,z)<SEA+3.2:return False
     return np.hypot(RING.p[:,0]-x,RING.p[:,1]-z).min()>HALF+4+r and all(np.hypot(P.p[:,0]-x,P.p[:,1]-z).min()>8.5+r for P in[P for _,P in ROAD]+AROUND)
 T=[];seed=[]
 while len(T)<1500:
@@ -232,7 +231,7 @@ for P,w,st in[(RING,14.8,24.)]+[(P,7.,16.) for _,P in ROAD]+[(P,7.,16.) for P in
     k=int(np.ceil(P.L/st))
     for i in range(k):strip(P,i*P.L/k,(i+1)*P.L/k,-w,w,-.05,'asphalt',(.92,.92,.94),FAR)
 if __name__=='__main__':
-    names=list(I);out=dict(put=np.array([(names.index(n),x,y,z,t) for n,x,y,z,t in PUT]),names=names,rest=REST,box=np.array(BOX),lod=np.array([(l[1],l[2],l[3]) if l else (0,0,0) for _,_,l in I.values()],float))
+    names=list(I);out=dict(put=np.array([(names.index(n),x,y,z,t) for n,x,y,z,t in PUT]),names=names,rest=REST,boat=np.array(BOAT,float),box=np.array(BOX),lod=np.array([(l[1],l[2],l[3]) if l else (0,0,0) for _,_,l in I.values()],float))
     def few(a,q=.03):
         u,i=np.unique(np.round(a['tint']/q).astype(int),axis=0,return_inverse=True);a['tint']=np.stack([np.bincount(i.ravel(),a['tint'][:,j])/np.bincount(i.ravel()) for j in range(3)],1)[i.ravel()];return a
     for n,m in dict(w=W,far=FAR,f=F,d=D).items():out.update({f'{n}_{k}':v for k,v in few(m.arrays()).items()})

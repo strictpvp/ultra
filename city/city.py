@@ -33,17 +33,18 @@ def roofs(w,d,H,wm,wt,kind):
     side(0,-d,0,H,P,wm,wt,False);side(w,-d,0,H,P,wm,wt);side(.22,-d,0,H,P,wm,wt);side(w-.22,-d,0,H,P,wm,wt,False)
     for x0,z0,x1,z1 in((-.05,-.25,w+.05,.06),(-.05,-d-.06,w+.05,-d+.25),(-.05,-d+.25,.25,-.25),(w-.25,-d+.25,w+.05,-.25)):S.box((x0,P,z0),(x1,P+.10,z1),'concrete',(1.05,1.03,1.),'YyXxZz')
     flat(0,-d,w,0,H,'concrete',(.62,.74,.66) if kind=='green' else (.82,.82,.82))
+    for x0,z0,x1,z1 in((0,-.22,w,0),(0,-d,w,-d+.22),(0,-d,.22,0),(w-.22,-d,w,0)):solid(x0,z0,x1,z1,H,P+.10,cam=0)
     if kind in('tank','green'):
-        c=(w*.70,-d*.55);S.tube((c[0],H+.5,c[1]),(c[0],H+1.9,c[1]),.85,n=12,tint=(.82,.72,.22) if R.random()<.5 else (.22,.42,.66),caps='b');S.box((c[0]-.7,H,c[1]-.7),(c[0]+.7,H+.5,c[1]+.7),'concrete',(1,1,1),'XxZz')
-    if kind in('hut','green'):S.box((w*.12,H,-d+1.),(w*.12+2.8,H+2.4,-d+4.),'stucco',(.92,.88,.80),'XxZz');S.box((w*.12-.15,H+2.4,-d+.85),(w*.12+2.95,H+2.52,-d+4.15),'concrete')
+        c=(w*.70,-d*.55);S.tube((c[0],H+.5,c[1]),(c[0],H+1.9,c[1]),.85,n=12,tint=(.82,.72,.22) if R.random()<.5 else (.22,.42,.66),caps='b');S.box((c[0]-.7,H,c[1]-.7),(c[0]+.7,H+.5,c[1]+.7),'concrete',(1,1,1),'XxZz');solid(c[0]-.8,c[1]-.8,c[0]+.8,c[1]+.8,H,H+1.9)
+    if kind in('hut','green'):S.box((w*.12,H,-d+1.),(w*.12+2.8,H+2.4,-d+4.),'stucco',(.92,.88,.80),'XxZz');S.box((w*.12-.15,H+2.4,-d+.85),(w*.12+2.95,H+2.52,-d+4.15),'concrete');solid(w*.12,-d+1.,w*.12+2.8,-d+4.,H,H+2.52)
     if kind=='ac':
-        for i in range(3):S.box((1.2+i*1.7,H,-4.),(2.4+i*1.7,H+1.1,-3.),'plain',(.80,.81,.80),'XxYZz')
+        for i in range(3):S.box((1.2+i*1.7,H,-4.),(2.4+i*1.7,H+1.1,-3.),'plain',(.80,.81,.80),'XxYZz');solid(1.2+i*1.7,-4.,2.4+i*1.7,-3.,H,H+1.1)
     with small():
         if R.random()<.5:S.bar((w*.45,H,-2.),(w*.45,H+3.,-2.),.03,tint=(.6,.6,.6));[S.bar((w*.45-.5+.1*k,H+2.1+.25*k,-2.),(w*.45+.5-.1*k,H+2.1+.25*k,-2.),.02,tint=(.6,.6,.6)) for k in range(4)]
 def rear(w,d,H,wm,wt,door=None):
     """Side towards the alley: door, few windows, pipes, meters."""
     with S.at((w,0,-d),rot((0,1,0),180)):
-        x=door if door else w*.3;wall(0,KERB,x-.5,3.6,0,wm,wt);wall(x+.5,KERB,w,3.6,0,wm,wt);wall(x-.5,2.25,x+.5,3.6,0,wm,wt);S.box((x-.5,KERB,-.10),(x+.5,2.25,-.06),'plain',pick([(.28,.36,.34),(.45,.24,.18),(.40,.42,.45)]),'Z')
+        x=door if door else w*.3;wall(0,KERB,x-.5,3.6,0,wm,wt);wall(x+.5,KERB,w,3.6,0,wm,wt);wall(x-.5,2.25,x+.5,3.6,0,wm,wt);S.box((x-.5,KERB,-.04),(x+.5,2.25,.0),'plain',pick([(.28,.36,.34),(.45,.24,.18),(.40,.42,.45)]),'Z')
         with small():
             S.box((x+.34,1.05,-.06),(x+.40,1.2,.02),'plain',CHROME);S.box((x-.7,2.4,0),(x+.7,2.46,.6),'plain',(.35,.37,.38));S.box((x-.12,2.62,0),(x+.12,2.78,.12),'glow',(1,.85,.6),'ZXxYy')
             for i in range(3):S.box((w*.62+i*.42,1.25,0),(w*.62+.32+i*.42,1.70,.16),'plain',(.66,.68,.66),'XxYyZ');S.disc_front((w*.62+.16+i*.42,1.52,.165),.09,8,(.85,.88,.9))
@@ -99,7 +100,7 @@ AW=[('fabric',(.17,.36,.33)),('fabric',(.52,.18,.14)),('stripes',(1,1,1)),('fabr
 def store(kind,w,floors,ex):
     """A house with a shop on the ground floor. ex: open sides l, r."""
     d=DEEP;f,o=shops.SHOP[kind];o={**shops.LOOK,**o};sn=pick(list(STY)) if floors>1 else pick(['brick','stucco','tile']);wm,L=STY[sn];S.wm=wm;wt=pick(L);H=3.6+FLOOR*(floors-1);st=int(R.integers(0,6));S.door=w*pick([.28,.5,.72]) if w>8.5 else w*.5;S.out=[];S.pole=0;S.boxes=1;door=S.door
-    front(w,kind,o,wm,wt,st,kind,door);T_=(wt[0]*.9,)*3
+    front(w,kind,o,wm,wt,st,kind,door);flat(.3,-.23,w-.3,.01,KERB,*o['floor']);T_=(wt[0]*.9,)*3
     if floors>1:
         if sn in('dark','stone') and st%2==0:curtain(w,3.6,H,wm,wt)
         else:lo=grid(w,3.6+.5,H+.5,max(2,round(w/2.7)),1.35,wm,wt,st%2,st%3==0,.3,sill=.72) if 0 else grid(w,3.6,H,max(2,round(w/2.7)),1.35,wm,wt,st%2,st%3==0,.3,1.30,1.12);wall(0,lo,w,H,0,wm,wt)
@@ -129,12 +130,12 @@ def stairs(x0,x1,z0,z1,lv,n1,hut=False):
     for k in range(n1):
         a,b=lv[k],lv[k+1];n=9;h=(b-a)/(2*n);run=(z0-z1-1.25)/n;mid=a+h*n
         for i in range(n):
-            y=a+h*(i+1);z=z0-run*i;S.box((x0,y-.17,z-run),(xm-.04,y,z),*c,'YZXy');solid(x0,z-run-.01,xm-.04,z,(0 if k==0 else y-.32),y);y=mid+h*(i+1)
-            if i<n:z=z1+1.25+run*i;S.box((xm+.04,y-.17,z),(x1,y,z+run),*c,'Yzxy');solid(xm+.04,z,x1,z+run+.01,y-.32,y)
-        S.box((x0,mid-.18,z1),(x1,mid,z1+1.25),*c,'YyZ');solid(x0,z1,x1,z1+1.25,mid-.3,mid)
+            y=a+h*(i+1);z=z0-run*i;S.box((x0,y-h-.02,z-run),(xm-.04,y,z),*c,'YZXyz');solid(x0,z-run-.01,xm-.04,z,(0 if k==0 else y-.32),y);y=mid+h*(i+1)
+            if i<n:z=z1+1.25+run*i;S.box((xm+.04,y-h-.02,z),(x1,y,z+run),*c,'YzxyZ');solid(xm+.04,z,x1,z+run+.01,y-.32,y)
+        S.box((x0,mid-h-.02,z1),(x1,mid,z1+1.25),*c,'YyZ');solid(x0,z1,x1,z1+1.25,mid-.3,mid)
         with small():
             for i in range(0,n+1,2):z=z0-run*i;S.bar((xm-.10,a+h*i,z),(xm-.10,a+h*i+.95,z),.022,tint=DARK);z=z1+1.25+run*i;S.bar((xm+.10,mid+h*i,z),(xm+.10,mid+h*i+.95,z),.022,tint=DARK)
-            S.bar((xm-.10,a+.95,z0),(xm-.10,mid+.95,z0-run*n),.05,mat='wood',tint=(.6,.42,.3));S.bar((xm+.10,mid+.95,z1+1.25),(xm+.10,b+.95,z0),.05,mat='wood',tint=(.6,.42,.3));flat((x0+x1)/2-.3,z1+.3,(x0+x1)/2+.3,z1+.6,b-.12 if k<n1-1 else b+2.2,'glow',(1,.93,.82),True)
+            S.bar((xm-.10,a+.95,z0),(xm-.10,mid+.95,z0-run*n),.05,mat='wood',tint=(.6,.42,.3));S.bar((xm+.10,mid+.95,z1+1.25),(xm+.10,b+.95,z0),.05,mat='wood',tint=(.6,.42,.3));side(x0+.02,z1+.35,z1+.90,mid+1.95,mid+2.13,'glow',(1,.93,.82));S.box((x0,mid+1.91,z1+.31),(x0+.018,mid+2.17,z1+.94),'plain',DARK,'XYyZz')
         solid(xm-.06,z1+1.25,xm+.06,z0,a,b+.9,cam=0)
     solid(xm+.04,z1,x1,z0-1.4,0,1.9,cam=0);S.quad([(xm+.04,2.7,z0-1.4),(xm+.04,KERB,z0-1.4),(x1,KERB,z0-1.4),(x1,2.7,z0-1.4)],'stucco',(.9,.88,.84))
 def dwelling(x0,x1,y,mir,seed):
@@ -156,7 +157,7 @@ def dwelling(x0,x1,y,mir,seed):
         with S.at((X(.012),1.65,-2.2),rot((0,1,0),90 if s>0 else -90)):S.sign(f'poster{int(q.integers(1,5))}',(0,0,.01),(1,0,0),(0,1,0),.62);S.sign(f'poster{int(q.integers(1,5))}',(.85,0,.01),(1,0,0),(0,1,0),.62)
         with small():S.tube((X(.4),0,-.6),(X(.4),1.5,-.6),.015,n=5,tint=INK);S.tube((X(.4),1.5,-.6),(X(.4),1.75,-.6),.17,.10,8,'glow',(.9,.70,.45))
         # kitchen
-        bx((.02,0,-6.6),(.62,.86,-4.0),'plain',(.90,.90,.87),'XxZz');bx((.0,.86,-6.62),(.65,.90,-3.98),'terrazzo',(.9,.88,.86));bx((.02,1.45,-6.6),(.36,2.2,-4.0),'plain',(.62,.70,.66),'XxyYZz');so(0,-6.62,.65,-3.98,0,.9);bx((.02,0,-3.9),(.70,1.78,-3.2),'plain',(.80,.82,.84),'XxYZz');so(0,-3.9,.7,-3.2,0,1.8)
+        bx((.02,0,-6.6),(.62,.86,-4.0),'plain',(.90,.90,.87),'XxZz');bx((.0,.86,-6.62),(.65,.90,-3.98),'terrazzo',(.9,.88,.86));bx((.02,1.45,-6.6),(.36,2.2,-4.0),'plain',(.62,.70,.66),'XxyYZz');so(0,-6.62,.65,-3.98,0,.9);so(0,-6.6,.36,-4.,1.45,2.2,cam=0);so(.24,-.76,.56,-.44,0,1.75,cam=0);bx((.02,0,-3.9),(.70,1.78,-3.2),'plain',(.80,.82,.84),'XxYZz');so(0,-3.9,.7,-3.2,0,1.8)
         with small():
             bx((.12,.902,-6.3),(.55,.91,-5.7),'plain',INK,'Y');[S.disc((X(a),.914,z),.09,8,tint=(.45,.10,.05)) for a in(.24,.43) for z in(-6.15,-5.85)];S.tube((X(.33),.91,-6.05),(X(.33),1.05,-6.05),.10,n=8,tint=CHROME,caps='b');bx((.14,.90,-4.9),(.52,.905,-4.4),'plain',(.4,.42,.44),'Y');S.bar((X(.10),.9,-4.65),(X(.10),1.15,-4.65),.025,tint=CHROME);S.bar((X(.10),1.15,-4.65),(X(.28),1.12,-4.65),.025,tint=CHROME)
             for i in range(4):bottle(X(.12),.90,-5.5+.10*i,.03,.20,pick([(.4,.2,.1),(.8,.7,.3),(.2,.4,.2)]))
@@ -174,9 +175,9 @@ def villa(w,floors,ex,name,wt=None,tall=False):
     for s in(-1,1):S.box((xm+s*1.6-.07,KERB,-.22),(xm+s*1.6+.07,2.7,.02),'plain',FR,'XxZz');S.box((xm+s*1.95-.06,KERB,1.3),(xm+s*1.95+.06,2.75,1.42),'plain',FR,'XxZz');solid(xm+s*1.95-.06,1.3,xm+s*1.95+.06,1.42,0,2.7,cam=0)
     solid(0,-.22,xm-1.6,0,0,3.6);solid(xm+1.6,-.22,w,0,0,3.6);solid(xm-1.6,-.22,xm+1.6,0,2.7,3.6)
     for x in(w*.13,w*.80):window(x,1.1,x+1.1,2.3,wm,wt,1)
-    lo=3.6
+    flat(xm-1.6,-.23,xm+1.6,.01,KERB,'terrazzo',(1,.98,.95));lo=3.6
     for f in range(1,floors):                                                   # front: big window of each living room, small ones by the stairs, balconies
-        y=3.6+(f-1)*FLOOR;a0,a1=y+.9,y+2.3;wall(0,lo,w,a0,0,wm,wt);x=0;fc=[s0/2+.05,w-s0/2-.05]
+        y=3.6+(f-1)*FLOOR;a0,a1=y+.9,y+2.3;wall(0,lo,w,a0,0,wm,wt);x=0;fc=[s0/2+.07,w-s0/2-.07]
         for c,hw in((fc[0],1.2),(xm,.55),(fc[1],1.2)):
             wall(x,a0,c-hw,a1,0,wm,wt);x=c+hw;real=f<3 and hw>1
             if not real:window(c-hw,a0,c+hw,a1,wm,wt,1);continue
@@ -200,7 +201,7 @@ def villa(w,floors,ex,name,wt=None,tall=False):
     # lobby
     a,b=xm-3.6,xm+3.6;flat(a,-5.2,b,-.22,KERB,'terrazzo',(1,.98,.95));flat(s0,zb,s1,-5.2,KERB,'terrazzo',(1,.98,.95));flat(a,-5.2,b,-.22,3.3,'plain',(.94,.93,.91),True);side(a,-5.2,-.22,KERB,3.3,*ww);side(b,-5.2,-.22,KERB,3.3,*ww,right=False);wall(a,KERB,s0,3.3,-5.2,*ww);wall(s1,KERB,b,3.3,-5.2,*ww);solid(a-.2,-5.4,a,0,0,3.4);solid(b,-5.4,b+.2,0,0,3.4);solid(a,-5.4,s0,-5.2,0,3.4);solid(s1,-5.4,b,-5.2,0,3.4)
     S.quad([(xm-1.6,3.3,-.22),(xm-1.6,KERB,-.22),(a,KERB,-.22),(a,3.3,-.22)],*ww);S.quad([(b,3.3,-.22),(b,KERB,-.22),(xm+1.6,KERB,-.22),(xm+1.6,3.3,-.22)],*ww);S.quad([(xm+1.6,3.3,-.22),(xm+1.6,2.7,-.22),(xm-1.6,2.7,-.22),(xm-1.6,3.3,-.22)],*ww);solid(0,-d,w,-.2,-1,KERB)
-    panel(xm,-1.6,y=3.29);panel(xm,-4.,y=3.29);S.box((a+.01,1.0,-4.6),(a+.25,2.0,-2.6),'plain',(.70,.72,.74),'XxYyZz')
+    panel(xm,-1.6,y=3.29);panel(xm,-4.,y=3.29);S.box((a+.01,1.0,-4.6),(a+.25,2.0,-2.6),'plain',(.70,.72,.74),'XxYyZz');solid(a,-4.6,a+.25,-2.6,.8,2.)
     with small():
         for i in range(5):
             for j in range(3):side(a+.252,-4.56+i*.39,-4.22+i*.39,1.05+j*.31,1.31+j*.31,'plain',(.82,.84,.86));side(a+.255,-4.50+i*.39,-4.28+i*.39,1.24+j*.31,1.27+j*.31,'plain',INK)
@@ -212,17 +213,18 @@ def villa(w,floors,ex,name,wt=None,tall=False):
         y=LV[k];h=2.62;solid(.2,zs,w-.2,-.2,y-.28,y);solid(.2,-d+.2,s0,zs,y-.28,y,WOOD_);solid(s1,-d+.2,w-.2,zs,y-.28,y,WOOD_);flat(s0,zs,s1,-.22,y,'terrazzo',(.95,.93,.90));flat(s0,zs,s1,-.22,y+2.9,'plain',(.94,.93,.91),True);S.quad([(s0,y,zs),(s0,y-.3,zs),(s1,y-.3,zs),(s1,y,zs)][::-1],*ww);S.quad([(s1,y+2.9,-.22),(s1,y,-.22),(s0,y,-.22),(s0,y+2.9,-.22)],*ww);panel(xm,-2.2,.9,.26,y+2.89)
         for x,rt in((s0,True),(s1,False)):
             for a,b in((zs,-3.3),(-2.3,-.22)):side(x,a,b,y,y+2.9,*ww,right=rt);solid(x-.06,a,x+.06,b,y,y+3.)
-            side(x,-3.3,-2.3,y+2.1,y+2.9,*ww,right=rt)
+            side(x,-3.3,-2.3,y+2.1,y+2.9,*ww,right=rt);flat(x-.09,-3.31,x+.09,-2.29,y+.004,'wood',(.62,.46,.34))
             with small():
                 for z in(-3.3,-2.3):S.box((x-.08,y,z-.04),(x+.08,y+2.1,z+.04),'plain',(.35,.28,.24),'XxZz')
                 S.box((x-.08,y+2.06,-3.3),(x+.08,y+2.14,-2.3),'plain',(.35,.28,.24),'XxYy')
-                with S.at((x+(-.06 if rt else .06),y,-3.3),rot((0,1,0),-60 if rt else 60)):S.box((-.02,.01,0) if 1 else 0,(.02,2.05,.96),'wood',(.55,.38,.28))
+                e=x+(-.08 if rt else .08);g=x+(-1.02 if rt else 1.02);S.box((min(e,g),y+.01,-3.39),(max(e,g),y+2.05,-3.35),'wood',(.55,.38,.28));solid(min(e,g),-3.40,max(e,g),-3.34,y,y+2.05,WOOD_,cam=0);S.box((g+(.06 if rt else -.10),y+1.0,-3.35),(g+(.10 if rt else -.06),y+1.04,-3.29),'plain',CHROME)
         with S.at((0,0,0)):dwelling(.22,s0-.08,y,False,int(R.integers(0,999)));dwelling(s1+.08,w-.22,y,True,int(R.integers(0,999)))
-    if floors!=3:                                                               # the way further up is shut
+    if floors!=3:                                                               # the way further up is shut: a wall with a locked door where the next flight would begin
+        y=LV[2];S.box((s0,y,zs-.10),(xm+.02,yt,zs),*ww);solid(s0,zs-.12,xm+.04,zs,y,yt);S.box((s0+.25,y,zs),(s0+1.15,y+2.05,zs+.03),'plain',(.34,.40,.42),'XxYZ');S.box((s0+.35,y+.98,zs+.03),(s0+.40,y+1.12,zs+.07),'plain',CHROME,'XxYyZ')
         flat(s0,zb,s1,zs,yt,'plain',(.9,.9,.88),True)
     S.grp=-1
     if floors==3:                                                               # roof with a stair house, a deck and washing
-        y=LV[3];flat(0,-d,s0-.1,0,y,'concrete',(.60,.72,.64));flat(s1+.1,-d,w,0,y,'concrete',(.60,.72,.64));flat(s0-.1,zs,s1+.1,0,y,'concrete',(.60,.72,.64));flat(s0-.1,-d,s1+.1,zb-.1,y,'concrete',(.60,.72,.64));solid(0,-d,s0,0,y-.28,y);solid(s1,-d,w,0,y-.28,y);solid(s0,zs,s1,0,y-.28,y);solid(s0,-d,s1,zb,y-.28,y)
+        y=LV[3];S.quad([(s0,y,zs),(s0,y-.32,zs),(s1,y-.32,zs),(s1,y,zs)][::-1],*ww);S.box((s0-.12,y,zs-.12),(xm+.02,y+2.16,zs),*ww,'XZz');solid(s0-.12,zs-.12,xm+.04,zs,y,y+2.5);flat(s0,zb,s1,zs+.05,y+2.49,'plain',(.94,.93,.91),True);flat(0,-d,s0-.1,0,y,'concrete',(.60,.72,.64));flat(s1+.1,-d,w,0,y,'concrete',(.60,.72,.64));flat(s0-.1,zs,s1+.1,0,y,'concrete',(.60,.72,.64));flat(s0-.1,-d,s1+.1,zb-.1,y,'concrete',(.60,.72,.64));solid(0,-d,s0,0,y-.28,y);solid(s1,-d,w,0,y-.28,y);solid(s0,zs,s1,0,y-.28,y);solid(s0,-d,s1,zb,y-.28,y)
         for x,rt in((s0-.12,False),(s1+.12,True)):side(x,zb-.12,zs,y,y+2.5,wm,wt,rt)
         S.quad([(s1+.12,y+2.5,zb-.12),(s1+.12,y,zb-.12),(s0-.12,y,zb-.12),(s0-.12,y+2.5,zb-.12)],wm,wt);S.box((s0-.3,y+2.5,zb-.3),(s1+.3,y+2.65,zs+.25),'concrete',(1.05,1.03,1.));wall(s0-.12,y+2.15,s1+.12,y+2.5,zs,wm,wt);solid(s0-.3,zb-.3,s1+.3,zs+.25,y+2.5,y+2.65)
         P=y+1.05
@@ -300,7 +302,7 @@ def ground():
             for x in np.arange(-5.4,5.2,.95):flat(c+x,s*7.4-1.4,c+x+.5,s*7.4+1.4,h,'plain',W)
             for z in np.arange(11,36,5):flat(c-.07,s*z-1.2,c+.07,s*z+1.2,h,'plain',Y)
             for x in np.arange(-5.4,5.2,.95):flat(c+x,s*36.6-1.,c+x+.5,s*36.6+1.,h,'plain',W)
-    for i in range(34):x,z=-138+8.2*i,[1.6,-1.9,42.8,-40.2][i%4];S.disc((x,.009,z),.36,12,'ribbed',(.40,.40,.42))
+    for i in range(34):x,z=-138+8.2*i,[1.6,-1.9,42.8,-40.2][i%4];S.disc((x,.009,z),.36,12,'ribbed',(.22,.22,.235))
     base(False)
 # ------------------------------------------------------------------ street things
 def pole(x,z,arm,box=False):
@@ -355,11 +357,12 @@ def park():
         W=x1-x0;base();flat(.22,-13,W-.22,13,KERB+.001,'grass');P=('terrazzo',(.92,.88,.82))
         for a,b,c,d in((0,-1.4,W,1.4),(W/2-1.4,-13,W/2+1.4,-1.4),(W/2-1.4,1.4,W/2+1.4,13),(8,-10,10,-1.4),(8,1.4,10,10),(42,-10,44,-1.4),(42,1.4,44,10)):flat(a,c0:=b,c,d,KERB+.012,*P)
         flat(29.5,2.6,41,12.4,KERB+.014,'plain',(.60,.30,.20));base(False)
-        for r,c,y in((4.0,('concrete',(1.1,1.08,1.05)),.42),(3.6,('plain',(.10,.26,.30)),.30)):S.tube((17,KERB,0),(17,y,0),r,n=20,mat=c[0],tint=c[1]);S.disc((17,y,0),r,20,*c)
-        for k in range(12):a=k*.5236;solid(17+3.55*np.sin(a)-.75,3.55*np.cos(a)-.75,17+3.55*np.sin(a)+.75,3.55*np.cos(a)+.75,0,.42)
-        solid(14.2,-2.8,19.8,2.8,0,.42);S.tube((17,.3,0),(17,1.2,0),.5,.32,10,'concrete',(1.1,1.08,1.05));S.tube((17,1.2,0),(17,1.35,0),.4,1.1,14,'concrete',(1.1,1.08,1.05),caps='b');S.tube((17,1.35,0),(17,1.9,0),.2,.14,8,'concrete',(1.1,1.08,1.05),caps='b')
-        with small():
-            for k in range(14):a=k*.449;p=[A(17+np.sin(a)*r,y,np.cos(a)*r) for r,y in((.05,1.95),(.35,2.35),(.75,2.25),(1.05,1.40))];[S.bar(u,v,.025,tint=(.80,.90,.96)) for u,v in zip(p,p[1:])]
+        # the fountain; its water is made in fountain.py
+        c=('concrete',(1.1,1.08,1.05));lids=len(S.miss);S.tube((17,KERB,0),(17,.44,0),4.0,n=32,mat=c[0],tint=c[1]);S.disc((17,KERB+.02,0),3.64,24,'plain',(.30,.31,.28))
+        for i in range(32):
+            a,b=[2*np.pi*(i+v)/32 for v in(-.5,.5)];q=lambda g,r,y:(17+r*np.sin(g),y,r*np.cos(g));S.quad([q(a,4.06,.50),q(a,4.06,.44),q(b,4.06,.44),q(b,4.06,.50)],*c);S.quad([q(a,3.60,.50),q(a,4.06,.50),q(b,4.06,.50),q(b,3.60,.50)],*c);S.quad([q(b,3.60,.50),q(b,3.62,KERB),q(a,3.62,KERB),q(a,3.60,.50)],*c)
+        for k in range(12):a=k*.5236;solid(17+3.55*np.sin(a)-.75,3.55*np.cos(a)-.75,17+3.55*np.sin(a)+.75,3.55*np.cos(a)+.75,0,.50)
+        solid(14.2,-2.8,19.8,2.8,0,.30);solid(16.6,-.4,17.4,.4,.3,1.9);S.tube((17,KERB,0),(17,1.16,0),.42,.24,14,*c);S.tube((17,1.10,0),(17,1.38,0),.30,1.08,24,*c);S.disc((17,1.33,0),1.05,24,*c);S.tube((17,1.33,0),(17,1.92,0),.17,.09,10,*c,caps='b');del S.miss[lids:]      # open at the top on purpose
         # playground
         sand=(.86,.72,.50);base();flat(30,-12.4,49,-3.,KERB+.014,'concrete',tuple(1.1*v for v in sand));base(False);c1,c2,c3=(.90,.22,.16),(.98,.76,.16),(.16,.46,.78)
         S.box((33,1.4,-9),(35,1.5,-7),'plain',c2);solid(33,-9,35,-7,1.4,1.5)

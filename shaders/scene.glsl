@@ -1,0 +1,58 @@
+// What every pass has to know about the camera, the player and the last events, from the numbers in the lowest rows of the picture.
+uniform sampler2D InSampler;
+uniform sampler2D AnimSampler;
+layout(location=1) flat out mat4 inv;
+layout(location=5) flat out vec4 feet;      // from the pivot, w = heading
+layout(location=6) flat out vec4 eye;       // from the pivot, w = 1 when the frame data is there
+layout(location=7) flat out vec4 misc;
+#ifdef BLOW
+layout(location=8) flat out vec4 blow;      // place of the last blow from the pivot, age in ticks
+layout(location=9) flat out vec4 muzzle;    // end of the barrel from the pivot, ticks since the last shot or -1
+layout(location=10) flat out vec4 aimed;    // where the barrel points, shots in a row
+layout(location=11) flat out vec4 foe;      // who shot at the player, from the pivot, ticks since then or -1
+layout(location=12) flat out vec4 kinds;    // kind of the last blow, weapon in the hand, stamp of the shot, how much of what falls is worth drawing
+layout(location=13) flat out vec4 port;     // where the cartridges come out; w: height of the ground there
+layout(location=14) flat out vec4 aside;    // the way they fly
+vec4 bA[8],bQ[8],bE[4],gO,gQ;
+#else
+vec4 blow;
+layout(location=9) flat out vec4 bA[8];
+layout(location=17) flat out vec4 bQ[8];
+layout(location=25) flat out vec4 bE[4];
+layout(location=29) flat out vec4 gO;
+layout(location=30) flat out vec4 gQ;
+#endif
+ivec2 at_(){return ivec2((gl_VertexIndex<<1)&2,gl_VertexIndex&2);}
+bool slim;
+#include <ultra:pose.glsl>
+#include <ultra:waves.glsl>
+ivec2 org;
+vec3 sk(int x,int y){return texelFetch(InSampler,org+skinAt(ivec2(x,y)),0).rgb;}
+vec3 cell(int i){return texelFetch(InSampler,org+cellAt(i),0).rgb;}
+vec3 chan(int k){return vec3(real(cell(40+4*k)),real(cell(41+4*k)),real(cell(42+4*k)));}
+ivec2 word(int k){vec3 c=round(cell(43+4*k)*255.);return ivec2(c.g+c.r*256.,c.b);}
+void scene(){
+    org=ivec2(0);
+    for(int i=0;i<16;i++)inv[i/4][i%4]=real(cell(i));
+    vec4 e=inv*vec4(0.,0.,1.,0.);eye=vec4(e.xyz/e.w,distance(cell(16)*255.,vec3(61.,203.,117.))<2.?1.:0.);
+    int arm=(word(5).x&255)>>3;slim=arm==2;           // what the player's profile says: 1 broad arms, 2 slim ones; without it, slim skins leave a strip beside the arm empty
+    if(arm==0){slim=true;for(int i=0;i<12;i++)slim=slim&&max(max(sk(54,20+i).r,sk(54,20+i).g),sk(54,20+i).b)+max(max(sk(55,20+i).r,sk(55,20+i).g),sk(55,20+i).b)<.004||distance(sk(54,20),vec3(1.,0.,1.))<.02;}
+    int mode;vec3 pivot=trueEye(mode),move=chan(1);
+    vec4 a=inv*vec4(0.,0.,.5,1.);vec3 f=normalize(a.xyz/a.w-eye.xyz);
+    feet=vec4(chan(0)-pivot,move.x);
+    float d=atan(-f.x,f.z)-move.x;d=mod(d+3.14159265,6.2831853)-3.14159265;
+    ivec3 w2=ivec3(round(cell(51)*255.)),w3=ivec3(round(cell(55)*255.)),w7=ivec3(round(cell(71)*255.));float shot=w7.r>0?mod(GameTime*24000.-float(w7.g)+4.,256.)-4.:-1.;
+    pose(move,chan(2),chan(3),word(0),word(1),vec2(-d,-asin(f.y)),w2,w3,chan(5),shot);
+    if((mode==2||mode==5)&&w2.x==0){float c=cos(feet.w),s=sin(feet.w);vec3 e=eye.xyz-feet.xyz;holdUp(vec3(e.x*c+e.z*s,e.y,-e.x*s+e.z*c)/PX,normalize(vec3(f.x*c+f.z*s,f.y,-f.x*s+f.z*c)),move.z,w3,chan(5).x,shot);}
+    misc=vec4(pivot,(slim?1.:0.)+2.*float(mode));
+    float wk=max(-chan(3).z,0.);if(wk>.001){vec2 w=chan(0).xz;float q;feet.y+=wavesK(w,distance(w,pivot.xz+eye.xz),wk,q);}       // in the water, in a boat: up and down with the waves
+    ivec3 b=ivec3(round(cell(59)*255.));blow=vec4(chan(4)+chan(0)-pivot,b.y>0?mod(GameTime*24000.-float(b.z)+4.,256.)-4.:-1.);
+#ifdef BLOW
+    muzzle=vec4(0.,0.,0.,gO.w<1.5&&shot<44.?shot:-1.);aimed=vec4(0.,0.,1.,float(w7.b));foe=vec4(vec3(chan(7).xy,chan(8).y)+chan(0)-pivot,b.x>0?mod(GameTime*24000.-float(b.x)+4.,256.)-4.:-1.);kinds=vec4(float(b.y),gO.w,float(w7.g),0.);port=vec4(0.);aside=vec4(0.);
+    if(muzzle.w>-.5){
+        bool big=gO.w<.5;float c=cos(feet.w),s=sin(feet.w);mat3 W=mat3(vec3(c,0.,s),vec3(0.,1.,0.),vec3(-s,0.,c));
+        muzzle.xyz=feet.xyz+W*(gO.xyz+qrot(gQ,big?vec3(0.,1.62,10.8):vec3(0.,1.22,2.9)))*PX;aimed.xyz=W*qrot(gQ,vec3(0.,0.,1.));
+        port=vec4(feet.xyz+W*(gO.xyz+qrot(gQ,big?vec3(-.45,1.9,.6):vec3(-.3,1.35,.3)))*PX,feet.y+.012);aside=vec4(W*qrot(gQ,normalize(vec3(-1.,.75,-.12))),1.);
+    }
+#endif
+}

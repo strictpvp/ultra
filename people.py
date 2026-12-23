@@ -15,8 +15,8 @@ per=lambda n,v:STRIDE[n]*PX/(v/20)
 #       name      frames                 ticks                loops
 MOVES=[('idle',clip('idle'),84,1),('walk',clip('walk'),per('walk',WALK),1),('run',clip('jog'),per('jog',RUN),1),('angry',clip('angry'),52,0),('scared',clip('scared'),40,1),('talk',clip('talk'),150,1),('punch',np.concatenate([clip('jab')[:18],clip('cross')]),17,0),
        ('hurt',clip('hurt'),10,0),('fly',clip('fly'),34,0),('fallf',clip('fallf'),34,0),('getup',clip('getup'),30,0),('aim',armed('idle','pis_aim'),84,1),('pulled',np.concatenate([clip('pulled'),clip('getupf')[16:]]),50,0),('drive',clip('drive'),60,1),('ride',clip('ride'),60,1),('sit',clip('sit'),90,1),
-       ('getupf',clip('getupf'),30,0)]                                             # the last one is chosen by the shader, after a fall on the belly
-ID={m[0]:i for i,m in enumerate(MOVES)};assert len(MOVES)==17
+       ('getupf',clip('getupf'),30,0),('slump',clip('slump'),60,1)]                                             # the last one is chosen by the shader, after a fall on the belly
+ID={m[0]:i for i,m in enumerate(MOVES)};assert len(MOVES)==18                                       # slump: said as 13 with 15 before it
 def quat(M):
     t=np.trace(M)
     if t>0:s=np.sqrt(t+1)*2;q=A([(M[2,1]-M[1,2])/s,(M[0,2]-M[2,0])/s,(M[1,0]-M[0,1])/s,s/4])

@@ -18,7 +18,7 @@ bool person(int cls,int piece,vec3 v,ivec3 tint,vec3 here,int mode,out vec3 p){
     p=here;int skin=tint.b&127;bool gun=(tint.b&128)>0;float size=.95+.012*float((skin*37)%8);
     if(piece==8&&!gun)return false;
     float ticks=GameTime*24000.+float(skin)*7.,since=mod(GameTime*24000.-float(tint.g)+4.,256.)-4.;if(since>200.||since<0.)since=since<0.?0.:200.;
-    int now_=tint.r&15;if(now_==10&&(tint.r>>4)==9)now_=16;
+    int now_=tint.r&15;if(now_==10&&(tint.r>>4)==9)now_=16;if(now_==13&&(tint.r>>4)==15){now_=17;since=200.;}
     Bone b=frameOf(now_,ticks,since,piece);
     if(since<5.)b=mixBone(frameOf(tint.r>>4,ticks,200.,piece),b,smoothstep(0.,5.,since));
     vec3 m=v*36.,n=(tx(2)-128.)/127.;if((piece==2||piece==3)&&(SLIM[skin>>5]>>uint(skin&31)&1u)==1u)m.x=m.x*.75+(piece==2?-.5:.5);float s=m.y,l=BL0[piece],A=BA0[piece];                     // m: across, along, through, in pixels

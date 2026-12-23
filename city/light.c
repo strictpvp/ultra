@@ -79,6 +79,16 @@ void gather(int n,const float*P,const float*N,int rays,const float*map,int size,
         for(int j=0;j<4;j++)out[4*i+j]=a[j]/rays;
     }
 }
+/* which points lie inside a piece of furniture or right behind one: nearly all they see are backs of faces (nm: their ways) or something closer than 12 cm */
+void buried(int n,const float*P,const float*N,const float*nm,uint8_t*out){
+    #pragma omp parallel for schedule(dynamic,2048)
+    for(int i=0;i<n;i++){
+        const float*p=P+3*i,*N_=N+3*i;uint32_t s=(uint32_t)i*2246822519u+91u;rnd(&s);int bad=0;const int R=20;
+        for(int k=0;k<R;k++){float d[3],o[3],l=0,t,S,W;for(int j=0;j<3;j++){d[j]=rf(&s)*2-1;l+=d[j]*d[j];}l=sqrtf(l)+1e-6f;float m=0;for(int j=0;j<3;j++){d[j]=d[j]/l+N_[j]*1.05f;m+=d[j]*d[j];}m=sqrtf(m);for(int j=0;j<3;j++){d[j]/=m;o[j]=p[j]+N_[j]*.012f;}
+            int f=shoot(o,d,300.f,0,&s,&t,&S,&W);if(f<0)continue;const float*g=nm+f*3;bad+=t<.12f||d[0]*g[0]+d[1]*g[1]+d[2]*g[2]>0;}
+        out[i]=bad>=R*7/10;
+    }
+}
 /* columns of the town: bytes of a nx x nz x ny grid that a face touches; points lie a little behind the face */
 void columns(int n,const float*q,const float*nm,float step,float ystep,int nx,int nz,int ny,float z0,uint8_t*g){
     #pragma omp parallel for schedule(dynamic,512)

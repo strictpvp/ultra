@@ -14,16 +14,14 @@ vec3 toBody(vec3 v){float c=cos(feet.w),s=sin(feet.w);return vec3(v.x*c+v.z*s,v.
 vec3 ray(vec2 uv){vec4 p=inv*vec4(uv*2.-1.,.5,1.);return normalize(p.xyz/p.w-eye.xyz);}
 void main(){
     int kindOf=int(misc.w+.5);slim=(kindOf&1)>0;fragColor=vec4(1.);if(eye.w<.5)return;
-    vec2 uv=gl_FragCoord.xy/CONE;vec3 d=ray(uv),o=toBody(eye.xyz-feet.xyz)/PX;float wide=distance(d,ray(uv+.56/CONE))*1.05;d=toBody(d);noHead=kindOf/2==2;
-    vec2 e=vec2(1e9,-1e9);int bits=0;bool chest=noHead&&piece(0,o)<4.5;                     // bent forward the eye is inside the collar
+    vec2 uv=gl_FragCoord.xy/CONE;vec3 d=ray(uv),o=toBody(eye.xyz-feet.xyz)/PX;float wide=distance(d,ray(uv+.56/CONE))*1.05;d=toBody(d);noHead=kindOf/2==2||kindOf/2==5;
+    int bits=0;float first=1e9;if(noHead){load(0);if(near(qrot(back(0),o-bA[0].xyz))<4.5)mask_-=1;}                     // bent forward the eye is inside the collar
     for(int i=0;i<8;i++){
-        if(i==1&&noHead||i==0&&chest){near_[i]=false;continue;}
-        vec4 Q=vec4(bQ[i].xyz,sqrt(max(0.,1.-dot(bQ[i].xyz,bQ[i].xyz))));vec3 c=o-bA[i].xyz-qrot(Q,vec3(0.,MID[i],0.));
-        float b=dot(c,d),R=BALL[i]+wide*(max(-b,0.)+BALL[i])+.1,q=b*b-dot(c,c)+R*R;near_[i]=q>0.;if(q>0.){q=sqrt(q);near_[i]=q-b>0.;if(near_[i]){e=vec2(min(e.x,-b-q),max(e.y,q-b));bits|=1<<i;}}
+        if(!on_(i))continue;vec2 e=ballAt(i,o,d,.1,wide);if(e.x>e.y)continue;
+        load(i);vec4 Q=back(i);vec3 a=qrot(Q,o-bA[i].xyz),b=qrot(Q,d);float t=e.x;
+        for(int j=0;j<26;j++){float r=near(a+b*t)-.52-wide*t;if(r<.05)break;t+=r*.95/(1.+wide);if(t>e.y)break;}
+        if(t<=e.y){bits|=1<<i;first=min(first,t);}
     }
-    if(e.x>e.y)return;
-    float t=max(e.x,0.);bool stop=false;aim(o,d);
-    for(int i=0;i<40;i++){if(t>e.y)break;float r=along(t,30.)-.52-wide*t;if(who<0){t+=20.;continue;}if(r<.05){stop=true;break;}t+=r*.95/(1.+wide);}
-    if(t>e.y&&!stop)return;
-    float k=floor(clamp(t-.02,0.,255.)*256.);fragColor=vec4(floor(k/256.),mod(k,256.),float(bits),0.)/255.;
+    if(bits==0)return;vec3 q0=o-vec3(0.,16.,0.);float nb=9.;if(!noHead&&dot(q0,q0)*PX*PX<4.)nb=body(o,14.);
+    float k=floor(clamp(first-.02,0.,255.)*256.);fragColor=vec4(floor(k/256.),mod(k,256.),float(bits),nb<9.?max(nb/28.,.004)*255.:0.)/255.;
 }

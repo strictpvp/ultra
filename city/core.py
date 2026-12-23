@@ -163,28 +163,35 @@ def lamp(x,z,side_,y=KERB):
     e=z+side_*1.25;S.box((x-.13,5.16,e-.34),(x+.13,5.27,e+.28),'plain',c);flat(x-.10,e-.28,x+.10,e+.22,5.155,'glow',(1,.85,.6),True)
     with small():S.box((x-.2,2.9,z-.012),(x+.2,3.7,z+.012),'fabric',pick([(.75,.20,.16),(.14,.36,.36),(.80,.56,.14)]),'ZzXx')
     solid(x-.16,z-.16,x+.16,z+.16,0,4.6,cam=0)
-def branch(p,q,r0,r1,n=5):S.tube(p,q,r0,r1,n,'planks',(.42,.37,.33))
+BARK=(.27,.32,.40)                                                              # as in town.py, which finds the trunks by it
 def tree(x,z,h=6.,r=2.2,seed=0,grate=True,hue=0,y=KERB):
-    """Trunk, forking branches and leaf sprays around the branch ends."""
-    q=np.random.default_rng(seed);T=[(1.,1.,1.),(1.12,1.10,.80),(1.55,1.22,.30),(.78,.92,.95)][hue];o=S.probe
+    """Trunk, limbs and a crown of round lumps: each has a dark closed heart, so that no sky shows through, and sprays of leaves that lie on it like tiles."""
+    q=np.random.default_rng(seed);T=[(1.,1.,1.),(1.12,1.10,.80),(1.55,1.22,.30),(.78,.92,.95)][hue];wood=lambda a,b,r0,r1,n:S.tube(a,b,r0,r1,n,'planks',BARK)
     if grate:S.box((x-.62,y,z-.62),(x+.62,y+.02,z+.62),'plain',(.10,.075,.055),'Y');[S.box((x+a,y,z+b),(x+c,y+.05,z+d),'concrete',(.95,.93,.9),'XxYZz') for a,b,c,d in((-.68,-.68,.68,-.60),(-.68,.60,.68,.68),(-.68,-.6,-.6,.6),(.6,-.6,.68,.6))]
-    p=A(x,y,z);d=unit((.10*(q.random()-.5),1,.10*(q.random()-.5)));b=h-r*1.25;tips=[];rad=.075+.022*h
-    S.tube(p,p+d*.35,rad*1.5,rad*1.05,8,'planks',(.42,.37,.33));p=p+d*.35
-    for i in range(3):e=p+d*(b-.35)/3;branch(p,e,rad*(1.05-.14*i),rad*(.91-.14*i),8);p=e;d=unit(d+A(.16*(q.random()-.5),0,.16*(q.random()-.5)))
-    C=A(x,b+r*.72,z);m=7
-    for i in range(m):
-        a=i*2*np.pi/m+.5*q.random();up=(.22,.62)[i%2]+.35*q.random();d1=unit((np.sin(a),up,np.cos(a)));s=p-A(0,(.10+.75*q.random())*b*.22,0);e=s+d1*r*(.50+.16*q.random());branch(s,e,rad*.50,rad*.26,5)
-        for k in(-1,1):a2=a+k*(.45+.35*q.random());f=e+unit((np.sin(a2),.18+.75*q.random(),np.cos(a2)))*r*(.36+.14*q.random());branch(e,f,rad*.24,rad*.08,4);tips.append((f,r*(.37+.10*q.random())))
-    e=p+A(0,r*1.05,0);branch(p,e,rad*.5,rad*.12,5);tips+=[(e,r*.50),(p+A(0,r*.55,0),r*.52)]
-    lo,hi=min(t[0][1] for t in tips)-r*.4,max(t[0][1] for t in tips)+r*.4
-    for c,s in tips:                                                            # each branch end carries a loose ball of sprays; item_v turns those round that would show their back
-        n=7
+    p=A(x,y,z);d=unit((.10*(q.random()-.5),1,.10*(q.random()-.5)));b=h-r*1.45;rad=.055+.017*h
+    wood(p,p+d*.30,rad*1.7,rad*1.12,8);p=p+d*.30
+    for i in range(3):e=p+d*(b-.30)/3;wood(p,e,rad*(1.12-.12*i),rad*(1.-.12*i),8);p=e;d=unit(d+A(.14*(q.random()-.5),0,.14*(q.random()-.5)))
+    C=A(x,y+h-r*.78,z)+A(p[0]-x,0,p[2]-z)*.6;turn=q.random()*6.28;m=5 if r<1.9 else 6;L=[(C-A(0,.06*r,0),r*.60)]      # the lumps: heart, a ring, one or two on top
+    for i in range(m):a=turn+i*2*np.pi/m+.35*(q.random()-.5);k=q.uniform(.40,.50);L.append((C+A(np.sin(a)*(.985-k)*r,r*(q.uniform(-.30,-.10) if i%2 else q.uniform(-.06,.16)),np.cos(a)*(.985-k)*r),k*r))
+    for i in range(2 if r>2.1 else 1):a=turn+1.+i*3.1;L.append((C+A(np.sin(a)*.20*r,r*(.40-.10*i),np.cos(a)*.20*r),r*(.46-.05*i)))
+    for c,l in L[1:m+1]:s=p-A(0,(.05+.45*q.random())*b*.25,0);e=s+(c-s)*.55+A(0,.06*r,0);wood(s,e,rad*.52,rad*.32,5);wood(e,c,rad*.32,rad*.14,4)
+    wood(p,C,rad*.76,rad*.35,6);lo=min(c[1]-l for c,l in L);hi=max(c[1]+l for c,l in L)
+    hid=lambda g,k,f:any(np.linalg.norm(g-c)<l*f for j,(c,l) in enumerate(L) if j!=k)
+    tone=lambda g:(.42+.58*np.clip((g[1]-lo)/(hi-lo),0,1)**.8)*(.62+.38*np.clip(np.linalg.norm((g-C)*A(1,1.2,1))/r,0,1)**2)
+    for k,(c,l) in enumerate(L):
+        R_=l*.80;P=lambda i,j:c+R_*A(np.sin(i*np.pi/3+k)*np.cos(j),np.sin(j)*.92,np.cos(i*np.pi/3+k)*np.cos(j))
+        for u,v in((-1.5,-.62),(-.62,.30),(.30,1.5)):                              # the heart: a coarse ball
+            for i in range(6):
+                g=[P(i,v),P(i,u),P(i+1,u),P(i+1,v)];w=sum(g)/4
+                if all(hid(o,k,.84) for o in g):continue
+                t=tone(w)*.80;S.quad(g,'plain',(t*T[0]*.155,t*T[1]*.235,t*T[2]*.055),N=[unit(o-c) for o in g])
+        n=max(14,round(24*(l/(.5*r))**2*(1.25 if r>2.6 else 1.)))
         for i in range(n):
-            y_=1-2*(i+.5)/n;a=i*2.39996+q.random()*2;v=A(np.sqrt(1-y_*y_)*np.cos(a),y_*.85,np.sqrt(1-y_*y_)*np.sin(a));o_=c+v*s*(.46+.50*q.random());out=unit(o_-C+A(0,.35*r,0))
-            nn=unit(.55*v+.40*out+.60*(q.random(3)-.5));u=unit(np.cross((0,1,0),nn)+1e-3);w=np.cross(nn,u);t=q.random()*6.28;u,w=u*np.cos(t)+w*np.sin(t),w*np.cos(t)-u*np.sin(t);k=.47+.24*q.random()
-            P=[o_-u*k+w*k,o_-u*k-w*k,o_+u*k-w*k,o_+u*k+w*k];N=[unit(.75*unit(g-C+A(0,.3*r,0))+.25*unit(g-c)) for g in P]
-            deep=np.clip(np.linalg.norm(o_-C)/(1.15*r),0,1);g=(.60+.40*np.clip((o_[1]-lo)/(hi-lo),0,1))*(.50+.56*deep**1.5)*(.86+.28*q.random());j=(q.random()-.5)*.16      # dark inside, light at the top, no two sprays the same green
-            S.quad(P,'leaf',(g*T[0]*(1+j),g*T[1],g*T[2]*(1-j)),N=N,uv=[(0,1),(0,0),(1,0),(1,1)])
+            y_=1-2*(i+.5)/n;a=i*2.39996+k;v=A(np.sqrt(1-y_*y_)*np.cos(a),y_,np.sqrt(1-y_*y_)*np.sin(a));o_=c+v*l*q.uniform(.90,1.)*A(1,.94,1)
+            if hid(o_,k,.80):continue
+            nn=unit(v+.55*(q.random(3)-.5)+A(0,.10,0));u=unit(np.cross((0,1,0),nn)+1e-3);w=np.cross(nn,u);t=q.random()*6.28;u,w=u*np.cos(t)+w*np.sin(t),w*np.cos(t)-u*np.sin(t);s=l*q.uniform(.54,.66)+.05
+            g=[o_-u*s+w*s,o_-u*s-w*s,o_+u*s-w*s,o_+u*s+w*s];N=[unit(.45*unit(e-C+A(0,.25*r,0))+.55*unit(e-c)) for e in g];e=tone(o_)*q.uniform(.88,1.10);j=(q.random()-.5)*.14
+            S.quad(g,'leaf',(e*T[0]*(1+j),e*T[1],e*T[2]*(1-j)),N=N,uv=[(0,1),(0,0),(1,0),(1,1)])
     solid(x-.18,z-.18,x+.18,z+.18,0,b,WOOD_,cam=0)
 def bush(x0,z0,x1,z1,y,h=.55,seed=0,c=(.9,1.,.85)):
     q=np.random.default_rng(abs(int(seed)));n=max(2,round((x1-x0)/.42));m=max(1,round((z1-z0)/.45))

@@ -3,15 +3,15 @@ Units 0.1 mm. A place is first moved into the frame of the baked town (ox, oy, o
 import re
 import numpy as np
 from mc import *
-import mc,phys,town
+import mc,phys,town,fountain
 T=town.T;U=lambda v:round(v*10000);X0,Z0=-12800000,-9600000;TILE=640000;SQ=160000
 PN=town.PN;HULL=town.HULL;KIND=town.KIND;Y=-90                                       # displays stand this deep, with boxes that reach up to the real eye
 BIG='{width:22f,height:130f'
-near=lambda r2:[(i,j) for i in range(-9,10) for j in range(-9,10) if i*i+j*j<=r2]
-SEE,ROOM,LOOSE,LAND,PEOPLE=near(64),near(9),near(6),near(6),near(5)                                 # squares of 16 m; land and road pieces in tiles of 64 m
-def display(tags,item,pos,rot=None,box=(22,130),tint=None,y=0,extra='',deep=Y,sight_=16):
+near=lambda r2:[(i,j) for i in range(-10,11) for j in range(-10,11) if i*i+j*j<=r2]
+SEE,ROOM,LOOSE,LAND,PEOPLE=near(85),near(14),near(14),near(10),near(7)                                 # squares of 16 m; land and road pieces in tiles of 64 m
+def display(tags,item,pos,rot=None,box=(22,130),tint=None,y=0,extra='',deep=Y,sight_=16,mark=True):
     """Summon command of a still display: pos is the place in the town, the entity itself stands far below it."""
-    x,yy,z=pos;return f'summon item_display {x:.3f} {deep} {z:.3f} {{Tags:["ultra","{tags}"],width:{box[0]}f,height:{box[1]}f,view_range:{sight_}f,item:{{id:"minecraft:stone",count:1,components:{{"minecraft:item_model":"ultra:{item}"}}}},transformation:{{translation:[0f,{yy-deep:.4f}f,0f],left_rotation:[0f,0f,0f,1f],scale:[1f,1f,1f],right_rotation:[0f,0f,0f,1f]}}{extra}}}'
+    x,yy,z=pos;return f'summon item_display {x:.3f} {deep} {z:.3f} {{Tags:["ultra","{tags}"],width:{box[0]}f,height:{box[1]}f,view_range:{sight_}f,item:{{id:"minecraft:stone",count:1,components:{{"minecraft:item_model":"ultra:{item}"{MARK if mark else ""}}}}},transformation:{{translation:[0f,{yy-deep:.4f}f,0f],left_rotation:[0f,0f,0f,1f],scale:[1f,1f,1f],right_rotation:[0f,0f,0f,1f]}}{extra}}}'
 def xz(v):return f'{v+(.0002 if round(v,3)%1==0 else 0):.4f}'      # whole numbers lose their .0 inside a macro and then mean the middle of a block
 def ints(a):return '[I;'+','.join(map(str,a))+']'
 def arrays():
@@ -20,16 +20,20 @@ def arrays():
     gx,gz=np.meshgrid(T.X0+2*np.arange(1280)+1,T.Z0+2*np.arange(960)+1);m=np.zeros(gx.shape,bool)
     for P,w in[(T.RING,14.8)]+[(P,7.) for _,P in T.ROAD]+[(P,7.) for P in T.AROUND]:
         for p in P.p[::2]:i,j=int((p[0]-T.X0)//2),int((p[1]-T.Z0)//2);k=int(w//2)+3;s=(slice(max(j-k,0),j+k),slice(max(i-k,0),i+k));m[s]|=np.hypot(gx[s]-p[0],gz[s]-p[1])<np.hypot(w,4.)*.99
-    a=T.PADS[0];m|=(gx>a[0])&(gx<a[2])&(gz>T.RZ)&(gz<a[3])
+    a=T.PADS[0]
+    for b in[(a[0],T.RZ,a[2],a[3])]+T.STATIONS:m|=(gx>b[0])&(gx<b[2])&(gz>b[1])&(gz<b[3])
     for x0,z0,x1,z1,_ in T.RECT:m|=(gx>x0-T.OFFSET)&(gx<x1+T.OFFSET)&(gz>z0-T.OFFSET)&(gz<z1+T.OFFSET)
     b=(m.reshape(960,80,16)*(1<<np.arange(16))).sum(-1);o=['data modify storage ultra:land h set value []','data modify storage ultra:land d set value []','data modify storage ultra:land r set value []']
     return o+[f'data modify storage ultra:land {n} append value {ints(r)}' for n,a in(('h',h),('d',d),('r',b)) for r in a]
 def pieces():
     """Middle of every piece and how wide the box is that the game checks before it leaves it out (the camera hangs up to 6 m behind the eye)."""
-    n=len(town.CEN)*sight.G;lo=np.full((n,3),1e9);hi=-lo;np.minimum.at(lo,sight.PIECE,town.P0.min(1));np.maximum.at(hi,sight.PIECE,town.P0.max(1));mid=(lo+hi)/2;mid[:,1]=np.repeat(town.CEN[:,1],sight.G);return mid,np.ceil((hi-lo)[:,[0,2]].max(1)+14)
+    n=len(town.CEN)*sight.G;lo=np.full((n,3),1e9);hi=-lo;np.minimum.at(lo,sight.PIECE,town.P0.min(1));np.maximum.at(hi,sight.PIECE,town.P0.max(1));mid=(lo+hi)/2;mid[:,1]=np.repeat(town.CEN[:,1],sight.G);out=np.arange(n)//sight.G<144;c=np.repeat(town.CEN,sight.G,0)[out]
+    mid[out]=np.stack([np.clip(mid[out,0],c[:,0]-7.5,c[:,0]+7.5),mid[out,1],np.clip(mid[out,2],c[:,2]-7.5,c[:,2]+7.5)],1)      # always inside its square: the shader tells the square from it, and near and far take turns by squares
+    return mid,np.ceil(2*np.maximum(hi-mid,mid-lo)[:,[0,2]].max(1)+14)
 FARS=[]
+MARK=',"minecraft:enchantment_glint_override":true'       # the lighter pipeline of the town, see GLINT in item_v.glsl
 def blocks(P,here):
-    """The far town in blocks of 320 m, so that the game can leave out what is behind the player. Very large faces, and those that go round with the eye (here), stay in one model that is always there."""
+    """The far town in blocks of 320 m, so that the game can leave out what is behind the player. Very large faces, and those that go round with the eye or need the heavier pipeline (here: sea, grass, blocks of flats), stay in one model that is always there."""
     m=P.mean(1);big=np.ptp(P,axis=1).max(1)>400;k=np.clip((m[:,0]-T.X0)//320,0,7).astype(int)*6+np.clip((m[:,2]-T.Z0)//320,0,5).astype(int);k[big]=-1;k[here]=-1;FARS.clear();o=[]
     for b in np.unique(k).tolist():
         q=np.nonzero(k==b)[0]
@@ -41,7 +45,7 @@ def far(fn):
     # What is added last is drawn last, and what is hidden behind the houses then costs little: so a second set is put there now and then, and the first one goes a moment later, when the new one is on screen.
     n=len(FARS);u=lambda b,i:f'0-0-0-{7+b}-{i:x}';HERE='0-0-0-0-6'
     for b in(0,1):
-        one=lambda i,m,t:f'summon item_display ~ ~ ~ {{UUID:[I;0,0,{(7+b)<<16},{i}],Tags:["ultra","u.far{b}"],width:400f,height:400f,view_range:16f,item:{{id:"minecraft:stone",count:1,components:{{"minecraft:item_model":"ultra:{m}"}}}}}}'
+        one=lambda i,m,t:f'summon item_display ~ ~ ~ {{UUID:[I;0,0,{(7+b)<<16},{i}],Tags:["ultra","u.far{b}"],width:400f,height:400f,view_range:16f,item:{{id:"minecraft:stone",count:1,components:{{"minecraft:item_model":"ultra:{m}"{MARK if i<255 else ""}}}}}}}'
         fn(f'far/new{b}',one(255,'far',0),*[one(i,f'far{i}',0) for i in range(n)],calc(f'fsid={b};fk=6'),*[f'function ultra:far/{b}{t}' for t in range(8)])
         for t in range(8):fn(f'far/{b}{t}',calc('ffx=x//100;ffz=z//100'),*[l for i in range(t,n,8) for l in(calc(f'dx={round(FARS[i][0][0]*100)}-ffx;dz={round(FARS[i][0][2]*100)}-ffz;w={round(FARS[i][1]*100)}'),f'execute as {u(b,i)} run function ultra:far/at')],f'execute as {u(b,255)} at {HERE} run tp @s ~ ~ ~' if t==0 else [])
     fn('far/new',calc('fk=0'),'kill @e[type=item_display,tag=u.far0]','kill @e[type=item_display,tag=u.far1]',f'execute at {HERE} run function ultra:far/new0',calc('fk=0'))
@@ -67,9 +71,10 @@ def functions(fn):
     fn('zone_','$function ultra:z/$(z)');fn('outer_','$function ultra:o/$(t)')
     M=1.15;n=0
     def zone(name,B,x0,z0,w,first):
-        l=[]
+        l=[];up=[]                                                                # what hangs high is asked for only by those who are up there, and by lines of sight
         for i,b in B:
-            if b[0]<x0+w+M and b[2]>x0-M and b[1]<z0+w+M and b[3]>z0-M:l.append(f'execute if score #bx v matches {U(b[0]-M)}..{U(b[2]+M)} if score #bz v matches {U(b[1]-M)}..{U(b[3]+M)} run function ultra:b/{first+i}')
+            if b[0]<x0+w+M and b[2]>x0-M and b[1]<z0+w+M and b[3]>z0-M:(up if w==16 and b[4]>5.5 else l).append(f'execute if score #bx v matches {U(b[0]-M)}..{U(b[2]+M)} if score #bz v matches {U(b[1]-M)}..{U(b[3]+M)} run function ultra:b/{first+i}')
+        if up:fn(name+'_',up);l+=[f'execute if score #who v matches ..1 if score #by v matches 36500.. run function ultra:{name}_',f'execute if score #who v matches 2 run function ultra:{name}_']
         if l:fn(name,l)
         return len(l)
     I=list(enumerate(town.BOXES));O=list(enumerate(town.OUTER));k=0
@@ -84,11 +89,11 @@ def functions(fn):
     fn('box','execute if score #who v matches 0 run return run function ultra:push','execute if score #who v matches 2 run return run function ultra:ray/box','function ultra:phys/near')
     print('solids',len(I)+len(O),'most in a zone',k)
     # a walker: stands on what is low enough, is pushed out of the rest by the shortest way
-    fn('push',calc('t=k5-4000'),'execute if score #by v >= #t v run return run function ultra:stand',calc('t=k4-18000'),'execute if score #by v < #t v run return 0',calc('p0=bx-k0+rr;p1=k1+rr-bx;p2=bz-k2+rr;p3=k3+rr-bz;m=min(p0,p1,p2,p3)'),'execute if score #m v matches ..0 run return 0',calc('hits+=1'),
+    fn('push',calc('t=k5-4000'),'execute if score #by v >= #t v run return run function ultra:stand',calc('t=k4-18000'),'execute if score #by v < #t v run return 0',calc('p0=bx-k0+rr;p1=k1+rr-bx;p2=bz-k2+rr;p3=k3+rr-bz;m=min(p0,p1,p2,p3)'),'execute if score #m v matches ..0 run return 0',calc('hits+=1;t=k5+oy;lt=max(lt,t)'),
        'execute if score #m v = #p0 v run return run scoreboard players operation #bx v -= #p0 v','execute if score #m v = #p1 v run return run scoreboard players operation #bx v += #p1 v','execute if score #m v = #p2 v run return run scoreboard players operation #bz v -= #p2 v','scoreboard players operation #bz v += #p3 v')
     fn('stand',calc('t=k5+oy;p0=bx-k0+1300;p1=k1+1300-bx;p2=bz-k2+1300;p3=k3+1300-bz;m=min(p0,p1,p2,p3)'),when('m>0 and t>gl',calc('gl=t')))
     # the whole step for one walker: in gx gz gy rr, out the same and gl gh
-    fn('walls',calc('by=gy;hits=0;who=0'),'function ultra:ground',when('town==1',calc('gl=gl')),'function ultra:frame',calc('bx=gx-ox;bz=gz-oz;by=gy-oy'),when('town==1',calc(f'gl=oy;zn=(bx+1440000)//{SQ}*8+(bz+640000)//{SQ}'),'execute store result storage ultra:g z int 1 run scoreboard players get #zn v','function ultra:zone_ with storage ultra:g',calc('gx=bx+ox;gz=bz+oz')),
+    fn('walls',calc('by=gy;hits=0;who=0;lt=-9999999'),'function ultra:ground',when('town==1',calc('gl=gl')),'function ultra:frame',calc('bx=gx-ox;bz=gz-oz;by=gy-oy'),when('town==1',calc(f'gl=oy;zn=(bx+1440000)//{SQ}*8+(bz+640000)//{SQ}'),'execute store result storage ultra:g z int 1 run scoreboard players get #zn v','function ultra:zone_ with storage ultra:g',calc('gx=bx+ox;gz=bz+oz')),
        calc('bx=gx;bz=gz;by=gy;ox=0;oy=0;oz=0'),'function ultra:outer_ with storage ultra:g',calc('gx=bx;gz=bz'))
     # --- pieces of the world round the player
     sq={};pp={};lo={};ld={};ts={};tr={};th={}
@@ -99,9 +104,11 @@ def functions(fn):
     E=[];H=[];U4=lambda v:round(v*10000)
     for n,(ti,part,g,dx,dy,dz) in enumerate(L):
         q=part*sight.G+g;p=MID[q]+(dx,dy,dz);inner=145<=part<len(town.C['cen']);sh=0 if inner or ti<0 else shade[ti];k=int((p[0]-T.X0)//16)*120+int((p[2]-T.Z0)//16)
-        far_=inner and g>4                                                         # goods: gone beyond 19 m from the eye
-        E.append(f'{{u:"{who(9,n)}",n:{n},x:{xz(p[0])}d,z:{xz(p[2])}d,y:{-36 if far_ else Y},t:{p[1]-(-36 if far_ else Y):.4f}d,w:{int(WIDE[q])},s:{".45d" if far_ else "16d"},m:"c{q}_{sh}",k:"{"r" if inner else "o"}{k}"}}');at(tr if inner else ts,p[0],p[2],n)
+        far_=inner and g>4                                                         # goods: gone beyond 34 m from the eye
+        E.append(f'{{u:"{who(9,n)}",n:{n},x:{xz(p[0])}d,z:{xz(p[2])}d,y:{-36 if far_ else Y},t:{p[1]-(-36 if far_ else Y):.4f}d,w:{int(WIDE[q])},s:{".8d" if far_ else "16d"},m:"c{q}_{sh}",k:"{"r" if inner else "o"}{k}"}}');at(tr if inner else ts,p[0],p[2],n)
     for n,x,y,z,t in town.PUT:h=np.radians(-t)/2;at(sq,x,z,display('u.sq','i_'+n,(x,y,z),box=(40 if n[:4] in('gant','stat','ligh') else 22,130)).replace('left_rotation:[0f,0f,0f,1f]',f'left_rotation:[0f,{np.sin(np.radians(t)/2):.5f}f,0f,{np.cos(np.radians(t)/2):.5f}f]'))
+    for t,(k,s,_,_) in T.TILES.items():
+        if (k,s)==town.intile(*fountain.AT):x,y,z=town.shift(t)+(fountain.AT[0],0,fountain.AT[1]);at(sq,x,z,display('u.sq','fountain',(x,y,z),box=(24,130),mark=False))
     roads={k for k in np.unique(((town.U['w_P'].mean(1)[:,0]-T.X0)//64).astype(int)*30+((town.U['w_P'].mean(1)[:,2]-T.Z0)//64).astype(int)).tolist()}
     for i in range(40):
         for j in range(30):
@@ -132,7 +139,7 @@ def functions(fn):
     fn('cell/next','execute unless data storage ultra:g a[0] run return 0','execute store result score #i_ v run data get storage ultra:g a[0]','data remove storage ultra:g a[0]','data modify storage ultra:g l set value "i"',when('i_>=100000',calc('i_-=100000'),'data modify storage ultra:g l set value "h"'),
        calc('q_=i_//500;i_=i_%500'),num('q','q_'),num('i','i_'),'function ultra:cell/get with storage ultra:g','scoreboard players set #ok_ v 0','execute store success score #ok_ v run function ultra:cell/has with storage ultra:g e','execute if score #ok_ v matches 0 run function ultra:cell/new with storage ultra:g','function ultra:cell/next')
     fn('cell/get','$data modify storage ultra:g e set from storage ultra:see $(l)[$(q)][$(i)]');fn('cell/has','$return run execute as $(u) run function ultra:cell/keep');fn('cell/keep','tag @s remove u.old','return 1');fn('cell/new','$function ultra:cell/$(l) with storage ultra:g e')
-    fn('cell/i','$summon item_display $(x) $(y) $(z) {UUID:[I;0,0,9,$(n)],Tags:["ultra","u.tw","$(k)"],width:$(w)f,height:130f,view_range:$(s)f,item:{id:"minecraft:stone",count:1,components:{"minecraft:item_model":"ultra:$(m)"}},transformation:{translation:[0f,$(t)f,0f],left_rotation:[0f,0f,0f,1f],scale:[1f,1f,1f],right_rotation:[0f,0f,0f,1f]}}')
+    fn('cell/i','$summon item_display $(x) $(y) $(z) {UUID:[I;0,0,9,$(n)],Tags:["ultra","u.tw","$(k)"],width:$(w)f,height:130f,view_range:$(s)f,item:{id:"minecraft:stone",count:1,components:{"minecraft:item_model":"ultra:$(m)"'+MARK+'}},transformation:{translation:[0f,$(t)f,0f],left_rotation:[0f,0f,0f,1f],scale:[1f,1f,1f],right_rotation:[0f,0f,0f,1f]}}')
     fn('cell/h','$execute if score $(n) u.taken matches 1 run return 0','$scoreboard players set #py v $(y)',f'$summon item_display $(x) {Y} $(z) {{UUID:[I;0,0,8,$(n)]}}','$execute as $(u) at @s run function ultra:new/$(k)','$scoreboard players set $(u) u.taken $(n)','$tag $(u) remove u.new','$tag $(u) add t$(t)')
     fn('puts_','data modify storage ultra:g a set value [I;]','function ultra:puts__ with storage ultra:g','function ultra:cell/next');fn('puts__','$data modify storage ultra:g a set from storage ultra:see p.$(n)$(k)')
     # a thing somebody has moved stays while the player is near it

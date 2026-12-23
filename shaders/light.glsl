@@ -27,12 +27,12 @@ vec3 indoor(vec4 l){              // light of a place from the lamps (rgb) and t
 }
 vec3 ambient(vec3 n){return SKYLIT*mix(vec3(.80,.74,.72),n.y>0.?vec3(1.):vec3(.55,.46,.38),abs(n.y));}
 vec3 skyBase(vec3 d){
-    float y=max(d.y,0.),s=max(dot(d,DISC),0.),side=clamp(dot(normalize(d.xz+1e-5),normalize(DISC.xz+1e-5))*.5+.5,0.,1.),low=smoothstep(.0,.24,y),up=smoothstep(.10,.85,y);
-    vec3 c=mix(mix(mix(vec3(.66,.74,.88),vec3(.90,.88,.86),pow(side,1.6)),vec3(.36,.50,.80),low),vec3(.10,.23,.56),up);                      // day
-    vec3 k=mix(mix(mix(vec3(.46,.36,.50),vec3(1.34,.70,.36),pow(side,1.6)),vec3(.40,.38,.56),low),vec3(.10,.17,.40),up);                     // the sun is low
+    float y=max(d.y,0.),s=max(dot(d,DISC),0.),side=pow(clamp(dot(normalize(d.xz+1e-5),normalize(DISC.xz+1e-5))*.5+.5,0.,1.),1.6),s8=s*s,low=smoothstep(.0,.24,y),up=smoothstep(.10,.85,y),s64;s8*=s8;s8*=s8;s64=s8*s8;s64*=s64;s64*=s64;
+    vec3 c=mix(mix(mix(vec3(.66,.74,.88),vec3(.90,.88,.86),side),vec3(.36,.50,.80),low),vec3(.10,.23,.56),up);                      // day
+    vec3 k=mix(mix(mix(vec3(.46,.36,.50),vec3(1.34,.70,.36),side),vec3(.40,.38,.56),low),vec3(.10,.17,.40),up);                     // the sun is low
     vec3 n=mix(mix(vec3(.040,.054,.100),vec3(.020,.032,.074),low),vec3(.006,.012,.036),up);
     c=mix(n,c,DAY);c=mix(c,mix(n,k,smoothstep(-.20,.06,DISC.y)),DUSK);
-    return c+vec3(1.,.55,.25)*(.55*pow(s,8.)+.9*pow(s,64.))*DUSK*smoothstep(-.12,.03,DISC.y)+vec3(1.,.9,.7)*(.12*pow(s,8.)+.5*pow(s,64.))*DAY*(1.-DUSK);
+    return c+vec3(1.,.55,.25)*(.55*s8+.9*s64)*DUSK*smoothstep(-.12,.03,DISC.y)+vec3(1.,.9,.7)*(.12*s8+.5*s64)*DAY*(1.-DUSK);
 }
 float ggx(vec3 n,vec3 v,vec3 l,float r){
     vec3 h=normalize(v+l);float a=r*r,a2=a*a;

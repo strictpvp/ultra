@@ -19,8 +19,8 @@ vec4 look(vec4 q){return q.w<0.?-q:q;}
 void place(int i,vec3 o,vec4 q,vec2 t,float t2,float tw){q=look(q);bA[i]=vec4(o,t.x);bQ[i]=vec4(q.xyz,t.y);if(i%2==0){bE[i/2].xy=vec2(t2,tw);}else{bE[i/2].zw=vec2(t2,tw);}}
 float ease(float x){x=clamp(x,0.,1.);return x*x*(3.-2.*x);}
 // Whole-body motions the game asks for: clip, ticks, 1 = goes round, 2 = backwards
-// 17 swims, 18 floats; 9 thrown on the back, 14 forwards, 15 stiff; 11 gets up from the back, 16 from the belly; 13 rolls
-const int SC[19]=int[19](0,14,15,16,17,18,19,20,21,22,23,24,14,36,37,38,39,41,42);const float ST[19]=float[19](1.,22.,60.,60.,44.,40.,64.,26.,10.,34.,70.,30.,16.,19.,34.,34.,34.,30.,60.);const int SM[19]=int[19](0,0,1,1,0,0,0,0,0,0,1,0,2,0,0,0,0,1,1);
+// 17 swims, 18 floats; 9 thrown on the back, 14 forwards, 15 stiff; 11 gets up from the back, 16 from the belly; 13 rolls; 19 climbs a ledge
+const int SC[20]=int[20](0,14,15,16,17,18,19,20,21,22,23,24,14,36,37,38,39,41,42,44);const float ST[20]=float[20](1.,22.,60.,60.,44.,40.,64.,26.,10.,34.,70.,30.,16.,19.,34.,34.,34.,31.,62.,25.);const int SM[20]=int[20](0,0,1,1,0,0,0,0,0,0,1,0,2,0,0,0,0,1,1,0);
 void state(int id,float t){if(id==1&&t>=ST[1])clip(13,(t-ST[1])/90.,true);else clip(SC[id],SM[id]==2?1.-t/ST[id]:t/ST[id],SM[id]==1);if(id==13&&Q[PR+1]>3.1416)Q[PR+1]-=6.2832;}
 void arms(float w){                          // Q holds a weapon pose: arms and gun come from it, the chest turns with it and the head stays with the view
     for(int k=LS;k<LL;k++)P[k]=mix(P[k],Q[k],w);for(int k=GP;k<40;k++)P[k]=Q[k];
@@ -76,7 +76,7 @@ void pose(vec3 move,vec3 lean,vec3 fly,ivec2 act,ivec2 land,vec2 view,ivec3 what
     P[CH+2]+=y*.18;if(gunKind<2)P[HE+2]+=y*.5;else P[HE+2]=mix(P[HE+2],y*.62-P[PR+2]*.5-P[CH+2]*.5,.75);P[HE+1]+=clamp(view.y,-.7,.8)*mix(.42,.30,aim);P[CH+1]+=clamp(view.y,-.9,.9)*aim*free_*.72;
     if(what.x>0||what.z>0){                  // motions that take the whole body
         float t=mod(ticks-float(what.y)+4.,256.)-4.;if(t<0.)t=t<-3.9?200.:0.;for(int k=0;k<40;k++)R[k]=P[k];
-        if(what.x>0){if(what.z>0&&t<5.){state(what.z,200.);blend(1.);for(int k=0;k<40;k++)R[k]=P[k];}state(what.x,t);for(int k=0;k<40;k++)P[k]=mix(R[k],Q[k],ease((t+.3)/(what.x>16?9.:what.x>12&&what.x<16||what.x==9?2.5:5.)));if(what.x==4||what.x==5||what.x==7){float e=ease((t-ST[what.x]+6.)/6.);for(int k=0;k<40;k++)P[k]=mix(P[k],R[k],e);}}
+        if(what.x>0){if(what.z>0&&t<5.){state(what.z,200.);blend(1.);for(int k=0;k<40;k++)R[k]=P[k];}state(what.x,t);for(int k=0;k<40;k++)P[k]=mix(R[k],Q[k],ease((t+.3)/(what.x>18?3.:what.x>16?9.:what.x>12&&what.x<16||what.x==9?2.5:5.)));if(what.x==4||what.x==5||what.x==7){float e=ease((t-ST[what.x]+6.)/6.);for(int k=0;k<40;k++)P[k]=mix(P[k],R[k],e);}}
         else if(t<6.){state(what.z,200.);for(int k=0;k<40;k++)P[k]=mix(Q[k],P[k],ease(t/6.));}
         if(what.x==1||what.x==2||what.x==3||what.x>16){P[HE+2]+=clamp(view.x,-1.2,1.2)*.8*smoothstep(3.1,2.2,abs(view.x));P[HE+1]+=clamp(view.y,-.6,.6)*.4;}
     }

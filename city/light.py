@@ -48,7 +48,7 @@ def lamps(C):
                 lists[cz * 40 + cx].append(i)
     return f4(L), i4(np.cumsum([0] + [len(l) for l in lists])), i4(sum(lists, [])), i4(size)
 def texels(C):
-    """Middle of every texel of the light pages: page and place on it, place in the town, way it looks."""
+    """Middle of every texel of the light pages: page and place on it, place in the town, way it looks, its face."""
     uv = C['full'].astype(float) * SIZE
     out = []
     P = C['s_P'].astype(float)
@@ -72,7 +72,7 @@ def texels(C):
     ok = (x >= 0) & (y >= 0) & (x < SIZE) & (y < SIZE) & (np.abs(d) > 1e-9)
     n_ = mix(N)
     n_ /= np.maximum(np.linalg.norm(n_, axis=1, keepdims=True), 1e-6)
-    return (C['page'][q][ok].astype(int) * SIZE + y[ok]) * SIZE + x[ok], f4(mix(P)[ok]), f4(n_[ok])
+    return (C['page'][q][ok].astype(int) * SIZE + y[ok]) * SIZE + x[ok], f4(mix(P)[ok]), f4(n_[ok]), q[ok]
 def solids(C):
     """Two pieces of solid for every column of the town, from the ground and overhead: top, low, high in units of UP (0, 255, 0: nothing)."""
     nx, nz, ny, part = int(288 / STEP), int(128 / STEP), 256, 256
@@ -101,6 +101,24 @@ def solids(C):
         some = above.any(2)
         out[z:z + part] = np.stack([y, np.where(some, above.argmax(2), 255), np.where(some, top, 0)], -1).clip(0, 255)
     return out
+def spread(m, at, face, hid):
+    """Texels inside furniture are dark and would show as a black rim round it: they take over what the open ones of the same face beside them have."""
+    own = np.full(len(m), -1)
+    own[at] = face
+    ok = np.zeros(len(m), bool)
+    ok[at] = ~hid
+    for _ in range(24):
+        w = np.unique(at[~ok[at]])
+        s, c = np.zeros((len(w), 4), np.float32), np.zeros(len(w), np.float32)
+        for o in (-1, 1, -SIZE, SIZE):
+            q = np.clip(w + o, 0, len(m) - 1)
+            g = ok[q] & (own[q] == own[w])
+            s[g] += m[q[g]]
+            c[g] += 1
+        g = c > 0
+        if not g.any(): break
+        m[w[g]] = s[g] / c[g, None]
+        ok[w[g]] = True
 def main():
     t0 = time.time()
     say = lambda *a: print(*a, '%.0fs' % (time.time() - t0), flush=True)
@@ -118,7 +136,10 @@ def main():
     L, cell, items, size = lamps(C)
     uv = f4(C['full'].reshape(-1, 8))
     page = i4(np.where(C['page'] < 3, C['page'], -1))
-    at, p, n = texels(C)
+    at, p, n, face = texels(C)
+    hid = np.zeros(len(p), np.uint8)
+    LIB.buried(len(p), ref(p), ref(n), ref(f4(C['s_N'][:, 0])), ref(hid))
+    say('texels inside furniture', int(hid.sum()))
     say('lamps', len(L), 'texels', len(at))
     def direct(p, n):
         o = np.zeros((len(p), 3), np.float32)
@@ -136,6 +157,7 @@ def main():
         g = gather(p, n, rays, m)
         m[at] = g
         m[at, :3] += d
+        spread(m, at, face, hid > 0)
         say('gathered with', rays, 'rays')
     M = m.reshape(3, SIZE, SIZE, 4)
     np.savez_compressed(W / 'light.npz', lamp=M[..., :3].astype(np.float16), sky=M[..., 3].astype(np.float16))

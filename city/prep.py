@@ -2,7 +2,7 @@
 from shapes import *
 import city,props,cairo,lining
 LM=2048;PAGES=3;CHUNK=16;NX,NZ=18,8;PG=(576,10,256);SEE=36.
-S,F=city.S,city.F;lining.close(S,city.INT,city.BOX);a=S.arrays();P=a['P'];mat,probe,grp=a['mat'],a['probe'],a['grp'];OUT=Path(__file__).parent/'work'
+S,F=city.S,city.F;lining.close(S,city.INT,city.BOX,city.ROOMK);lining.rest(S,city.HOUSES,city.BOX);a=S.arrays();P=a['P'];mat,probe,grp=a['mat'],a['probe'],a['grp'];OUT=Path(__file__).parent/'work'
 def pack(w,h):
     """Shelf packing of whole-texel rectangles, tallest first; a shelf never crosses a page."""
     o=np.lexsort((-w,-h));X=np.zeros(len(w),int);Y=X.copy();x=y=0;row=0
