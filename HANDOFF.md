@@ -6,6 +6,12 @@
 - `city/work`의 생성 결과(형상, 텍스처, 조명)는 저장소에 들어 있다. 글꼴이나 버전이 다르면 다시 만들었을 때 달라질 수 있으니 필요할 때만 다시 만든다.
 - 게임 안 시험(`tools/mc`)은 GPU, 설치된 게임, gamescope, xdotool, xclip이 있는 원래 컴퓨터용이다. fps는 거기서만 의미가 있다.
 
+## 가장 먼저 할 일: 조명 굽기
+사용자가 원래 컴퓨터에서 굽지 말고 클라우드에서 하라고 했다. 굽기는 중간에 멈췄고 부분 결과는 없다.
+`city/work/light.npz`와 `probe.npz`가 저장소에 없으므로 이게 있어야 빌드된다.
+`cd city && blender -b --python blend.py -- bake` (Blender 5.3 필요, 8스레드에서 50분 이상, 마지막에 `done`). 끝나면 두 파일을 커밋한다.
+형상(`city.npz`)은 최종본이니 `prep.py`를 다시 돌리지 않는다.
+
 ## 명령
 - 빌드: `python3 build.py --zip` → `dist/ULTRA.zip`
 - `tools/chk.sh`: 빌드된 팩의 셰이더 전부 검사(`gl_VertexIndex` 오류만 정상)
