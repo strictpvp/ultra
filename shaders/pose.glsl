@@ -19,8 +19,8 @@ vec4 look(vec4 q){return q.w<0.?-q:q;}
 void place(int i,vec3 o,vec4 q,vec2 t,float t2,float tw){q=look(q);bA[i]=vec4(o,t.x);bQ[i]=vec4(q.xyz,t.y);if(i%2==0){bE[i/2].xy=vec2(t2,tw);}else{bE[i/2].zw=vec2(t2,tw);}}
 float ease(float x){x=clamp(x,0.,1.);return x*x*(3.-2.*x);}
 // Whole-body motions the game asks for: clip, ticks, 1 = goes round, 2 = backwards
-// 9 thrown on the back, 14 forwards, 15 stiff; 11 gets up from the back, 16 from the belly; 13 rolls
-const int SC[17]=int[17](0,14,15,16,17,18,19,20,21,22,23,24,14,36,37,38,39);const float ST[17]=float[17](1.,22.,60.,60.,44.,40.,64.,26.,10.,34.,70.,30.,16.,19.,34.,34.,34.);const int SM[17]=int[17](0,0,1,1,0,0,0,0,0,0,1,0,2,0,0,0,0);
+// 17 swims, 18 floats; 9 thrown on the back, 14 forwards, 15 stiff; 11 gets up from the back, 16 from the belly; 13 rolls
+const int SC[19]=int[19](0,14,15,16,17,18,19,20,21,22,23,24,14,36,37,38,39,41,42);const float ST[19]=float[19](1.,22.,60.,60.,44.,40.,64.,26.,10.,34.,70.,30.,16.,19.,34.,34.,34.,30.,60.);const int SM[19]=int[19](0,0,1,1,0,0,0,0,0,0,1,0,2,0,0,0,0,1,1);
 void state(int id,float t){if(id==1&&t>=ST[1])clip(13,(t-ST[1])/90.,true);else clip(SC[id],SM[id]==2?1.-t/ST[id]:t/ST[id],SM[id]==1);if(id==13&&Q[PR+1]>3.1416)Q[PR+1]-=6.2832;}
 void arms(float w){                          // Q holds a weapon pose: arms and gun come from it, the chest turns with it and the head stays with the view
     for(int k=LS;k<LL;k++)P[k]=mix(P[k],Q[k],w);for(int k=GP;k<40;k++)P[k]=Q[k];
@@ -76,9 +76,9 @@ void pose(vec3 move,vec3 lean,vec3 fly,ivec2 act,ivec2 land,vec2 view,ivec3 what
     P[CH+2]+=y*.18;if(gunKind<2)P[HE+2]+=y*.5;else P[HE+2]=mix(P[HE+2],y*.62-P[PR+2]*.5-P[CH+2]*.5,.75);P[HE+1]+=clamp(view.y,-.7,.8)*mix(.42,.30,aim);P[CH+1]+=clamp(view.y,-.9,.9)*aim*free_*.72;
     if(what.x>0||what.z>0){                  // motions that take the whole body
         float t=mod(ticks-float(what.y)+4.,256.)-4.;if(t<0.)t=t<-3.9?200.:0.;for(int k=0;k<40;k++)R[k]=P[k];
-        if(what.x>0){if(what.z>0&&t<5.){state(what.z,200.);blend(1.);for(int k=0;k<40;k++)R[k]=P[k];}state(what.x,t);for(int k=0;k<40;k++)P[k]=mix(R[k],Q[k],ease((t+.3)/(what.x>12&&what.x<16||what.x==9?2.5:5.)));if(what.x==4||what.x==5||what.x==7){float e=ease((t-ST[what.x]+6.)/6.);for(int k=0;k<40;k++)P[k]=mix(P[k],R[k],e);}}
+        if(what.x>0){if(what.z>0&&t<5.){state(what.z,200.);blend(1.);for(int k=0;k<40;k++)R[k]=P[k];}state(what.x,t);for(int k=0;k<40;k++)P[k]=mix(R[k],Q[k],ease((t+.3)/(what.x>16?9.:what.x>12&&what.x<16||what.x==9?2.5:5.)));if(what.x==4||what.x==5||what.x==7){float e=ease((t-ST[what.x]+6.)/6.);for(int k=0;k<40;k++)P[k]=mix(P[k],R[k],e);}}
         else if(t<6.){state(what.z,200.);for(int k=0;k<40;k++)P[k]=mix(Q[k],P[k],ease(t/6.));}
-        if(what.x==1||what.x==2||what.x==3){P[HE+2]+=clamp(view.x,-1.2,1.2)*.8*smoothstep(3.1,2.2,abs(view.x));P[HE+1]+=clamp(view.y,-.6,.6)*.4;}
+        if(what.x==1||what.x==2||what.x==3||what.x>16){P[HE+2]+=clamp(view.x,-1.2,1.2)*.8*smoothstep(3.1,2.2,abs(view.x));P[HE+1]+=clamp(view.y,-.6,.6)*.4;}
     }
     // --- frames
     vec4 qp=turn(three(PR));vec3 p=vec3(P[PX_],P[PY_]+12.,P[PZ_]);
@@ -111,7 +111,7 @@ void holdUp(vec3 E,vec3 D,float speed,ivec3 weapon,float aim,float shot){
     float up=ease((sw-3.)/9.),run=smoothstep(4.2,6.,speed)*(1.-aim),load=re>=0.&&re<L?ease(re/6.)*(1.-ease((re-L+7.)/7.)):0.,kick=shot>=0.&&shot<6.?exp(-shot*.9)*(now_==1?1.6:1.):0.;aim=clamp(aim,0.,1.)*(1.-load)*up;
     float w=ticks*.42,b=min(speed,5.)*.05*(1.-aim*.85);
     vec3 X=normalize(cross(vec3(0.,1.,0.),D)),Y=cross(D,X);                                   // left and up
-    vec3 o=now_==0?mix(vec3(-3.7,-4.7,6.6),vec3(0.,-3.55,5.2),aim):mix(vec3(-3.2,-3.9,9.),vec3(0.,-1.86,9.6),aim);
+    vec3 o=now_==0?mix(vec3(-3.7,-4.7,6.6),vec3(0.,-3.22,5.2),aim):mix(vec3(-3.2,-3.9,9.),vec3(0.,-1.86,9.6),aim);
     o+=vec3(sin(w)*b,-abs(cos(w))*b,0.)+vec3(0.,-9.*(1.-up)-1.4*load-1.2*run,-kick*.9)+vec3(1.2*load,0.,0.);
     float pitch=-.75*(1.-up)+.30*load+kick*.05-.18*run,roll=-.55*load,yaw=.55*run+.10*load+.035*(1.-aim);
     vec4 q=qmul(axes(X,Y,D),qmul(spin(yaw),qmul(vec4(-sin(pitch*.5),0.,0.,cos(pitch*.5)),vec4(0.,0.,sin(roll*.5),cos(roll*.5)))));

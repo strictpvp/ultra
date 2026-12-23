@@ -7,8 +7,12 @@ float wall(vec3 p){
     return mix(mix(mix(wallAt(i),wallAt(i+e.yxx),f.x),mix(wallAt(i+e.xxy),wallAt(i+e.yxy),f.x),f.z),
                mix(mix(wallAt(i+e.xyx),wallAt(i+e.yyx),f.x),mix(wallAt(i+e.xyy),wallAt(i+1),f.x),f.z),f.y)*2.55;
 }
-float sweep(vec3 o,vec3 d,float far,float r,int n){
-    float t=0.;for(int i=0;i<n;i++){float h=wall(o+d*t)-r;if(h<.012)break;t+=h;if(t>=far)return far;}
+float open(vec3 p){                         // one number instead of eight, a little too small: enough as long as the walls are far
+    if(!source(p))return 2.1;
+    return wallAt(ivec3(clamp((p-vec3(-144.,0.,-64.))*2.,vec3(0.),vec3(575.99,17.99,255.99))))*2.55-.45;
+}
+float sweep(vec3 o,vec3 d,float far,float r,int n){       // runs for every corner that is drawn, so it has to be cheap
+    float t=0.;for(int i=0;i<n;i++){vec3 p=o+d*t;float h=open(p)-r;if(h<.35)h=wall(p)-r;if(h<.012)break;t+=h;if(t>=far)return far;}
     return t;
 }
 mat4 view(int mode,vec3 eye){       // eye: the pivot in the town

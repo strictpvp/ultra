@@ -255,6 +255,16 @@ def clips():
     drag=make(py=-3.2,pz=.4,pelvis=(16,24,38),chest=(20,14,20),head=(-12,-12,20),larm=(84,46,0,18),rarm=(50,40,8,60),lleg=(58,26,8,60,4),rleg=(70,6,6,82,6))
     trip=make(py=-4.6,pz=1.,pelvis=(44,10,30),chest=(24,4,10),head=(-22,0,0),larm=(88,18,4,14),rarm=(76,24,4,22),lleg=(46,10,6,72,14),rleg=(8,8,6,60,20));trip[K['py']]-=lowest(trip)[0]
     keyed('pulled',30,[(0,seat),(.34,drag),(.68,trip),(1,up)])
+    # ---- in the water, flat on the belly: breast stroke while moving, slow sculling at rest. The feet stand 1.15 m under the surface, so the body is lifted
+    def f(p,m):
+        q=lambda *k:float(curve(*k)(p));b=lambda *k:q(*[(t,k[0][1]+(v-k[0][1])*m) for t,v in k])
+        arm=(b((0,172),(.22,168),(.44,112),(.60,78),(.72,120),(.86,170)),b((0,5),(.22,14),(.40,72),(.56,46),(.68,8),(.86,4)),b((0,0),(.40,24),(.60,40),(.86,0)),b((0,6),(.24,12),(.46,62),(.62,128),(.74,70),(.88,8)))
+        leg=(b((0,-4),(.46,-2),(.64,46),(.76,40),(.90,-2)),b((0,3),(.46,4),(.64,26),(.78,34),(.92,4)),b((0,4),(.60,24),(.80,30),(.92,4)),b((0,6),(.46,10),(.64,116),(.74,96),(.88,8)),b((0,62),(.50,50),(.64,-8),(.78,6),(.92,60)))
+        return dict(py=4.3+.5*S(p-.40)*m,pz=-5.+.9*S(p-.62)*m,pelvis=(83-5*S(p-.38)*m,0,0),chest=(-6-12*max(S(p-.32),0)*m,0,0),head=(-42-14*max(S(p-.34),0)*m,0,0),lsh=(.9,.3),rsh=(.9,.3),larm=arm,rarm=arm,lleg=leg,rleg=leg)
+    pose('swim',36,lambda p:f(p,1.))
+    def g(p):
+        w=S(p);z=S(p+.5);return dict(py=4.2+.25*S(2*p),pz=-4.6,pelvis=(70+1.5*S(2*p),1.5*w,2*w),chest=(-10,0,3*w),head=(-46,0,-3*w),lsh=(.6,.3),rsh=(.6,.3),larm=(112+16*w,40+14*C(p),20,34+10*w),rarm=(112+16*z,40-14*C(p),20,34+10*z),lleg=(10+20*w,7,6,34+20*C(p),48),rleg=(10+20*z,7,6,34-20*C(p),48))
+    pose('float',48,g)
     return out
 def lowest(v):
     """How low the lowest corner of the body lies, and where its middle is (z)."""
@@ -271,7 +281,7 @@ def check(c):
         for v in F:
             f=feet(v)
             for a in 'lr':lo=min(lo,f[a][0][1]-abs((f[a][1]@A([0,0,2.]))[1]))
-        J=[i for i,f in enumerate(FIELDS) if f[0]!='g' and f not in('px','py','pz') and f[1:] not in('sy','sz')];d=np.abs(np.diff(np.concatenate([F,F[:1]]) if s or n in('idle','crouch','skid','sit','drive','ride','lie','scared','talk') else F,axis=0))[:,J];i,q=np.unravel_index(d.argmax(),d.shape)
+        J=[i for i,f in enumerate(FIELDS) if f[0]!='g' and f not in('px','py','pz') and f[1:] not in('sy','sz')];d=np.abs(np.diff(np.concatenate([F,F[:1]]) if s or n in('idle','crouch','skid','sit','drive','ride','lie','scared','talk','swim','float') else F,axis=0))[:,J];i,q=np.unravel_index(d.argmax(),d.shape)
         print(f'{n:9s} frames {len(F):3d} stride {s:5.1f}  standing foot off by {worst.get(n,[0,0])[0]:.2f}px, swinging {worst.get(n,[0,0])[1]:.2f}px  lowest sole {lo:6.2f}px  biggest step {d.max()/D:5.1f} deg ({FIELDS[J[q]]} at {i})')
 if __name__=='__main__':
     c=clips();check(c);print({k:round(v[0],2) for k,v in worst.items() if 'hands' in k});np.savez('work/clips.npz',names=list(c),frames=[len(F) for F,_ in c.values()],stride=[s for _,s in c.values()],data=np.concatenate([F for F,_ in c.values()]))

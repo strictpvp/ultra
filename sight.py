@@ -10,9 +10,10 @@ TREE=(town.C['s_mat']==14)|(town.C['s_mat']==5)&(np.abs(town.C['s_tint']-(.42,.3
 def groups():
     g=np.full(len(N),4);g[N[:,2]>.6]=0;g[N[:,2]<-.6]=1;g[N[:,0]>.6]=2;g[N[:,0]<-.6]=3;g[TREE]=4;p=town.PART*G+g;n=np.bincount(p,minlength=len(town.CEN)*G)
     small=n<48;p=np.where(small[p],town.PART*G+4,p)
-    # goods on the shelves and other little things are pieces of their own, shown only from close by
-    P=town.P0;e=(P.max(1)-P.min(1)).max(1);room=(town.PART>=145)&(town.PART<len(town.C['cen']));f=np.where(room,e<.4,e<.25);q=np.where(f,p+5,p);n=np.bincount(q,minlength=len(town.CEN)*G);return np.where(f&(n[q]<48),p,q)
-LIM=np.where(np.arange(len(town.CEN)*G)%G<5,200.,np.where((np.arange(len(town.CEN)*G)//G>=145)&(np.arange(len(town.CEN)*G)//G<len(town.C['cen'])),24.,46.)).astype(np.float32)
+    # goods on the shelves, other little things and narrow edges are pieces of their own, shown only from close by
+    P=town.P0;e=(P.max(1)-P.min(1)).max(1);wide=np.linalg.norm(np.cross(P[:,2]-P[:,0],P[:,3]-P[:,1]),axis=1)/2/np.maximum(e,1e-6);thin=(wide<.065)&(e<3.2);room=(town.PART>=145)&(town.PART<len(town.C['cen']));f=np.where(room,e<.4,(e<.25)|thin&~TREE);q=np.where(f,p+5,p);n=np.bincount(q,minlength=len(town.CEN)*G);return np.where(f&(n[q]<48),p,q)
+_n=np.arange(len(town.CEN)*G);_room=(_n//G>=145)&(_n//G<len(town.C['cen']))
+LIM=np.where(_n%G<5,np.where(_room,25.,town.FAR+3.),np.where(_room,19.,54.)).astype(np.float32)              # from how far a piece is worth showing: shop windows let nothing through beyond 22 m
 PIECE=groups()
 def world():
     """Every piece in every place: (tile or -1, part, group, x y z added)."""
@@ -37,7 +38,7 @@ def setup():
     A=np.array([(town.CEN[p][0]+dx,town.CEN[p][2]+dz,p*G+g,dx,dy,dz,145<=p<len(town.C['cen'])) for t,p,g,dx,dy,dz in L],float)
     K.update(H=loose(),l=l,w=w,keep=keep,order=order,first=first,cnt=cnt,A=A,sq=((A[:,0]-T.X0)//16).astype(int)*120+((A[:,1]-T.Z0)//16).astype(int),L=L)
 BANDS=((.25,4.6),(3.6,11.5));MOST=140;BUDGET=7000
-Q=np.load(town.W/'props.npz');NF=np.array([len(Q[t[1]+'_c'])+10 for t in town.THINGS])
+Q=np.load(town.W/'props.npz');NF=np.array([(len(Q[t[1]+'_c'])+10,(int(Q[t[1]+'_low'].sum()) or len(Q[t[1]+'_c']))+10) for t in town.THINGS])
 def level(cx,cz):
     t=T.TILES.get((int((cx-T.X0)//64),int((cz-T.Z0)//64)));return None if t is None else t[2]
 def loose():
@@ -48,14 +49,14 @@ def loose():
         a,b,c_=town.HULL[n][:3];r=np.hypot(a,c_)*.8;q=np.array([x,y+b,z])-town.shift((i,j));indoor=((q>LO-.3)&(q<HI+.3)).all(1).any();big=n in town.CARS+('moto','scooter');o.append((h,x-r,y+.05,z-r,x+r,y+2*b,z+r,105. if big else 24. if indoor else 46. if max(a,b,c_)>.45 else 30.))
     return np.array(o)
 def one(a):
-    k,band=a;i,j=divmod(k,120);cx,cz=T.X0+16*i+8,T.Z0+16*j+8;A=K['A'];q,r=K['sq']//120-i,K['sq']%120-j;d2=q*q+r*r;C=np.nonzero(np.where(A[:,6]>0,d2<=9,d2<=64))[0].astype(np.int32)
+    k,band=a;i,j=divmod(k,120);cx,cz=T.X0+16*i+8,T.Z0+16*j+8;A=K['A'];q,r=K['sq']//120-i,K['sq']%120-j;d2=q*q+r*r;C=np.nonzero(np.where(A[:,6]>0,d2<=5,d2<=64))[0].astype(np.int32)
     if not len(C):return k,band,C,C
     lv=level(cx,cz)
     if lv is None:lv=float(T.height(cx,cz))
     y0,y1=BANDS[band];p=A[C,2].astype(int);seen=np.zeros(len(A)+8,np.uint8);f0,fn,sh=K['first'][p],K['cnt'][p],A[C,3:6].astype(np.float32).copy(order='C');v=lambda x:x.ctypes.data_as(c.c_void_p)
     H=K['H'];d=np.hypot((H[:,1]+H[:,4])/2-cx,(H[:,3]+H[:,6])/2-cz);h=np.nonzero(d<H[:,7]+10)[0];B=H[h,1:8].astype(np.float32).copy(order='C');sb=np.zeros(len(h)+1,np.uint8)
-    n=K['l'].cell(c.byref(K['w']),c.c_float(cx),c.c_float(cz),c.c_float(13.),c.c_float(lv+y0),c.c_float(lv+y1),160,260,len(C),v(C),v(f0),v(fn),v(sh),v(p.astype(np.int32)),v(K['order']),500,c.c_float(142.),v(seen),k*2+band+1,len(h),v(B),v(sb))
-    h=h[sb[:len(h)]>0];h=h[np.argsort(d[h]*np.where(H[h,7]>60,.5,1.))][:MOST];h=h[np.cumsum(NF[H[h,0].astype(int)])<BUDGET];C=C[seen[C]>0] if n else C;C=C[np.argsort(np.hypot(A[C,0]-cx,A[C,1]-cz),kind='stable')];return k,band,C,H[h,0].astype(np.int32)   # near ones first: they hide the others
+    n=K['l'].cell(c.byref(K['w']),c.c_float(cx),c.c_float(cz),c.c_float(13.),c.c_float(lv+y0),c.c_float(lv+y1),160,260,len(C),v(C),v(f0),v(fn),v(sh),v(p.astype(np.int32)),v(K['order']),500,c.c_float(118.),v(seen),k*2+band+1,len(h),v(B),v(sb))
+    big=H[h,7]>60;h=h[(sb[:len(h)]>0)|big&(d[h]<34)];h=h[np.argsort(d[h]*np.where(H[h,7]>60,.2,1.))][:MOST];h=h[np.cumsum(NF[H[h,0].astype(int),(d[h]>30).astype(int)])<BUDGET];C=C[seen[C]>0] if n else C;C=C[np.argsort(np.hypot(A[C,0]-cx,A[C,1]-cz),kind='stable')];return k,band,C,H[h,0].astype(np.int32)   # near ones first: they hide the others
 def cells():
     s=set()
     for i,j in T.TILES:

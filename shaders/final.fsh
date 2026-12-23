@@ -19,13 +19,9 @@ layout(location=9) flat in vec4 stat;
 layout(location=10) flat in vec4 more;
 layout(location=11) flat in mat3 warp;
 layout(location=14) flat in int stars;
-vec2 mid_;vec4 rect_;bool by_;              // set once for all samples: place, map, near the map
-vec3 S(vec2 o){
-    vec2 p=mid_+o;if(!by_)return textureLod(InSampler,p/ScreenSize,0.).rgb;vec4 r=rect_;
-    vec2 a=p-(r.xy-2.),b=r.xy+r.z+2.-p;                   // never look behind the map
-    if(min(min(a.x,a.y),min(b.x,b.y))>0.){float m=min(min(a.x,a.y),min(b.x,b.y));if(m==b.x)p.x+=b.x;else if(m==b.y)p.y+=b.y;else if(m==a.x)p.x-=a.x;else p.y-=a.y;}
-    return textureLod(InSampler,p/ScreenSize,0.).rgb;
-}
+layout(location=15) flat in float hud;
+vec2 mid_;                                  // set once for all samples: the place
+vec3 S(vec2 o){return textureLod(InSampler,clamp(mid_+o,vec2(.5,float(DATA.y)+.5),ScreenSize-.5)/ScreenSize,0.).rgb;}
 vec3 fxaa(){
     vec3 m=S(vec2(0.));vec3 k=vec3(.3,.59,.11);
     float a=dot(S(vec2(-1,-1)),k),b=dot(S(vec2(1,-1)),k),c=dot(S(vec2(-1,1)),k),d=dot(S(vec2(1,1)),k),e=dot(m,k);
@@ -74,8 +70,7 @@ const vec4 GUNS[3]=vec4[3](vec4(4.,290.,240.,130.),vec4(252.,290.,190.,130.),vec
 void main(){
     if(ok<.5){fragColor=vec4(0.,0.,0.,1.);return;}
     float yaw=feet.w;vec2 v=texCoord-.5;
-    vec4 r=mapRect(ScreenSize);rect_=r;vec3 wp=warp*vec3(texCoord*2.-1.,1.);vec2 uv=wp.xy/wp.z*.5+.5;uv=(uv-.5)*(1.-2.*max(abs(shake.x),abs(shake.y)))+.5+shake;uv=mix(abs(uv),2.-uv,step(1.,uv));mid_=uv*ScreenSize;
-    vec2 b0=mid_-r.xy+12.;by_=all(greaterThan(b0,vec2(0.)))&&all(lessThan(b0,vec2(r.z+24.)));
+    vec4 r=mapRect(ScreenSize);vec3 wp=warp*vec3(texCoord*2.-1.,1.);vec2 uv=wp.xy/wp.z*.5+.5;uv=(uv-.5)*(1.-2.*max(abs(shake.x),abs(shake.y)))+.5+shake;uv=clamp(uv,0.,1.);mid_=uv*ScreenSize;
     vec2 q=(texCoord*ScreenSize-r.xy)/r.z;
     vec3 c=grade(dec(fxaa())+dec(textureLod(BloomSampler,uv,0.).rgb)*.42);
     c*=1.-.32*dot(v,v);
@@ -84,6 +79,7 @@ void main(){
     if(stat.y>=0.&&stat.y<16.)over(c,vec3(.55,.02,.02),(1.-stat.y/16.)*(.10+1.3*dot(v,v)));
     if(stat.x<.25&&stat.z<0.)over(c,vec3(.36,.02,.02),(.25-stat.x)*3.*dot(v,v));
     if(stat.z>=0.){float k=clamp(stat.z/30.,0.,1.);c=mix(c,vec3(lum(c))*.55,k);ink(c,P,ScreenSize*vec2(.5,.40)-vec2(160.,40.)*U,U,vec4(692.,220.,320.,80.),vec3(1.),k,U);over(c,vec3(0.),clamp((stat.z-72.)/16.,0.,1.));}
+    if(hud<.5){fragColor=vec4(c,1.);return;}
     if(all(lessThan(abs(m),vec2(.5+9.*U/r.z)))){
         vec4 a4=inv*vec4(0.,0.,.5,1.),e4=inv*vec4(0.,0.,1.,0.);vec3 fw=a4.xyz/a4.w-e4.xyz/e4.w;vec2 F=normalize(fw.xz+1e-6),R=vec2(-F.y,F.x);
         float zoom=more.x>=0.?170.:92.,e=1./r.z;vec2 o=vec2(m.x,m.y+.14);const float RD=.055;

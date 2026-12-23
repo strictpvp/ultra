@@ -40,11 +40,11 @@ float sunAt(ivec2 px,float dist){              // the four nearest rays that fel
 }
 vec3 at(vec2 uv,float d){vec4 p=inv*vec4(uv*2.-1.,d,1.);return p.xyz/p.w;}
 void main(){
-    vec2 texCoord=gl_FragCoord.xy/ScreenSize;vec4 r=mapRect(ScreenSize);org=ivec2(r.xy);
+    vec2 texCoord=gl_FragCoord.xy/ScreenSize;org=ivec2(0);
     ivec2 px=ivec2(gl_FragCoord.xy);vec4 c=texelFetch(InSampler,px,0);
     if(eye.w<.5){fragColor=vec4(c.rgb,0.);return;}
     daylight();
-    if(all(greaterThanEqual(px,org-1))&&all(lessThanEqual(px,org+ivec2(r.z)))){fragColor=vec4(0.,0.,0.,1.);return;}   // hidden numbers
+    if(all(lessThan(px,DATA))){fragColor=vec4(0.,0.,0.,1.);return;}   // hidden numbers
     float depth=texelFetch(DepthSampler,px,0).r;bool pane=c.a<.036&&depth>1e-7;float keep=pane?c.a:1.;if(c.a<.036)c.a=1.;vec3 d=normalize(at(texCoord,.5)-eye.xyz),p=at(texCoord,depth);
     bool far=depth<=1e-7;float dist=far?1e4:length(p-eye.xyz);vec3 col;vec4 b=texelFetch(BodySampler,px,0);
     if(b.a>.5){col=dec(b.rgb);dist=min(dist,distance(eye.xyz,feet.xyz+vec3(0.,.9,0.)));far=true;}
@@ -69,6 +69,9 @@ void main(){
             }
             col+=vec3(1.,.8,.5)*1.6*max(0.,1.-blow.w/2.5)*exp(-(dot(q,q)-k*k)*90.)*step(k,dist+.35);
         }
+    }
+    if(b.a<.5&&b.b<.995){                       // through the sight of the long gun: coated glass, darker to the rim, and the red dot
+        float w=min((1.-b.b)/.6,1.);col=col*mix(vec3(1.),vec3(.74,.93,.90),w)*(1.-.35*smoothstep(.5,1.,w))+skyBase(normalize(vec3(-d.x,.45,-d.z)))*vec3(.030,.018,.045)*(.6+w);if(b.b<.26)col=mix(col,vec3(3.4,.10,.05),1.-b.b/.25);
     }
     if(b.a>.5)keep=1.;fragColor=vec4(enc(col),keep);
 }

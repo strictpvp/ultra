@@ -239,8 +239,11 @@ def drive(name,mass,f,k=None):
     def g(m):
         with m.at((0,0,0),rot((0,1,0),-90)):f(m)
     prop(name,cars.HULL_[k or name],mass,'car',g);P[name]['mesh'].full=False
-for n,k,b in(('sedan','sedan',None),('hatch','hatch',None),('suv','suv',None),('van','van',None),('taxi','sedan','taxi'),('police','suv','police')):drive(n,900,lambda m,k=k,b=b:(setattr(m,'full',False),cars.car(m,k,PAINT,b)),k)
-drive('truck',1500,lambda m:(setattr(m,'full',False),cars.truck(m,PAINT)))
+for n,k,b in(('sedan','sedan',None),('hatch','hatch',None),('suv','suv',None),('van','van',None),('taxi','sedan','taxi'),('police','suv','police')):drive(n,900,lambda m,k=k,b=b:(setattr(m,'full',False),cars.car(m,k,PAINT,b),cars.lined(m,k)),k)
+drive('truck',1500,lambda m:(setattr(m,'full',False),cars.truck(m,PAINT),cars.lined(m,'truck')))
+BIG=1.8                                                          # models end 3 m from the middle: these two are made smaller by this and shown larger
+prop('heli',(.95/BIG,1.33/BIG,4.6/BIG),1500,'metal',lambda m:(setattr(m,'full',False),m.at((0,0,0),rot((0,1,0),-90)/BIG),cars.heli(m),m.M.pop()))
+prop('rotor',(4.3/BIG,.08/BIG,4.3/BIG),50,'metal',lambda m:(setattr(m,'full',False),m.at((0,0,0),np.eye(3)/BIG),cars.rotor(m),m.M.pop()))
 def moto(m):
     k=(.09,.09,.10);wheel(m,.70,.31,.055);wheel(m,-.66,.31,.075)
     for x in(-.10,.10):m.bar((x,.31,.70),(x,.92,.44),.05,tint=CHR,caps=True);m.bar((x,.31,-.66),(x*.9,.44,-.12),.055,tint=k)

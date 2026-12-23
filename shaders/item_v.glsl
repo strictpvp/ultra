@@ -17,7 +17,7 @@ ivec2 sheet,at0;
 #include <ultra:tiles.glsl>
 #include <ultra:camera.glsl>
 vec3 tx(int i){return round(texelFetch(Sampler0,at0+ivec2(i,0),0).rgb*255.);}
-ivec2 corner(int f,int c){return ivec2((f%256)*16+(c>=2?8:0),(f/256)*2+((c==1||c==2)?1:0));}
+ivec2 corner(int f,int c){int e=f-MAIN;ivec2 k=ivec2(c>=2?8:0,(c==1||c==2)?1:0);return e<0?ivec2((f%256)*16,(f/256)*2)+k:BLOCK+ivec2((e%64)*16,(e/64)*2)+k;}
 vec4 probeAt(ivec3 c){return vec4(dec(texelFetch(Sampler0,sheet+slot(c.y)+c.xz,0).rgb),texelFetch(Sampler0,sheet+slot(10+c.y/3)+c.xz,0)[c.y%3]);}
 vec4 probe(vec3 p){
     if(!source(p))return vec4(0.,0.,0.,1.);
@@ -45,16 +45,22 @@ bool ultra(){
         if(dot(cross(q[1]-q[0],q[2]-q[0]),e-q[0])<0.)at0=sheet+corner(face,3-cn);
     }
     vec3 a=tx(4),b=tx(5),t=tx(6);
+    if(kind==1&&cls==0&&mode>0&&mat!=14){       // flat faces turned away from anywhere the camera can be: nothing more to work out
+        ivec3 n=ivec3(tx(2));int k=(cn+2)&3;if(n==ivec3(round(texelFetch(Sampler0,sheet+corner(face,k)+ivec2(2,0),0).rgb*255.))&&n==ivec3(round(texelFetch(Sampler0,sheet+corner(face,k^1)+ivec2(2,0),0).rgb*255.))){
+            vec3 N=(vec3(n)-128.)/127.,q=(tx(0)*256.+tx(1))/65535.*2.-1.;if(dot(q*SPAN+here-eye,N)>(mode==3?6.6:2.6)+.25){gone();return true;}
+        }
+    }
     uKind=ivec4(kind|cls<<4|((tg>>5)&3)<<8|mode<<12,sheet,mat);
     uUv=vec4((vec2(t.x*256.+t.y,t.z*256.+b.z)/65535.*2.-1.)*16.,vec2(a.x*256.+a.y,a.z*256.+b.x)/65535.);
-    if(kind==3||kind==5){                       // frame data: small squares hidden under the map
+    if(kind==3||kind==5){                       // frame data: small squares in the lowest rows of the picture
         if(mode==0){gone();return true;}
-        vec2 q=vec2(cn>=2?1.:0.,(cn==1||cn==2)?0.:1.);vec4 r=mapRect(ScreenSize);int cell=int(a.x);
-        vec2 px=r.xy+vec2(cellAt(cell))+q*2.;float z=.9999;vec3 c;
-        if(kind==3){px=r.xy+vec2(propCell(tint.b,cell))+q*2.;c=cell<9?float24(here[cell%3]):vec3(0.,0.,a.y/255.);}
-        else if(cls==1){px=r.xy+q*r.z;z=.99;c=vec3(0.);}
+        vec2 q=vec2(cn>=2?1.:0.,(cn==1||cn==2)?0.:1.);int cell=int(a.x);
+        vec2 px=vec2(cellAt(cell))+q;float z=.9999;vec3 c;
+        if(kind==3){px=vec2(propCell(tint.b,cell))+q;c=cell<9?float24(here[cell%3]):vec3(0.,0.,a.y/255.);}
+        else if(cls==1){px=q*vec2(DATA);z=.99;c=vec3(0.);}
         else if(cell<16){mat4 inv=inverse(lens(mode)*view(mode,eye));c=float24(inv[cell/4][cell%4]);}
         else if(cell==16)c=vec3(61.,203.,117.)/255.;
+        else if(cell==17)c=vec3(1.);        // held in the hand: the game leaves it out while its display is hidden (F1)
         else if(cell<40)c=vec3(0.);
         else{int k=(cell-40)%4;float v=here[k%3];if(cell>=44)v-=round(v/128.)*128.;c=k<3?float24(v):Color.rgb;}
         uData=vec4(c,1.);gl_Position=vec4(px/ScreenSize*2.-1.,z,1.);return true;
@@ -86,6 +92,9 @@ bool ultra(){
         vec3 s=tx(1);bool top=cn==0||cn==3;ivec2 other=at0+ivec2(1,top?1:-1);vec3 o=round(texelFetch(Sampler0,other,0).rgb*255.);
         uSide=(top?vec4(s.x,o.x,s.y,o.y):vec4(o.x,s.x,o.y,s.y))/255.;
         uTint=vec4(tx(0)/255.*2.,1.);if(uTint.r>1.95)uTint.rgb=PAINT[tint.g%12]*min(uTint.g,1.);
+        else if(mat==18){                     // the blue and red lamps of the police: two short flashes in turn while they are on (paint 11)
+            bool red=uTint.r>.925&&uTint.g<.06,blue=uTint.b>.9&&uTint.r<.06;if(red||blue){float q=fract(GameTime*24000./14.+(blue?.5:0.));uTint.rgb*=tint.g%12==11?(q<.14||q>.24&&q<.40?7.:.10):.35;}
+        }
         uCut=vec3(cn>=2?1.:0.,top?1.:0.,a.x/255.);uSkin=(tx(2)-128.)/127.;
         p=here;vec3 N=normalize(Normal);
         if(cls>0){                              // wheels: the way they have rolled follows from where they are; the front ones steer

@@ -9,7 +9,7 @@ layout(location=0) out vec4 fragColor;
 ivec2 org;
 #include <ultra:props.glsl>
 void main(){
-    org=ivec2(mapRect(ScreenSize).xy);
+    org=ivec2(0);
     daylight();
     vec3 mid=gridMid(vec3(real(texelFetch(InSampler,org+cellAt(40),0).rgb),real(texelFetch(InSampler,org+cellAt(41),0).rgb),real(texelFetch(InSampler,org+cellAt(42),0).rgb)));vec2 w=mid.xz+(floor(gl_FragCoord.xy)+.5-float(GN)*.5)*GRID;
     vec4 best=vec4(9.),id=vec4(0.);

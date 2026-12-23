@@ -7,21 +7,24 @@ A=lambda *v:np.array(v,float)
 def unit(v):v=np.asarray(v,float);return v/np.linalg.norm(v)
 def rot(axis,deg):
     x,y,z=unit(axis);a=np.radians(deg);c,s=np.cos(a),np.sin(a);K=A((0,-z,y),(z,0,-x),(-y,x,0));return np.eye(3)*c+s*K+(1-c)*np.outer((x,y,z),(x,y,z))
+def turned(P):
+    """The order of corners for the other side of a face, along the same diagonal, so that a bent one is not pierced by its twin."""
+    P=np.asarray(P,float);n=np.cross(P[2]-P[0],P[3]-P[1]);return [3,2,1,0] if abs((P[1]-P[0])@n)<1e-3*max(np.linalg.norm(n),1e-9) else [0,3,2,1]
 class Mesh:
-    def __init__(s):s.q=[];s.M=[(np.eye(3),np.zeros(3))];s.probe=0;s.grp=-1;s.full=False
+    def __init__(s):s.q=[];s.M=[(np.eye(3),np.zeros(3))];s.probe=0;s.grp=-1;s.full=False;s.miss=[]          # miss: sides left out, for lining.py
     # local frames
     def at(s,o=(0,0,0),R=None):s.M.append((s.M[-1][0]@(np.eye(3) if R is None else R),s.M[-1][1]+s.M[-1][0]@A(*o)));return s
     def __enter__(s):return s
     def __exit__(s,*a):s.M.pop()
     def both(s,P,mat='plain',tint=(1,1,1),N=None,**k):
         """A face seen from both sides."""
-        s.quad(P,mat,tint,N=N,**k);return s.quad([P[3],P[2],P[1],P[0]],mat,tint,N=None if N is None else [N[3],N[2],N[1],N[0]],**k)
+        s.quad(P,mat,tint,N=N,**k);o=turned(P);return s.quad([P[i] for i in o],mat,tint,N=None if N is None else [N[i] for i in o],**k)
     def quad(s,P,mat='plain',tint=(1,1,1),N=None,uv=None,curve=0,scale=1.):
         R,o=s.M[-1];P=np.asarray(P,float);n=np.cross(P[2]-P[1],P[0]-P[1]);
         if np.linalg.norm(n)<1e-9:n=np.cross(P[3]-P[0],P[0]-P[1])
         n=unit(n);m=MAT[mat]
         if uv is None:
-            u=P[2]-P[1] if np.linalg.norm(P[2]-P[1])>1e-6 else P[3]-P[0];u=unit(u);v=np.cross(n,u);W=P@R.T+o
+            u=P[2]-P[1] if np.linalg.norm(P[2]-P[1])>1e-6 else P[3]-P[0];u=unit(u if np.linalg.norm(u)>1e-9 else np.cross(P[1]-P[0],n));v=np.cross(n,u);W=P@R.T+o
             uv=np.stack([W@(R@u),W@(R@v)],1)*scale
             if mat=='wood' and np.linalg.norm(P[2]-P[1])>np.linalg.norm(P[0]-P[1]):uv=uv[:,::-1]*A(1,-1)      # grain along the board
             if m<16:k=float(SIZE[m]);uv-=np.floor(uv.mean(0)/k)*k
@@ -37,7 +40,9 @@ class Mesh:
         F=dict(Z=[(x0,y1,z1),(x0,y0,z1),(x1,y0,z1),(x1,y1,z1)],z=[(x1,y1,z0),(x1,y0,z0),(x0,y0,z0),(x0,y1,z0)],X=[(x1,y1,z1),(x1,y0,z1),(x1,y0,z0),(x1,y1,z0)],x=[(x0,y1,z0),(x0,y0,z0),(x0,y0,z1),(x0,y1,z1)],
                Y=[(x0,y1,z0),(x0,y1,z1),(x1,y1,z1),(x1,y1,z0)],y=[(x0,y0,z1),(x0,y0,z0),(x1,y0,z0),(x1,y0,z1)])
         if s.full and len(faces)>3:faces='xXyYzZ'                               # a loose thing can lie on any side
-        for f in faces:s.quad(F[f],mat,tint,**k)
+        for f in 'xXyYzZ':
+            s.quad(F[f],mat,tint,**k)
+            if f not in faces:s.miss.append(s.q.pop())
         return s
     def bar(s,p,q,w,d=None,mat='plain',tint=(1,1,1),up=(0,1,0),caps=False,**k):
         """A square bar from p to q."""
@@ -57,9 +62,10 @@ class Mesh:
                 ar=(r0+r1)/2;u0,u1=a*ar,b*ar
                 s.quad([f(a,r1,L),f(a,r0,0),f(b,r0,0),f(b,r1,L)],mat,tint,N=[nn(a),nn(a),nn(b),nn(b)],uv=[(u0,L),(u0,0),(u1,0),(u1,L)] if mat not in('glow',) else None,curve=np.pi/n,**k)
             if s.full and n>4 and max(r0,r1)>.03:caps='ab'
-            for c in caps:
+            for c in 'ab':
                 if (r1 if c=='b' else r0)<.006:continue
-                s.disc((0,L if c=='b' else 0,0),r1 if c=='b' else r0,n,mat,tint,c=='a',half=np.pi/n)
+                l=len(s.q);s.disc((0,L if c=='b' else 0,0),r1 if c=='b' else r0,n,mat,tint,c=='a',half=np.pi/n)
+                if c not in caps:s.miss+=s.q[l:];del s.q[l:]
         return s
     def disc(s,c,r,n=8,mat='plain',tint=(1,1,1),down=False,half=None):
         """Regular polygon facing up (or down), as strips."""

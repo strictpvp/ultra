@@ -1,8 +1,8 @@
 """Collects town, far view and loose things: light map places, light cells that are needed, distant boxes, colours, map picture. Writes work/city.npz."""
 from shapes import *
-import city,props,cairo
+import city,props,cairo,lining
 LM=2048;PAGES=3;CHUNK=16;NX,NZ=18,8;PG=(576,10,256);SEE=36.
-S,F=city.S,city.F;a=S.arrays();P=a['P'];mat,probe,grp=a['mat'],a['probe'],a['grp'];OUT=Path(__file__).parent/'work'
+S,F=city.S,city.F;lining.close(S,city.INT,city.BOX);a=S.arrays();P=a['P'];mat,probe,grp=a['mat'],a['probe'],a['grp'];OUT=Path(__file__).parent/'work'
 def pack(w,h):
     """Shelf packing of whole-texel rectangles, tallest first; a shelf never crosses a page."""
     o=np.lexsort((-w,-h));X=np.zeros(len(w),int);Y=X.copy();x=y=0;row=0
@@ -97,4 +97,4 @@ out=dict(full=full.astype(np.float32),inner=inner,chart=chart,page=page,part=par
 a['tint']=pal[inv[:len(P)]];far['tint']=pal[inv[len(P):]];out.update({'s_'+k:v.astype(np.float32) if v.dtype==float else v for k,v in a.items()});out.update({'f_'+k:v for k,v in far.items()})
 out['boxes']=np.array(city.BOX);out['place_name']=[p[0].split(':')[0] for p in city.PLACE];out['place_paint']=np.array([int((p[0]+':0').split(':')[1]) for p in city.PLACE]);out['paints']=np.array(city.PAINTS);out['seat']=np.array(city.SEAT);out['clerk']=np.array(city.CLERK);out['guest']=np.array(city.GUEST).reshape(-1,5);out['houses']=np.array(city.HOUSES);out['trees']=np.array(city.TREES);out['place']=pl;out['prop']=list(props.P)
 for n,p in props.P.items():out.update({f'p_{n}_{k}':v for k,v in p['mesh'].arrays().items()});out[f'h_{n}']=np.array([*p['hull'],p['mass']]);out[f'k_{n}']=p['kind']
-bad=~np.isfinite(a['N']).all((1,2));print('bad normals',bad.sum(),'faces',len(P),'far',len(far['P']));np.savez(OUT/'city.npz',**out)
+bad=~np.isfinite(a['N']).all((1,2));print('bad normals',bad.sum(),'faces',len(P),'far',len(far['P']));np.savez_compressed(OUT/'city.npz',**out)

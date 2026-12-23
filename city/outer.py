@@ -156,8 +156,7 @@ for i,s in enumerate(np.arange(170,TOTAL-100,410)):
 for n_,P in ROAD+[('',P) for P in AROUND]:
     for i in range(int(P.L//34)):
         c,t=P_(P,17+i*34.,7.6*(1 if i%2 or n_=='' else -1))
-        if n_=='':t+=180*(1-i%2)
-        if all(np.hypot(*(Q.p-c).T).min()>9 for _,Q in ROAD if Q is not P) and min(rectd(*c,a) for a in RECT)>(9 if n_=='' else 26) and np.hypot(*(RING.p-c).T).min()>18:stand('mast1',*c,t+(180 if i%2 else 0))
+        if all(np.hypot(*(Q.p-c).T).min()>9 for _,Q in ROAD if Q is not P) and min(rectd(*c,a) for a in RECT)>(9 if n_=='' else 26) and np.hypot(*(RING.p-c).T).min()>18:stand('mast1',*c,t+(0 if i%2 or n_=='' else 180))        # the arm reaches over the road
 def mast1(m):
     c=(.30,.33,.35);m.box((-.2,-.3,-.2),(.2,.3,.2),'concrete',(1,1,1),'xXzZY');m.tube((0,.3,0),(0,6.6,0),.08,.055,7,tint=c)
     for a,b in(((0,6.5,0),(.4,6.95,0)),((.4,6.95,0),(1.9,7.05,0))):m.bar(a,b,.06,tint=c,caps=True)

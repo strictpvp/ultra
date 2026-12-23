@@ -4,8 +4,9 @@ from pathlib import Path
 import numpy as np
 sys.path.append(str(Path(__file__).parent/'city'))
 import terrain as T
-W=Path(__file__).parent/'city/work';C,U=[dict(np.load(W/n)) for n in('city.npz','outer.npz')];LOW=-64          # entities stand below the town, so that their boxes reach the real eye
-SRC=T.SRC;FAR=120.;RT=128.;TX,TZ=40,30
+W=Path(__file__).parent/'city/work';C,U=[dict(np.load(W/n)) for n in('city.npz','outer.npz')]
+C['paints'][11]=C['paints'][1];C['place_paint'][C['place_paint']==11]=4          # paint 11: a police car with its lamps on, white like the others
+SRC=T.SRC;FAR=96.;RT=128.;TX,TZ=40,30
 def code(k,s):return T.CODE[k]+5*s                                                   # 0..9
 tx=lambda i:T.X0+64*i
 tz=lambda j:T.Z0+64*j

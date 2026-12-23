@@ -3,8 +3,8 @@ import re
 import numpy as np
 from mc import *
 import mc,phys,town
-USE={}
-PN,HULL,KIND=town.PN,town.HULL,town.KIND;SLOTS=150;U=lambda v:round(v*10000)
+USE={};Q_=np.load(town.W/'props.npz')
+PN,HULL,KIND=town.PN,town.HULL,town.KIND;SLOTS=150;LOWS=[n for n in town.PN if Q_[n+'_low'].size];U=lambda v:round(v*10000)
 SCORES=phys.S+phys.C+['r','rest','on','hit','snd','old','hx','hz','slot','paint','kind'];FX,EAR='0-0-0-0-14','0-0-0-0-5'
 SOUND=dict(wood=('block.wood.hit',.8,'block.wood.place',.7),metal=('block.metal.hit',.75,'block.chain.place',.8),plastic=('block.scaffolding.hit',.9,'block.bamboo_wood.place',.8),glass=('block.glass.hit',1.1,'block.glass.place',1.),box=('block.wool.hit',.8,'block.barrel.close',1.5),pot=('block.decorated_pot.hit',.9,'block.stone.place',1.1),cloth=('block.wool.hit',.7,'item.armor.equip_leather',.8),car=('block.anvil.land',1.6,'block.metal.break',.6))
 NEAR='@e[type=item_display,tag=u.prop,tag=u.near]'
@@ -37,7 +37,10 @@ def functions(fn,kinds):
     fn('prop/send','data modify storage ultra:t p set value {start_interpolation:0,transformation:{translation:[0f,0f,0f],left_rotation:[0f,0f,0f,1f],scale:[2f,2f,2f],right_rotation:[0f,0f,0f,1f]}}',calc('tx=s.px-s.hx;ty=s.py+900000;tz=s.pz-s.hz'),
        *[st(f'translation[{i}]','0.0001',f'#{n} v') for i,n in enumerate(('tx','ty','tz'))],*[st(f'left_rotation[{i}]','0.0000666667','@s u.'+n) for i,n in enumerate(('qx','qy','qz','qw'))],'data modify entity @s {} merge from storage ultra:t p')
     # every half second: which things are near, and which of them cast a dynamic shadow
-    fn('prop/sort',calc('ax=abs(s.px-x);az=abs(s.pz-z);d=max(ax,az)'),'execute if score #d v matches ..260000 run tag @s add u.near','execute unless score #d v matches ..260000 if score @s u.on matches 0 run tag @s remove u.near',when('d>210000 and s.slot>0','function ultra:prop/free'),when('d<190000 and s.slot==0','execute if data storage ultra:s free[0] run function ultra:prop/take'))
+    fn('prop/sort',calc('ax=abs(s.px-x);az=abs(s.pz-z);d=max(ax,az)'),'execute if score #d v matches ..260000 run tag @s add u.near','execute unless score #d v matches ..260000 if score @s u.on matches 0 run tag @s remove u.near',when('d>210000 and s.slot>0','function ultra:prop/free'),when('s.m>4000','execute if entity @s[tag=!u.low] if score #d v matches 290000.. run function ultra:prop/low','execute if entity @s[tag=u.low] if score #d v matches ..250000 run function ultra:prop/full'),when('d<190000 and s.slot==0','execute if data storage ultra:s free[0] run function ultra:prop/take'))
+    # a car further off is a simpler one
+    LOW=LOWS
+    fn('prop/low','tag @s add u.low',*[f'execute if score @s u.kind matches {PN.index(n)} run data modify entity @s item.components."minecraft:item_model" set value "ultra:p_{n}_l"' for n in LOW]);fn('prop/full','tag @s remove u.low',*[f'execute if score @s u.kind matches {PN.index(n)} run data modify entity @s item.components."minecraft:item_model" set value "ultra:p_{n}"' for n in LOW])
     fn('prop/all',calc('t=now%10'),when('t==5','execute as @e[type=item_display,tag=u.prop] run function ultra:prop/sort'),when('mute>0',calc('mute-=1')),'scoreboard players set #busy w 0',f'execute as {NEAR} run function ultra:prop/tick')
     f('prop/tick',when('s.on==1',calc('busy+=1'),),when('s.on==1 and busy<=9','function ultra:prop/live'),calc('ax=g_x-s.px;az=g_z-s.pz'),when('g_mode==3 and s.m>4000','execute if score #ax v matches -52000..52000 if score #az v matches -52000..52000 run function ultra:veh/parked','return 0'),'execute if score #ax v matches -30000..30000 if score #az v matches -30000..30000 run function ultra:prop/touch')
     f('prop/live',calc('s.hit=0'),'function ultra:phys/step',calc('t=(g_now+busy)%2'),when('still>450 and t==0','function ultra:prop/knocks'),when('s.hit>650 and g_mute<=0',calc('loud=s.hit'),'function ultra:prop/noise'),'function ultra:prop/send')

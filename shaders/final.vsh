@@ -14,7 +14,8 @@ layout(location=9) flat out vec4 stat;      // health 0..1, ticks since hurt, ti
 layout(location=10) flat out vec4 more;     // km/h or -1, ticks since the switch, ticks since the last shot, ticks since a hit
 layout(location=11) flat out mat3 warp;     // from the picture that is shown to the one that was drawn
 layout(location=14) flat out int stars;
-vec3 cell(int i){return texelFetch(DataSampler,ivec2(mapRect(ScreenSize).xy)+cellAt(i),0).rgb;}
+layout(location=15) flat out float hud;      // 0 while the game hides its display (F1)
+vec3 cell(int i){return texelFetch(DataSampler,cellAt(i),0).rgb;}
 ivec3 word(int k){return ivec3(round(cell(43+4*k)*255.));}
 float since(int stamp){return mod(GameTime*24000.-float(stamp)+4.,256.)-4.;}
 void main(){
@@ -29,9 +30,14 @@ void main(){
     // soft turning, and the last bit of coming closer while aiming: the drawn picture is wide enough for both
     vec4 e4=inv*vec4(0.,0.,1.,0.),a0=inv*vec4(0.,0.,.5,1.),ax=inv*vec4(1.,0.,.5,1.),ay=inv*vec4(0.,1.,.5,1.);vec3 eye=e4.xyz/e4.w,F=normalize(a0.xyz/a0.w-eye),R=ax.xyz/ax.w-eye,U=ay.xyz/ay.w-eye;
     R=R/dot(R,F)-F;U=U/dot(U,F)-F;float tx=length(R),ty=length(U);R/=tx;U/=ty;
-    float yw=real(texelFetch(CamSampler,ivec2(0,0),0).rgb),pt=real(texelFetch(CamSampler,ivec2(1,0),0).rgb);vec3 Fs=vec3(-sin(yw)*cos(pt),sin(pt),cos(yw)*cos(pt)),Rs=vec3(-cos(yw),0.,-sin(yw)),Us=cross(Rs,Fs);
     int mode;trueEye(mode);float am=stat.w*stat.w*(3.-2.*stat.w),z=SPARE*(mode==4?max(mix(1.,ZOOM,am)/ZOOM,.94):mode==1?mix(1.,ZOOM,am):mode==2?mix(1.,1.22,am):1.);
-    if(dot(Fs,F)<.9){Fs=F;Rs=R;Us=U;}vec3 X=Rs*tx/z,Y=Us*ty/z;
-    warp=mat3(dot(X,R)/tx,dot(X,U)/ty,dot(X,F),dot(Y,R)/tx,dot(Y,U)/ty,dot(Y,F),dot(Fs,R)/tx,dot(Fs,U)/ty,dot(Fs,F));
+    vec2 is=vec2(atan(-F.x,F.z),asin(clamp(F.y,-1.,1.))),lag=vec2(real(texelFetch(CamSampler,ivec2(0,0),0).rgb),real(texelFetch(CamSampler,ivec2(1,0),0).rgb))-is;lag.x=mod(lag.x+3.14159265,6.2831853)-3.14159265;if(length(lag)>.3)lag=vec2(0.);
+    for(int i=0;i<9;i++){                   // it stays behind only as far as there is picture: all four corners have to lie inside, above the rows of numbers
+        float yw=is.x+lag.x,pt=is.y+lag.y;vec3 Fs=vec3(-sin(yw)*cos(pt),sin(pt),cos(yw)*cos(pt)),Rs=vec3(-cos(yw),0.,-sin(yw)),Us=cross(Rs,Fs),X=Rs*tx/z,Y=Us*ty/z;
+        warp=mat3(dot(X,R)/tx,dot(X,U)/ty,dot(X,F),dot(Y,R)/tx,dot(Y,U)/ty,dot(Y,F),dot(Fs,R)/tx,dot(Fs,U)/ty,dot(Fs,F));
+        float far=0.;for(int k=0;k<4;k++){vec3 q=warp*vec3(vec2(k&1,k>>1)*2.-1.,1.);far=max(far,max(max(abs(q.x),q.y)/q.z,-q.y/q.z/(1.-2.*float(DATA.y+1)/ScreenSize.y)));}
+        if(far<1.)break;lag*=i<7?.78:0.;
+    }
+    hud=mod(GameTime*24000.+1.-real(texelFetch(CamSampler,ivec2(3,0),0).rgb)+240.,240.)<2.5?1.:0.;
     ok=distance(cell(16)*255.,vec3(61.,203.,117.))<2.?1.:0.;
 }

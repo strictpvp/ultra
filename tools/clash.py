@@ -1,6 +1,7 @@
 # player-wide values set once a tick in play and written again by some other function
-import re,pathlib,collections
-F=pathlib.Path(__file__).resolve().parent/'mc/saves/U/datapacks/ultra/data/ultra/function'
+import re,sys,pathlib,collections
+F=pathlib.Path(sys.argv[1] if len(sys.argv)>1 else pathlib.Path(__file__).resolve().parent/'mc/saves/U/datapacks/ultra')/'data/ultra/function'          # the folder of a built data pack, or that of the test world
+if not F.is_dir():sys.exit(f'no functions in {F}')
 W=collections.defaultdict(set)
 for p in F.rglob('*.mcfunction'):
     n=str(p.relative_to(F))[:-11];n=re.sub(r'\d+','#',n)

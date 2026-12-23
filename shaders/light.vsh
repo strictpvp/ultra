@@ -17,16 +17,18 @@ layout(location=30) flat out vec4 gQ;
 bool slim;
 #include <ultra:pose.glsl>
 ivec2 org;
+vec3 sk(int x,int y){return texelFetch(InSampler,org+skinAt(ivec2(x,y)),0).rgb;}
 vec3 cell(int i){return texelFetch(InSampler,org+cellAt(i),0).rgb;}
 vec3 chan(int k){return vec3(real(cell(40+4*k)),real(cell(41+4*k)),real(cell(42+4*k)));}
 ivec2 word(int k){vec3 c=round(cell(43+4*k)*255.);return ivec2(c.g+c.r*256.,c.b);}
 void main(){
     vec2 uv=vec2((gl_VertexIndex<<1)&2,gl_VertexIndex&2);
     gl_Position=vec4(uv*2.-1.,0.,1.);
-    org=ivec2(mapRect(ScreenSize).xy);
+    org=ivec2(0);
     for(int i=0;i<16;i++)inv[i/4][i%4]=real(cell(i));
     vec4 e=inv*vec4(0.,0.,1.,0.);eye=vec4(e.xyz/e.w,distance(cell(16)*255.,vec3(61.,203.,117.))<2.?1.:0.);
-    slim=distance(texelFetch(InSampler,org+SKIN+ivec2(54,20),0).rgb,vec3(1.,0.,1.))<.02;
+    int arm=(word(5).x&255)>>3;slim=arm==2;           // what the player's profile says: 1 broad arms, 2 slim ones; without it, slim skins leave a strip beside the arm empty
+    if(arm==0){slim=true;for(int i=0;i<12;i++)slim=slim&&max(max(sk(54,20+i).r,sk(54,20+i).g),sk(54,20+i).b)+max(max(sk(55,20+i).r,sk(55,20+i).g),sk(55,20+i).b)<.004||distance(sk(54,20),vec3(1.,0.,1.))<.02;}
     int mode;vec3 pivot=trueEye(mode),move=chan(1);
     vec4 a=inv*vec4(0.,0.,.5,1.);vec3 f=normalize(a.xyz/a.w-eye.xyz);
     feet=vec4(chan(0)-pivot,move.x);

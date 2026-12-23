@@ -30,16 +30,18 @@ def rects(a,tol=1.5e-3):
             L=[np.linalg.norm(p[t[(k+1)%3]]-p[t[k]]) for k in range(3)];k=int(np.argmax(L));o=[t[(k+2)%3],t[k],t[(k+1)%3],t[(k+2)%3]];add(i,p[o],a['T'][i][o],a['N'][i][o],False)
     return out
 def tris(a):return np.concatenate([a['P'][:,[0,1,2]],a['P'][:,[0,2,3]]])
-import ctypes,subprocess
-HERE=Path(__file__).parent;LIB=HERE/'work/rays.so'
-if not LIB.exists() or LIB.stat().st_mtime<(HERE/'rays.c').stat().st_mtime:subprocess.run(['gcc','-O3','-march=native','-fopenmp','-shared','-fPIC','-o',LIB,HERE/'rays.c','-lm'],check=True)
-RAYS=ctypes.CDLL(str(LIB));arr=lambda a:np.ascontiguousarray(a,float)
+import ctypes,lining
+from lining import RAYS,arr
 def occluded(o,d,t,far):
     """Any hit within far for rays o,d (n,3)."""
     o,d,t=arr(o),arr(d),arr(t);hit=np.zeros(len(o),np.uint8);p=lambda a:a.ctypes.data_as(ctypes.c_void_p);RAYS.occluded(len(o),p(o),p(d),len(t),p(t),ctypes.c_double(far),p(hit));return hit.astype(bool)
 def dist(pt,t):
     """Distance from points to triangles."""
     pt,t=arr(pt),arr(t);out=np.zeros(len(pt));p=lambda a:a.ctypes.data_as(ctypes.c_void_p);RAYS.dist(len(pt),p(pt),len(t),p(t),p(out));return out
+def afar(a):
+    """What a car still needs from 25 m away: glass, and what can be made out from there, also through the glass."""
+    P=a['P'];skip=a['mat']==MAT['glass'];lo,hi=P.min((0,1)),P.max((0,1));c=(lo+hi)/2;s=lining.ball(300);s=s[(s[:,1]>-.05)&(s[:,1]<.75)];r=np.random.default_rng(5);n=np.zeros(len(P));p=lo+(hi-lo)*r.random((len(s),1500,3));e=(c+s*25)[:,None]+0*p;q,_,back=lining.first(e.reshape(-1,3),lining.unit_((p-e).reshape(-1,3)),P,skip);np.add.at(n,q[(q>=0)&~back],1)
+    return skip|(n>len(s)*1500*2.5e-4)|(a['grp']>=1)&(a['grp']<DOOR)&(n>0)
 def one(n):
     r=np.random.default_rng(1);p=P[n];a=p['mesh'].arrays();R=rects(a,4e-3 if p['kind']=='car' else 1.5e-3);t=tris(a);m=len(R);o=[];d=[];K=24
     for c,F,w,h,l,rr,*_ in R:
@@ -54,7 +56,7 @@ def one(n):
         b=a['P'][a['grp']==no].reshape(-1,3);mid=(b.min(0)+b.max(0))/2
         if no>=DOOR:hi_=HINGE[dict(taxi='sedan',police='suv').get(n,n)];mid=A(hi_[1],0,hi_[0])
         for k,(x,y) in enumerate(((-1,1),(-1,-1),(1,-1),(1,1))):o=F@A(x*w/2,y*h/2,0)+c-mid;W[i,k]=(1 if no<10 else 2 if no<DOOR else 3,np.arctan2(F[0,2],F[2,2]),o[0],o[2])
-    return {n+'_wheel':W,n+'_c':np.array([x[0] for x in R]),n+'_R':np.array([x[1] for x in R]),n+'_wh':np.array([x[2:4] for x in R]),n+'_lr':np.array([(*x[4],*x[5]) for x in R]),n+'_T':np.array([x[6] for x in R]),n+'_N':np.array([x[7] for x in R]),n+'_ao':ao,n+'_mat':a['mat'][[x[8] for x in R]],n+'_tint':a['tint'][[x[8] for x in R]],n+'_lim':lim},dist(g,t).reshape(G,G,G)
+    return {n+'_wheel':W,n+'_c':np.array([x[0] for x in R]),n+'_R':np.array([x[1] for x in R]),n+'_wh':np.array([x[2:4] for x in R]),n+'_lr':np.array([(*x[4],*x[5]) for x in R]),n+'_T':np.array([x[6] for x in R]),n+'_N':np.array([x[7] for x in R]),n+'_ao':ao,n+'_mat':a['mat'][[x[8] for x in R]],n+'_tint':a['tint'][[x[8] for x in R]],n+'_lim':lim,n+'_low':afar(a)[[x[8] for x in R]] if p['kind']=='car' else np.zeros(0,bool)},dist(g,t).reshape(G,G,G)
 if __name__=='__main__':
     L=[one(n) for n in P]
-    out={k:v for o,_ in L for k,v in o.items()};out['names']=list(P);out['vol']=np.array([v for _,v in L]);np.savez_compressed(Path(__file__).parent/'work/props.npz',**out);print(out['vol'].shape,'faces',sum(len(out[n+'_c']) for n in P),'largest half size',max(out[n+'_lim'].max() for n in P))
+    out={k:v for o,_ in L for k,v in o.items()};out['names']=list(P);out['vol']=np.array([v for _,v in L]);np.savez_compressed(Path(__file__).parent/'work/props.npz',**out);print(out['vol'].shape,'faces',sum(len(out[n+'_c']) for n in P),'low',{n:(int(out[n+'_low'].sum()),len(out[n+'_c'])) for n in P if len(out[n+'_low'])},'largest half size',max(out[n+'_lim'].max() for n in P))

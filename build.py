@@ -4,7 +4,7 @@ import gzip,json,shutil,struct,subprocess,zipfile,sys
 import numpy as np
 import logic,sheet,shade,town,people,skins,ui,world,sight
 LONG=44.                                                                        # half size of the pieces draped over the land
-ROOT=Path(__file__).parent;BUSES=9;FACES=360448;JAR=Path.home()/'.minecraft/versions/26.3/26.3.jar';NAME='ULTRA';OUT=ROOT/'dist/ULTRA';SH=ROOT/'shaders'
+ROOT=Path(__file__).parent;BUSES=9;FACES=393216;JAR=Path.home()/'.minecraft/versions/26.3/26.3.jar';NAME='ULTRA';OUT=ROOT/'dist/ULTRA';SH=ROOT/'shaders'
 def text(p,s):p.parent.mkdir(parents=True,exist_ok=True);p.write_text(s,encoding='utf8')
 def data(p,o,**k):text(p,json.dumps(o,ensure_ascii=False,**(k or dict(separators=(',',':'))))+'\n')
 def swap(s,old,new):
@@ -142,6 +142,7 @@ def street(s,u,models):
             for e,v in enumerate(k):raw[:,c,3+e]=np.round(lr[:,v]*255)[:,None]
         ao=np.zeros((f,4,4));ao[...,0]=np.round(np.clip(g('ao'),0,1)*255);wh=g('wheel');ao[...,1]=np.round(wh[...,1]/(2*np.pi)*256)%256;far_=np.where(wh[...,0]>2,2.,.45);ao[...,2]=np.round(wh[...,3]/far_*127+128);ao[...,3]=np.round(wh[...,2]/far_*127+128);assert ao.min()>=0 and ao.max()<256;t=g('T');t=t-np.round(t.mean(1,keepdims=True)/12)*12
         i=s.quads(2+8*wh[:,0,0].astype(int),z4(f),g('N'),None,t,g('mat'),0,raw,l8=ao);models['p_'+n]=(np.concatenate([cells,kinds[i_:i_+1],i]),spots+[(F@c,euler(F@R),w,h) for c,R,(w,h) in zip(g('c'),g('R'),g('wh'))])
+        if g('low').any():b=g('low');m=models['p_'+n];models[f'p_{n}_l']=(np.concatenate([cells,kinds[i_:i_+1],i[b]]),spots+[v for v,q in zip(m[1][10:],b) if q])     # the same car for further off
     # people; and the bare numbers of one, for the shadow
     kd=s.quads(3,z4(1),z4(1),l8=key([(9,len(town.PN)+1,0)]));models['cells_man']=(np.concatenate([cells,kd]),spots)
     p,n,t,i,c=people.mesh();models['man']=(s.quads(6,p/36*sheet.SPAN,n,None,t/2-16,i,col(c)),None)
@@ -173,7 +174,7 @@ def street(s,u,models):
     c=np.zeros((1,512,3));c[0,:len(pal)]=pal/2;[place(25,u8(c)[:,64*k:64*k+64],489,100+k) for k in range(8)];ims=dict(m0=MIP[0],g0=sg0,ls=ls,la=li[:2048],lb=li[2048:],m1=MIP[1],bd=band);ims={k:s.image(v) for k,v in ims.items()};at=s.finish();at={k:at[v] for k,v in ims.items()};bx,by=at['bd'];B_=lambda k,x=0,y=0:(bx+k%7*576+x,by+k//7*256+y);iv=lambda q:f'ivec2({int(q[0])},{int(q[1])})';arr=lambda n,l:f'const ivec2 {n}[{len(l)}]=ivec2[{len(l)}]('+','.join(map(iv,l))+');\n'
     TILES=vec('float','SRCX',[town.SRC[k] for k in 'LABCR'])+vec('float','LEVEL',lv);lx,ly=B_(25)
     SH8=[(1,1,1),(1.10,.98,.84),(.84,.94,1.08),(1.06,.86,.80),(.88,1.02,.88),(1.12,1.08,.98),(.80,.80,.86),(1.10,.92,.94)]
-    TEX=f'const float SPAN={sheet.SPAN:.1f},LONG={LONG:.1f},FAR={town.FAR:.1f},RT={town.RT:.1f};\n'+arr('MIP',[at['m0'],at['m1'],B_(20),B_(26),B_(25,361),B_(25,489),B_(25,489,64),B_(25,521,64)])+arr('SIGN',[at['g0'],at['g0'],at['g0'],B_(26,256),B_(25,361,128)])+arr('LIND',[at['la'],(at['la'][0],at['la'][1]+1024),at['lb']])+''.join(f'const ivec2 {n}={iv(q)};\n' for n,q in dict(BAND=(bx,by),PALETTE=B_(25,489,100),LSKY=at['ls'],BONES=(at['g0'][0],at['g0'][1]+2020)).items())+'ivec2 slot(int k){return BAND+ivec2(k%7*576,k/7*256);}\n'+f'const ivec2 LAND={iv((lx,ly))},TILEMAP={iv((lx+T.NX,ly))};\n'
+    TEX=f'const float SPAN={sheet.SPAN:.1f},LONG={LONG:.1f},FAR={town.FAR:.1f},RT={town.RT:.1f};\n'+arr('MIP',[at['m0'],at['m1'],B_(20),B_(26),B_(25,361),B_(25,489),B_(25,489,64),B_(25,521,64)])+arr('SIGN',[at['g0'],at['g0'],at['g0'],B_(26,256),B_(25,361,128)])+arr('LIND',[at['la'],(at['la'][0],at['la'][1]+1024),at['lb']])+''.join(f'const ivec2 {n}={iv(q)};\n' for n,q in dict(BAND=(bx,by),PALETTE=B_(25,489,100),LSKY=at['ls'],BONES=(at['g0'][0],at['g0'][1]+2020),BLOCK=s.block).items())+f'const int MAIN={sheet.MAIN};\n'+'ivec2 slot(int k){return BAND+ivec2(k%7*576,k/7*256);}\n'+f'const ivec2 LAND={iv((lx,ly))},TILEMAP={iv((lx+T.NX,ly))};\n'
     TEX+=vec('float','SIZE',X['size'])+vec('float','ROUGH',[*X['rough'],.45])+vec('int','METAL',[*X['metal'],0])+vec('vec3','PAINT',C['paints'])+vec('vec3','SHADE',SH8)+'const uint SLIM[4]=uint[4]('+','.join(f'{sum(b<<i for i,b in enumerate(slim[k:k+32]))}u' for k in range(0,128,32))+');\n'+f'const int LAW[2]=int[2]({skins.POLICE[0]},{skins.POLICE[1]});\n'
     TEX+=vec('int','NF',[len(m[1]) for m in people.MOVES])+vec('int','N0',np.cumsum([0]+[len(m[1]) for m in people.MOVES])[:-1])+vec('float','NT',[m[2] for m in people.MOVES])+vec('int','NLOOP',[m[3] for m in people.MOVES])
     lim=[Q[n+'_lim'] for n in town.PN]+[np.array((.23,.88,.17))];return TEX,TILES,vec('vec3','LIM',lim)+vec('float','RAD',[np.linalg.norm(l) for l in lim]),im.shape
@@ -183,6 +184,7 @@ def resources(rp):
     s=sheet.Sheet(FACES);models={};z=lambda n:np.zeros((n,4,3));cell=lambda r,c=0:s.quads(5|c<<3,z(len(r)),z(len(r)),l8=np.repeat(np.array([(i,0,0) for i in r])[:,None],4,1))
     models['bus0']=(np.concatenate([cell([0],1),cell(range(17)),cell(range(40,44))]),None)
     for k in range(1,BUSES):models[f'bus{k}']=(cell(range(40+4*k,44+4*k)),None)
+    models['hand']=(cell([17]),None)                                            # held in the hand and seen by nobody: tells whether the display is hidden
     TEX,TILES,PROPS,VOL=street(s,u,models);sheet.png(u/'textures/item/sheet.png',s.a)
     for k in sheet.STEP:data(u/f'models/item/q{k}.json',s.model(range(k)))
     for n,(ids,shape) in models.items():
@@ -191,7 +193,7 @@ def resources(rp):
             for sh in(range(8) if n[0]=='c' and int(n[1:])//sight.G<145 or n[0]=='c' and int(n[1:])//sight.G>=len(town.C['cen']) else [0]):data(u/f'items/{n}{"_%d"%sh if n[0]=="c" else ""}.json',dict(model=sheet.pieces(int(q[0])+(sh<<19),len(q))))
         else:
             data(u/f'models/item/{n}.json',s.model(ids,shape));data(u/f'items/{n}.json',dict(model=dict(type='minecraft:model',model='ultra:item/'+n,tints=[dict(type='minecraft:custom_model_data',index=0,default=0)])))
-    print('quads',s.n,'of',s.rows*sheet.PER,'sheet',s.a.shape)
+    print('quads',s.n,'of',s.room,'sheet',s.a.shape)
     # --- motions
     z=np.load(ROOT/'rig/work/clips.npz');F=z['frames'].tolist();a=z['data'];assert abs(a).max()<12
     h,l=sheet.hl(a,-12,12);img=np.zeros((*a.shape,3),np.uint8);img[...,0]=h;img[...,1]=l;sheet.png(u/'textures/effect/anim.png',img)
@@ -200,9 +202,9 @@ def resources(rp):
     if not keep.exists() or keep.stat().st_mtime<max((ROOT/n).stat().st_mtime for n in('ui.py','city/terrain.py','city/work/outer.npz')):np.save(keep,ui.world())
     sheet.png(u/'textures/effect/world.png',np.load(keep))
     # the blocks that feel the left button are invisible and silent, the items in the hand as well
-    data(u/'items/none.json',dict(model=dict(type='minecraft:empty')));B_='waxed_oxidized_copper_grate';sheet.png(u/'textures/block/none.png',np.zeros((16,16,4),np.uint8))
+    data(u/'items/none.json',dict(model=dict(type='minecraft:select',property='minecraft:display_context',cases=[dict(when=['firstperson_righthand','firstperson_lefthand'],model=dict(type='minecraft:model',model='ultra:item/hand'))],fallback=dict(type='minecraft:empty'))));B_='waxed_oxidized_copper_grate';sheet.png(u/'textures/block/none.png',np.zeros((16,16,4),np.uint8))
     data(mc/f'blockstates/{B_}.json',dict(variants={'':dict(model='ultra:block/none')}));data(u/'models/block/none.json',dict(textures=dict(particle='ultra:block/none'),elements=[]))
-    data(mc/'sounds.json',{k:dict(replace=True,sounds=[]) for k in('ambient.cave',*(f'block.copper_grate.{i}' for i in('break','step','place','hit','fall')))});data(u/'sounds.json',dict(none=dict(sounds=[])))
+    data(mc/'sounds.json',{k:dict(replace=True,sounds=[]) for k in('ambient.cave',*(f'block.copper_grate.{i}' for i in('break','step','place','hit','fall')))});data(u/'sounds.json',dict(none=dict(sounds=[]),engine=dict(sounds=[dict(name='minecraft:mob/bee/loop1')]),road=dict(sounds=[dict(name='minecraft:minecart/base')])))
     # --- shaders
     inc=u/'shaders/include';post=u/'shaders/post'
     for f in SH.glob('*.glsl'):
@@ -223,15 +225,15 @@ def resources(rp):
         i=v.rindex('}');v=v[:i]+'''    if(uSkin==1){
         vec2 q=round(UV0*64.);                                    // the face of the head: its corners and which way it looks (vertex numbers shift with what else is drawn)
         if(textureSize(Sampler0,0)==ivec2(64)&&abs(Normal.z)>.9&&(q.x==8.||q.x==16.)&&(q.y==8.||q.y==16.)){
-            texCoord0=vec2(q.x>12.?1.:0.,q.y>12.?1.:0.);vec4 r=mapRect(ScreenSize);
-            gl_Position=vec4((r.xy+vec2(SKIN)+texCoord0*64.)/ScreenSize*2.-1.,.99995,1.);
+            texCoord0=vec2(q.x>12.?1.:0.,q.y>12.?1.:0.);
+            gl_Position=vec4((vec2(0.,5.)+texCoord0*vec2(512.,8.))/ScreenSize*2.-1.,.99995,1.);
         }else gl_Position=vec4(2.,2.,2.,1.);
     }
 }
 ''';v=v.replace('gl_VertexID','gl_VertexIndex') if 'gl_VertexIndex' in (SH/'light.vsh').read_text() else v
         text(mc/'shaders/core/entity.vsh',v)
         f=read('entity.fsh');i=f.rindex('void main() {')+len('void main() {')
-        text(mc/'shaders/core/entity.fsh',f[:i].replace('void main() {','layout(location=8) flat in int uSkin;\nvoid main() {')+'\n#ifndef OIT_ALPHA_ONLY\n    if(uSkin==1){vec4 s=texelFetch(Sampler0,ivec2(texCoord0*64.),0);fragColor=s.a<.5?vec4(1.,0.,1.,1.):vec4(s.rgb,1.);return;}\n#endif'+f[i:])
+        text(mc/'shaders/core/entity.fsh',f[:i].replace('void main() {','layout(location=8) flat in int uSkin;\nvoid main() {')+'\n#ifndef OIT_ALPHA_ONLY\n    if(uSkin==1){ivec2 q=ivec2(gl_FragCoord.xy);vec4 s=texelFetch(Sampler0,ivec2(q.x%64,(q.y-5)*8+q.x/64),0);fragColor=s.a<.5?vec4(1.,0.,1.,1.):vec4(s.rgb,1.);return;}\n#endif'+f[i:])
         f=swap(read('position_tex_color.fsh'),'uniform sampler2D Sampler0;','#include <minecraft:globals.glsl>\n#include <ultra:frame.glsl>\nuniform sampler2D Sampler0;')
         text(mc/'shaders/core/position_tex_color.fsh',swap(f,'    vec4 color = texture(Sampler0, texCoord0) * vertexColor;','    vec4 color=texture(Sampler0,texCoord0);ivec4 mark=ivec4(round(color*255.));if((mark.a&7)==5&&(mark.rgb&3)==ivec3(1,2,3)&&modeOf(float(CameraBlockPos.y)-CameraOffset.y)>0)discard;color*=vertexColor;'))
         for n in('clouds.fsh','stars.fsh'):
@@ -249,7 +251,7 @@ def resources(rp):
     tex=lambda k,n,w,h,smooth=False:dict(sampler_name=k,location='ultra:'+n,width=w,height=h,bilinear=smooth)
     step=lambda vert,frag,out,*i,**un:dict(vertex_shader=vert,fragment_shader=f'ultra:post/{frag}',inputs=list(i),output=out,**un)
     rays=(tex('Near','near',2304,1280),tex('Far','far',3200,1920));quad='minecraft:core/screenquad';small=dict(width=320,height=180);way=lambda x,y:dict(uniforms=dict(Blur=[dict(name='Direction',type='vec2',value=[x,y])]))
-    data(u/'post_effect/frame.json',dict(targets=dict(cam=dict(width=4,height=1,persistent=True),turn=dict(width=4,height=1),body={},grid=dict(width=64,height=64),data=dict(width=512,height=512),cone=dict(width=240,height=135),sun=dict(width=960,height=540),soft=dict(width=960,height=540),lit={},clear={},a=small,b=small),passes=[
+    data(u/'post_effect/frame.json',dict(targets=dict(cam=dict(width=4,height=1,persistent=True),turn=dict(width=4,height=1),body={},grid=dict(width=64,height=64),data=dict(width=512,height=16),cone=dict(width=240,height=135),sun=dict(width=960,height=540),soft=dict(width=960,height=540),lit={},clear={},a=small,b=small),passes=[
         step(quad,'copy','data',t('In',main)),step(quad,'smooth','turn',t('Cam','cam'),t('Data','data')),step(quad,'same','cam',t('In','turn')),step(quad,'grid','grid',t('In','data')),step('ultra:post/light','cone','cone',t('In','data'),tex('Anim','anim',40,sum(F)),tex('Land','land',town.T.NX+40,town.T.NZ)),step('ultra:post/light','body','body',t('In',main),t('Cone','cone'),*rays,t('Depth',main,True),t('Grid','grid'),tex('Anim','anim',40,sum(F)),tex('Vol','vol',VOL[1],VOL[0],True),tex('Probe','probe',576,2560,True),tex('Land','land',town.T.NX+40,town.T.NZ)),
         step('ultra:post/light','sun','sun',t('In',main),t('Depth',main,True),*rays,tex('Anim','anim',40,sum(F)),tex('Land','land',town.T.NX+40,town.T.NZ)),step(quad,'soft','soft',t('In','sun')),
         step('ultra:post/light','light','lit',t('In',main),t('Sun','soft'),t('Body','body'),t('Depth',main,True),t('Grid','grid'),tex('Anim','anim',40,sum(F)),tex('Vol','vol',VOL[1],VOL[0],True),tex('Probe','probe',576,2560,True),tex('Land','land',town.T.NX+40,town.T.NZ)),

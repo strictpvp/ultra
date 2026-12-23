@@ -1,6 +1,7 @@
 """Datapack. The server moves the character with its own acceleration, gravity and collisions; displays carry the numbers to the shader,
 which the client interpolates between ticks. Units: 0.1 mm, ticks, hundredths of a degree.
 The player sits on a seat far below the town: real eye = eye in the town - ground height there - OFF, and OFF says how the shader looks (shaders/frame.glsl)."""
+import base64
 from mc import *
 import mc,world,props,game,town
 KEYS='forward backward left right jump sneak sprint'.split()
@@ -11,6 +12,8 @@ JUMP,GRAV=3150,500;OFF={1:320000,2:480000,3:780000,4:620000}
 #          name, ticks, hit at tick, reach, push
 MOVES=[('jab',9,3,11500,2600),('cross',10,4,12500,3400),('hook',12,5,11500,4200),('kick',15,6,14500,6000)]
 CREDIT='made by strictpvp';SPAWN=(-1500,65000);GRID='minecraft:waxed_oxidized_copper_grate'
+# '"slim"' as it looks inside base64 text, for the three ways it can lie there: first letter of the group of four, letters
+SLIM=[(k,base64.b64encode(b'\0'*r+b'"slim"'+b'\0'*3).decode()[k:n]) for r,k,n in((0,0,8),(1,2,9),(2,3,10))]
 def ent(kind,uid,pos='~ ~ ~',**k):
     a,b,c,d,e=[int(x,16) for x in uid.split('-')];u=((a<<96)|(b<<80)|(c<<64)|(d<<48)|e);i=[(u>>s)&0xffffffff for s in(96,64,32,0)];i=[x-(1<<32) if x>>31 else x for x in i]
     return f'summon {kind} {pos} '+'{'+f'UUID:[I;{",".join(map(str,i))}],Tags:["ultra"]'+''.join(f',{n}:{v}' for n,v in k.items())+'}'
@@ -39,9 +42,9 @@ def functions():
     part=lambda w:dict(item_model='"ultra:none"',custom_name='""',tooltip_display='{hide_tooltip:true}',custom_data=f'{{w:{w}}}',consumable='{consume_seconds:0,animation:"none",has_consume_particles:false,sound:{sound_id:"ultra:none"}}',
         can_break=f'{{blocks:"{GRID}"}}',tool='{rules:[],default_mining_speed:100000}',attribute_modifiers='[]')
     left=lambda w:'{id:"minecraft:dragon_breath",count:1,components:{'+','.join(f'"minecraft:{k}":{v}' for k,v in part(w).items())+'}}'
-    kit=lambda:[f'item replace entity @s hotbar.{i} with minecraft:dragon_breath['+','.join(f'{k}={v}' for k,v in part(i%3).items())+f',use_remainder={left(i%3)}]' for i in range(9)]
+    kit=lambda:[f'item replace entity @s hotbar.{i} with minecraft:dragon_breath['+','.join(f'{k}={v}' for k,v in part(i%3).items())+f',use_remainder={left(i%3)}]' for i in range(9)]+['item replace entity @s weapon.offhand with minecraft:stick[item_model="ultra:none",custom_name="",tooltip_display={hide_tooltip:true},custom_data={m:1}]']          # the other hand is never empty: the picture sees by it whether the display is hidden (F1)
     fn('kit','clear @s',kit())
-    fn('join','tag @a remove u.play','tag @s add u.play','tag @s remove u.free',calc('ready=0;boot=20;pk0=-1;mnt=0'),'function ultra:kit','item replace entity @s weapon.offhand with air','title @s actionbar ""',
+    fn('join','tag @a remove u.play','tag @s add u.play','tag @s remove u.free',calc('ready=0;boot=20;pk0=-1;mnt=0'),'function ultra:kit','title @s actionbar ""',
        'effect give @s invisibility infinite 0 true','effect give @s resistance infinite 4 true','effect give @s saturation infinite 0 true','effect give @s night_vision infinite 0 true',
        *[f'attribute @s minecraft:{a} base set {v}' for a,v in dict(block_interaction_range=2,entity_interaction_range=0,camera_distance=0,movement_speed=.1,scale=.0625,gravity=0,block_break_speed=100).items()],
        'posteffect clear @s','posteffect add @s ultra:frame',when('met!=1',calc(f'x={SPAWN[0]};z={SPAWN[1]};y=0;head=18000;met=1;hp=100;wpn=2')),calc('first=0;wpn=2'))
@@ -53,10 +56,14 @@ def functions():
     fn('roam','execute if entity @s[gamemode=adventure] run return run tag @s remove u.free',*[f'execute store result score #{n} v run data get entity @s Pos[{i}] 10000' for i,n in((0,'x'),(1,'y'),(2,'z'))],f'execute at @s run tp {FAR} ~ ~-150 ~','execute store result score #fy v run data get entity @s Pos[1] 100','function ultra:far/go','function ultra:look')
     fn('begin','forceload add -16 -16 15 15','kill @e[tag=ultra]','scoreboard players set #built v 1',ent('item_display',SEAT,teleport_duration=2),ent('marker',MARK),ent('marker',props.EAR),
        ent('marker',FAR,'~ ~-200 ~'),ent('item_display',SKIN,brightness='{block:3,sky:11}',item='{id:"minecraft:player_head",count:1}',item_display='"head"',width='60f',height='200f'),
-       *[ent('item_display',u,'~ ~ ~',interpolation_duration=2,teleport_duration=2 if i==0 else 0,width='400f',height='400f',view_range='16f',item=item(f'bus{i}')) for i,u in enumerate(BUS)],game.begin(),'function ultra:far/new',f'item modify entity {SKIN} contents ultra:skin',
+       *[ent('item_display',u,'~ ~ ~',interpolation_duration=2,teleport_duration=2 if i==0 else 0,width='400f',height='400f',view_range='16f',item=item(f'bus{i}')) for i,u in enumerate(BUS)],game.begin(),'function ultra:far/new',f'item modify entity {SKIN} contents ultra:skin','function ultra:arms',
        'scoreboard players reset * u.taken',calc('sqi=-99;sqj=0;ppi=-99;ppj=0;loi=-99;loj=0;ldi=-99;ldj=0;tsi=-99;tsj=0;tri=-99;trj=0;celk=-1;celb=0;hubx=99;hubz=99;ready=1'),'function ultra:rest')
     fn('warp','ride @s dismount','kill @e[tag=ultra]',calc('ready=0;boot=8;t=-300000'),*[f'execute store result storage ultra:g {k} double 0.0001 run scoreboard players get #{n} v' for k,n in(('x','x'),('y','t'),('z','z'))],'function ultra:put_player with storage ultra:g')
     fn('rest',calc('vx=0;vy=0;vz=0;speed=0;air=0;crouch=0;low=0;act=0;ax1=x;az1=z;cx=x;cz=z;ay1=y;cy=y;lf=0;ls=0;skid=0;af=0;uf=0;phase=0;wait=0;combo=0;next=0;roll=0;ksp=1;ground=1;st=0;lock=0;seat=0;mode=1;aim=0;arm=0;snap=1;acts=0;lands=0;floor=y;quiet=1;fxq=1;rc=0;rcp=0;mute=0;hdy=0;bp=0;br=0'),game.rest())
+    # broad or slim arms: the player's profile says it, in base64
+    fn('arms',calc('arm_=0;at_=0'),'data remove storage ultra:t skin',f'data modify storage ultra:t skin set from entity {SKIN} item.components."minecraft:profile".properties[{{name:"textures"}}].value','execute unless data storage ultra:t skin run return 0',calc('arm_=1'),'execute store result score #len_ v run data get storage ultra:t skin','function ultra:arms/step')
+    fn('arms/step',calc('t=at_+10'),when('t>len_ or arm_==2','return 0'),*[l for k,w in SLIM for l in('data remove storage ultra:t cut',calc(f'p=at_+{k};q=p+{len(w)}'),'execute store result storage ultra:g a int 1 run scoreboard players get #p v','execute store result storage ultra:g b int 1 run scoreboard players get #q v','function ultra:arms/cut with storage ultra:g',f'execute if data storage ultra:t {{cut:"{w}"}} run scoreboard players set #arm_ v 2')],calc('at_+=4'),'function ultra:arms/step')
+    fn('arms/cut','$data modify storage ultra:t cut set string storage ultra:t skin $(a) $(b)')
     cam='execute store result entity @s Pos[{}] double 0.0001 run scoreboard players get #{} v'
     fn('seat',cam.format(0,'cx'),cam.format(1,'sy'),cam.format(2,'cz'))
     on=lambda k,n:f'execute store success score #{n} v if predicate ultra:{k}'
@@ -73,24 +80,24 @@ def functions():
        [f'execute store result score #{n} v run data get entity {props.EAR} Pos[{i}] 10000' for i,n in enumerate(('lx_','ly_','lz_'))],
        # left button: invisible blocks round the eye that break at once; right button: an item that is never used up
        calc('hold=0'),when('mode!=3',f'execute store result score #hold v run fill ~-1 ~-1 ~-1 ~1 ~1 ~1 {GRID} replace air',f'fill ~-2 ~-2 ~-2 ~2 ~2 ~2 {GRID} replace air'),calc('held=max(held-1,0)'),when('hold>0 and hold<9',calc('held=4')),calc('click=0'),when('held>0 and heldp==0',calc('click=1')),calc('heldp=held'),
-       'advancement revoke @s only ultra:use',when('rc==6','function ultra:again'),calc('rc=max(rc-1,0);press=0'),when('rc>0 and rcp==0',calc('press=1')),calc('rcp=rc'),
-       'execute if items entity @s weapon.offhand * run function ultra:swap',calc('drop=0'),'execute if entity @e[type=item,distance=..12] run function ultra:dropped',
+       'advancement revoke @s only ultra:use',when('rc==6','function ultra:again'),'execute unless items entity @s weapon.mainhand * run function ultra:kit',calc('rc=max(rc-1,0);press=0'),when('rc>0 and rcp==0',calc('press=1')),calc('rcp=rc'),
+       'execute unless items entity @s weapon.offhand *[custom_data={m:1}] run function ultra:swap',calc('drop=0'),'execute if entity @e[type=item,distance=..12] run function ultra:dropped',
        *[f'execute if items entity @s weapon.mainhand *[custom_data={{w:{i}}}] run scoreboard players set #pick v {i}' for i in range(3)],
        when('pk0==-1',calc('pk0=pick')),when('pick!=pk0',calc('pk0=9')),when('pk0<9 and press==1 and pr==0 and st==0',calc('pk0=9')),when('pk0<9',calc('pick=2')),
        'function ultra:game/before',calc('was_=st'),when('was_==0','function ultra:walk'),when('was_>0','function ultra:game/state'),
        # camera pivot: two soft followers in a row, so it starts and stops gently
        'function ultra:pivot','function ultra:bus','function ultra:look','function ultra:prop/all','function ultra:game/after')
-    fn('swap','item replace entity @s weapon.offhand with air','function ultra:kit',when('st<2 or st==3',calc('first=1-first')))
+    fn('swap','function ultra:kit',when('st<2 or st==3',calc('first=1-first')))
     fn('dropped','kill @e[type=item,distance=..12]','function ultra:kit',calc('drop=1'))
     fn('walk',
-       calc('low=ks;t=0'),when('ks==1 and ksp==0 and speed>2300 and ground==1 and roll==0 and act==0 and aim==0 and swim==0 and wait<=0',calc('t=1')),calc('ksp=ks'),when('t==1','function ultra:roll'),when('roll>0',calc('roll-=1;low=0;rl=0;rls=0'),when('roll==0',calc('scb=sc;sc=0;scs=max(now%256,1);wait=4'))),
+       calc('low=ks;t=0'),when('swim==1',calc('low=0')),when('ks==1 and ksp==0 and speed>2300 and ground==1 and roll==0 and act==0 and aim==0 and swim==0 and wait<=0',calc('t=1')),calc('ksp=ks'),when('t==1','function ultra:roll'),when('roll>0',calc('roll-=1;low=0;rl=0;rls=0'),when('roll==0',calc('scb=sc;sc=0;scs=max(now%256,1);wait=4'))),
        # wanted direction in the world
        calc('fb=kf-kb;lr=kr-kl;dx=fb*fx-lr*fz;dz=fb*fz+lr*fx;go=abs(fb)+abs(lr)'),when('go==2',calc('dx=dx*7071//10000;dz=dz*7071//10000')),when('go>1',calc('go=1')),when('roll>0',calc('dx=rox;dz=roz;go=1;kj=0')),
        calc(f'want={JOG}'),when('kq==1 and kf==1 and aim==0',calc(f'want={SPRINT}')),when('aim==1',calc(f'want={WALK+350}')),when('low==1',calc(f'want={SNEAK}')),when('act>0 and ground==1',calc('want=want*45//100')),when('swim==1',calc('want=want*40//100')),when('roll>0',calc('want=2900')),when('roll>8',calc('want=3300')),
        calc('ox_=vx;oz_=vz;k=30'),when(f'want=={SPRINT}',calc('k=17')),when('go==0',calc('k=26')),when('ground==0',calc('k=5')),
        calc('ex=dx*want//10000-vx;ez=dz*want//10000-vz;vx+=(ex*k+50)//100;vz+=(ez*k+50)//100'),when('go==0 and vx>=-12 and vx<=12 and vz>=-12 and vz<=12',calc('vx=0;vz=0')),
        when('kj==1 and ground==1 and kjp==0 and wait<=0 and swim==0','function ultra:jump'),calc('kjp=kj'),when('wait>0',calc('wait-=1')),
-       calc('x+=vx;z+=vz'),'function ultra:body',
+       calc('x+=vx;z+=vz;wet=swim'),'function ultra:body',when('swim==1 or wet==1 or sc>16','function ultra:swim'),
        # speed along the ground (octagon estimate of the length is within 4 %)
        calc('a=abs(vx);b=abs(vz);mx=max(a,b);mn=min(a,b);speed=max(mx,(mx*9+mn*5)//10)'),
        # body heading: towards the keys, or the view while fighting and aiming; it takes the short way round
@@ -104,15 +111,20 @@ def functions():
        # step phase: distance over the stride the shader blends for this speed; backwards while aiming
        'function ultra:stride',calc('t=1'),when('aim==1 and vf<-150',calc('t=-1')),when('first==1 and vf<-150',calc('t=-1')),calc('p1=(phase+90000000)//5000;phase+=speed*10000//st_*t;p2=(phase+90000000)//5000'),when('p1!=p2 and ground==1 and speed>250 and low==0','function ultra:step'),calc('t=0'),when('speed<40 and phase>640000',calc('phase%=10000;snap=1')),when('speed<40 and phase<-640000',calc('phase%=10000;snap=1')),when('speed<40 and head>72000',calc('head-=36000;snap=1')),when('speed<40 and head<-72000',calc('head+=36000;snap=1')),
        calc('t=(1-ground)*10000;air+=(t-air)*50//100;t=clamp(5000-vy*5000//3150,0,10000)'),when('ground==0',calc('uf+=(t-uf)*60//100')),
-       when('act>0','function ultra:acting'),when('click==1 and wpn==2 and act==0 and ground==1 and low==0 and st==0','function ultra:attack'),when('click==1 and act>2',calc('next=1')),when('next==1 and act==0 and wpn==2','function ultra:attack'),when('act==0 and combo>0 and rest>0',calc('rest-=1')),when('rest<=0',calc('combo=0')))
+       when('act>0','function ultra:acting'),when('click==1 and wpn==2 and act==0 and ground==1 and low==0 and st==0 and swim==0','function ultra:attack'),when('click==1 and act>2',calc('next=1')),when('next==1 and act==0 and wpn==2','function ultra:attack'),when('act==0 and combo>0 and rest>0',calc('rest-=1')),when('rest<=0',calc('combo=0')))
+    # in the water: flat on the belly, strokes while moving
+    fn('swim',calc('t=sc'),when('swim==0 and t>16',calc('t=0')),when('swim==1',when('t!=17',calc('t=18')),when('t==18 and speed>420',calc('t=17')),when('t==17 and speed<200',calc('t=18'))),when('t!=sc',calc('scb=sc;sc=t;scs=max(now%256,1);sct=0')),
+       when('swim==1 and wet==0',calc('act=0;combo=0;rl=0;rls=0'),f'execute at {SEAT} run playsound minecraft:entity.generic.splash player @a ~ ~ ~ 0.5 0.9'),calc('sct+=1;t=sct%30'),when('swim==1 and sc==17 and t==15',f'execute at {SEAT} run playsound minecraft:entity.generic.swim player @a ~ ~ ~ 0.35 1.0'))
     # walls, floor, falling, for every state in which the feet are on their own
-    fn('body',calc('x=clamp(x,-23000000,23000000);z=clamp(z,-19800000,19800000);px=x;pz=z;gx=x;gz=z;gy=y;rr=2700'),'function ultra:walls',calc('x=gx;z=gz;floor=gl;hz_=gh;swim=0'),when('floor<-101500',calc('floor=-101500;swim=1')),
+    fn('body',calc('x=clamp(x,-23000000,23000000);z=clamp(z,-19800000,19800000);px=x;pz=z;gx=x;gz=z;gy=y;rr=2700'),'function ultra:walls',calc('x=gx;z=gz;floor=gl;hz_=gh;swim=0'),when('floor<-99800',calc('floor=-99800;swim=1')),
        calc('vx+=x-px;vz+=z-pz'),when('ground==1 and floor>y',calc('y=floor')),calc('t=y-floor'),when('ground==1 and t>0 and t<2600',calc('y=floor')),when('ground==1 and floor<y','function ultra:drop'),when('ground==0','function ultra:fly'))
-    fn('pivot',when('st==1',calc('ax1=x;az1=z;ay1=y;cx+=(x-cx)*45//100;cz+=(z-cz)*45//100;cy+=(y-cy)*45//100')),calc('ax1+=(x-ax1)*42//100;az1+=(z-az1)*42//100;cx+=(ax1-cx)*52//100;cz+=(az1-cz)*52//100;t=max(floor,y-(y-floor)*45//100);t=max(t,y-9000);ay1+=(t-ay1)*34//100;cy+=(ay1-cy)*50//100;cd=15000-crouch*32//100;m_=1'),when('st==0 and aim==1 and ama>8800',calc('m_=4')),
-       when('st==1',calc('m_=3')),when('first==1 and st<2',calc('m_=2')),when('first==1 and st==3',calc('m_=2')),when('st==1',calc('cd=11500')),when('m_==2',calc('cx=x;cz=z;cy=y;ax1=x;az1=z;ay1=y;cd=15900-crouch*42//100;cx+=hx*12//100;cz+=hz*12//100')),
+    fn('pivot',when('st==1',calc('ax1=x;az1=z;ay1=y;cx+=(x-cx)*45//100;cz+=(z-cz)*45//100;cy+=(y-cy)*45//100')),calc('ax1+=(x-ax1)*42//100;az1+=(z-az1)*42//100;cx+=(ax1-cx)*52//100;cz+=(az1-cz)*52//100;t=max(floor,y-(y-floor)*45//100);t=max(t,y-9000);ay1+=(t-ay1)*34//100;cy+=(ay1-cy)*50//100;swm+=(swim*10000-swm)*14//100;cd=15000-crouch*32//100+swm*30//100;m_=1'),when('st==0 and aim==1 and ama>8800',calc('m_=4')),
+       when('st==1',calc('m_=3')),when('first==1 and st<2',calc('m_=2')),when('first==1 and st==3',calc('m_=2')),when('st==1',calc('cd=11500')),
        calc('snapc=0'),
        # another height: the seat first stops gliding, and jumps a tick later (the client hears of a move before it hears of the gliding)
        when('m_==mode',calc('pend=0')),when('m_!=mode and pend==1',calc('snapc=1;pend=0;q=min(m_,mode);t=max(m_,mode);mode=m_'),when('q!=1 or t!=4',calc('cx=x;cz=z;cy=y;ax1=x;az1=z;ay1=y'))),when('m_!=mode and pend==0 and snapc==0',calc('pend=1'),f'data modify entity {SEAT} teleport_duration set value 0'),
+       # first person: from the eyes of the body, also on the seat of a car (its own seat, not the middle of the car) and in the water
+       when('m_==2',calc('cx=x;cz=z;cy=y;ax1=x;az1=z;ay1=y;cd=15900-crouch*42//100;t=1200+swm*56//100'),when('st==1',calc('cx=bx_;cz=bz_;t=150;cd=13250'),when('vk>6',calc('t=4900;cd=16050'))),calc('cx+=hx*(t//10)//1000;cz+=hz*(t//10)//1000')),
        calc('gx=cx;gz=cz'),'function ultra:ground',calc('sy=cy+cd-gh-637'),*[when(f'mode=={m}',calc(f'sy-={o}')) for m,o in OFF.items()],f'execute as {SEAT} run function ultra:seat',when('snapc==0 and pend==0 and snapq==1',f'data modify entity {SEAT} teleport_duration set value 2'),when('snapc==1',calc('snapq=1')),when('snapc==0 and pend==0',calc('snapq=0')),
        # what follows the player everywhere
        f'execute store result score #fy v run data get entity {SEAT} Pos[1] 100','function ultra:far/go',calc('t=now%20'),when('t==0',f'execute at {SEAT} run tp {FAR} ~ ~-200 ~',f'execute at {SEAT} run tp {SKIN} ~ -95 ~'))

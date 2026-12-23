@@ -22,8 +22,8 @@ void main(){
         float b=dot(c,d),R=BALL[i]+wide*(max(-b,0.)+BALL[i])+.1,q=b*b-dot(c,c)+R*R;near_[i]=q>0.;if(q>0.){q=sqrt(q);near_[i]=q-b>0.;if(near_[i]){e=vec2(min(e.x,-b-q),max(e.y,q-b));bits|=1<<i;}}
     }
     if(e.x>e.y)return;
-    float t=max(e.x,0.);bool stop=false;
-    for(int i=0;i<40;i++){if(t>e.y)break;float r=body(o+d*t,30.)-.52-wide*t;if(who<0){t+=20.;continue;}if(r<.05){stop=true;break;}t+=r*.95/(1.+wide);}
+    float t=max(e.x,0.);bool stop=false;aim(o,d);
+    for(int i=0;i<40;i++){if(t>e.y)break;float r=along(t,30.)-.52-wide*t;if(who<0){t+=20.;continue;}if(r<.05){stop=true;break;}t+=r*.95/(1.+wide);}
     if(t>e.y&&!stop)return;
     float k=floor(clamp(t-.02,0.,255.)*256.);fragColor=vec4(floor(k/256.),mod(k,256.),float(bits),0.)/255.;
 }

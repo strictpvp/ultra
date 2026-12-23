@@ -42,13 +42,13 @@ def far(fn):
     n=len(FARS);u=lambda b,i:f'0-0-0-{7+b}-{i:x}';HERE='0-0-0-0-6'
     for b in(0,1):
         one=lambda i,m,t:f'summon item_display ~ ~ ~ {{UUID:[I;0,0,{(7+b)<<16},{i}],Tags:["ultra","u.far{b}"],width:400f,height:400f,view_range:16f,item:{{id:"minecraft:stone",count:1,components:{{"minecraft:item_model":"ultra:{m}"}}}}}}'
-        fn(f'far/new{b}',one(255,'far',0),*[one(i,f'far{i}',0) for i in range(n)],calc(f'fb={b};fk=6'),*[f'function ultra:far/{b}{t}' for t in range(8)])
+        fn(f'far/new{b}',one(255,'far',0),*[one(i,f'far{i}',0) for i in range(n)],calc(f'fsid={b};fk=6'),*[f'function ultra:far/{b}{t}' for t in range(8)])
         for t in range(8):fn(f'far/{b}{t}',calc('ffx=x//100;ffz=z//100'),*[l for i in range(t,n,8) for l in(calc(f'dx={round(FARS[i][0][0]*100)}-ffx;dz={round(FARS[i][0][2]*100)}-ffz;w={round(FARS[i][1]*100)}'),f'execute as {u(b,i)} run function ultra:far/at')],f'execute as {u(b,255)} at {HERE} run tp @s ~ ~ ~' if t==0 else [])
     fn('far/new',calc('fk=0'),'kill @e[type=item_display,tag=u.far0]','kill @e[type=item_display,tag=u.far1]',f'execute at {HERE} run function ultra:far/new0',calc('fk=0'))
-    fn('far/last',when('fk>0','return 0'),when('fb==0',f'return run execute at {HERE} run function ultra:far/new1'),f'execute at {HERE} run function ultra:far/new0')
+    fn('far/last',when('fk>0','return 0'),when('fsid==0',f'return run execute at {HERE} run function ultra:far/new1'),f'execute at {HERE} run function ultra:far/new0')
     fn('far/at',calc('d=max(abs(dx),abs(dz));k=1000'),when('d>8000',calc('k=8000000//d')),calc('dx=ffx+dx*k//1000;dz=ffz+dz*k//1000;w=w*k//1000+1400+(1000-k)*24//10;fy_=fy-20000'),
        *[f'execute store result entity @s {p} {t_} 0.01 run scoreboard players get #{v} v' for p,t_,v in(('Pos[0]','double','dx'),('Pos[1]','double','fy_'),('Pos[2]','double','dz'),('width','float','w'))])
-    fn('far/go',calc('t=now%8'),*[when(f't=={t} and fb=={b}',f'function ultra:far/{b}{t}') for t in range(8) for b in(0,1)],when('fk>0',calc('fk-=1'),when('fk==0',when('fb==0','kill @e[type=item_display,tag=u.far1]'),when('fb==1','kill @e[type=item_display,tag=u.far0]'))))
+    fn('far/go',calc('t=now%8'),*[when(f't=={t} and fsid=={b}',f'function ultra:far/{b}{t}') for t in range(8) for b in(0,1)],when('fk>0',calc('fk-=1'),when('fk==0',when('fsid==0','kill @e[type=item_display,tag=u.far1]'),when('fsid==1','kill @e[type=item_display,tag=u.far0]'))))
 def functions(fn):
     # --- ground: in #gx #gz, out #gh (road level) and #gl (surface to stand on), #pave
     fn('ground',calc(f'u_=clamp(gx-({X0}),0,25599000);w_=clamp(gz-({Z0}),0,19199000);i_=u_//80000;j_=w_//80000;u_%=80000;w_%=80000;i2=i_+1;j2=j_+1;a_=(gx-({X0}))//20000;b_=clamp((gz-({Z0}))//20000,0,959);k_=clamp(a_//16,0,79);a_%=16'),
