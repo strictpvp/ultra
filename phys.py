@@ -67,9 +67,9 @@ qw+=d0;qx+=d1;qy+=d2;qz+=d3;n=(225000000-(qw*qw+qx*qx+qy*qy+qz*qz))//2'''),calc(
         for k,(ax,sg,at) in enumerate((('x',-1,a),('x',1,c),('z',-1,b),('z',1,d))):fn(f'phys/b{i}_{k}',calc(f'has{ax}={sg};at{ax}={U(at)}'))
     if len(g)<12:fn('phys/ground',g)
     else:                                                                       # only the boxes of this stretch of the street
-        W=8;top=[]
-        for n in range(-6,6):
-            near=[l for l,(a,b,c,d,lo,hi) in zip(g,boxes) if a-.9<(n+1)*W and c+.9>n*W];top.append(f'execute if score #px v matches {U(n*W)}..{U((n+1)*W)-1} run {T(f"zone{n+6}")}');fn(f'phys/zone{n+6}',near)
+        W=8;top=[];first=int(min(b[0] for b in boxes)-.9)//W-1;last=int(max(b[2] for b in boxes)+.9)//W+1
+        for n in range(first,last+1):
+            near=[l for l,(a,b,c,d,lo,hi) in zip(g,boxes) if a-.9<(n+1)*W and c+.9>n*W];top.append(f'execute if score #px v matches {U(n*W)}..{U((n+1)*W)-1} run {T(f"zone{n-first}")}');fn(f'phys/zone{n-first}',near)
         fn('phys/ground',top)
 def body(half,mass):
     """Scores of a new body from its half sizes in metres. Contacts allow 1 cm of overlap, so the hull is 1 cm larger."""

@@ -64,7 +64,7 @@ if __name__=='__main__':
     L=[l for l in L if l[1] in town.HULL and town.HULL[l[1]][3]<100];most=0
     for j in r.choice(len(L),60,replace=False):
         _,n,_,x,y,z,t=L[j];h=town.HULL[n]
-        B=[b for b in A if b[0]-6<x<b[2]+6 and b[1]-6<z<b[3]+6][:40];most=max(most,len(B));s=Sim(B)
+        B=[b for b in A if b[0]-6<x<b[2]+6 and b[1]-6<z<b[3]+6];most=max(most,len(B));s=Sim(B)
         a=np.radians(t)/2;k=r.random()*6.28;p=(2600+3400*r.random())*22/(16+h[3]);q=0;base=round((y+h[1])*1e4)
         s.body(**phys.body(h[:3],h[3]),px=round(x*1e4),py=base,pz=round(z*1e4),qy=round(15000*np.sin(a)),qw=round(15000*np.cos(a)),vx=int(p*np.cos(k)),vz=int(p*np.sin(k)),vy=int(p*.35),wx=int(r.integers(-20000,20000)),wz=int(r.integers(-20000,20000)),on=1)
         while s.g('on') and q<400:s.run('ultra:phys/step');q+=1
