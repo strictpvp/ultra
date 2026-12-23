@@ -2,7 +2,7 @@
 from pathlib import Path
 import gzip,json,shutil,struct,subprocess,zipfile,sys
 import numpy as np
-import logic,sheet,town,people,skins,ui,world,sight
+import logic,sheet,shade,town,people,skins,ui,world,sight
 LONG=44.                                                                        # half size of the pieces draped over the land
 ROOT=Path(__file__).parent;BUSES=9;FACES=360448;JAR=Path.home()/'.minecraft/versions/26.3/26.3.jar';NAME='ULTRA';OUT=ROOT/'dist/ULTRA';SH=ROOT/'shaders'
 def text(p,s):p.parent.mkdir(parents=True,exist_ok=True);p.write_text(s,encoding='utf8')
@@ -14,7 +14,7 @@ lin=lambda c:np.where(c<=.04045,c/12.92,((c+.055)/1.055)**2.4)
 enc=lambda c:np.clip(c/4.,0,1)**(1/2.2)
 u8=lambda a:np.clip(np.round(np.asarray(a)*255),0,255).astype(np.uint8)
 def smooth(a,chart,k):
-    """Take the grain out of the baked light, inside each face only."""
+    """Take the grain out of the light, inside each face only."""
     for x,y,w,h in chart//k:
         if w*h<6:continue
         t=a[y:y+h,x:x+w].copy();l=np.log(t.mean(-1)+.02);s=(np.median(np.abs(np.diff(l,axis=1))) if w>1 else 0)+(np.median(np.abs(np.diff(l,axis=0))) if h>1 else 0);rough=max(1.,s*3.5)
@@ -49,21 +49,21 @@ def distance(boxes,shape,origin,step,most):
         if all(len(v) for v in d):D[tuple(s)]=np.minimum(D[tuple(s)],np.sqrt(d[0][:,None,None]**2+d[1][None,:,None]**2+d[2][None,None,:]**2))
     return D
 def pictures():
-    """Light, light cells and wall distances as pictures; kept in work/pictures.npz until their sources change."""
+    """Light of the lamps and share of the sky, both for faces and for cells, and wall distances as pictures; kept in work/pictures.npz until their sources change."""
     W=ROOT/'city/work';keep=W/'pictures.npz'
     if keep.exists() and keep.stat().st_mtime>max((W/n).stat().st_mtime for n in('city.npz','light.npz','probe.npz')):z=np.load(keep);return [z[k] for k in('li','ls','p','wl')]
     C=town.C;L,B=[np.load(W/f'{n}.npz') for n in('light','probe')]
-    li=[]
+    li=[];ls=[]
     for k in range(3):
-        a=L['ind'][k].astype(float);smooth(a,C['chart'][C['page']==k],2);li.append(u8(enc(a)))
-    li=np.concatenate(li);ls=u8(np.stack([np.clip(L['sun'][k].astype(float)/3.1,0,1) for k in range(3)],-1))
-    p=np.zeros((*C['need'].shape,4));p[C['need']]=np.concatenate([B['ind'],B['sun'][:,None]],-1);dead=~C['need']|(p[...,:3].sum(-1)<.03)
+        a=L['lamp'][k].astype(float);b=np.repeat(L['sky'][k].astype(float)[...,None],3,-1);c=C['chart'][C['page']==k];smooth(a,c,2);smooth(b,c,2);li.append(u8(enc(a)));ls.append(u8(b[...,0]))
+    li=np.concatenate(li);ls=np.stack(ls,-1)
+    p=np.zeros((*C['need'].shape,4));p[C['need']]=np.concatenate([B['lamp'],B['sky'][:,None]],-1);dead=~C['need']|(p.sum(-1)<.03)
     for _ in range(3):                                                          # cells inside walls take the light of their neighbours
         n=np.zeros_like(p);q=np.zeros(p.shape[:3])
         for ax in range(3):
             for d in(1,-1):o=np.roll(~dead,d,ax);n+=np.roll(p,d,ax)*o[...,None];q+=o
         f=dead&(q>0);p[f]=n[f]/q[f][:,None];dead=dead&~f
-    p[dead]=(.40,.43,.52,1.);p=np.concatenate([enc(p[...,:3]),np.clip(p[...,3:],0,1)],-1).transpose(1,2,0,3).reshape(2560,576,4);p=u8(p)
+    p[dead]=(0,0,0,1);p=np.concatenate([enc(p[...,:3]),np.clip(p[...,3:],0,1)],-1).transpose(1,2,0,3).reshape(2560,576,4);p=u8(p)
     D=distance([b for b in town.BOXES if b[7]>0]+[(b[0]-.1,b[1]-.1,b[2]+.1,b[3]+.1,*b[4:]) for b in town.BOXES if b[7]==0 and b[5]>2 and b[5]-b[4]>1.5 and min(b[2]-b[0],b[3]-b[1])<=.35]+awnings(),(576,18,256),(-144,0,-64),.5,2.55);wl=np.clip(np.round(D*100),0,255).astype(np.uint8)
     np.savez(keep,li=li,ls=ls,p=p,wl=wl);return li,ls,p,wl
 def far_ground():
@@ -154,11 +154,11 @@ def street(s,u,models):
         MIP.append(u8(sh));tex=half(tex)
     sg=lin(X['signs'].astype(float)/255);SG=[]
     for l in range(5):SG.append(u8(unl(sg)));sg=half(sg)
-    li,ls,p,wl=pictures();sheet.png(u/'textures/effect/probe.png',p);sk,slim=skins.sheet();lv=sorted({t[2] for t in T.TILES.values()})
+    li,ls,p,wl=pictures();sheet.png(u/'textures/effect/probe.png',p);near,wide=shade.near(),shade.far();sheet.png(u/'textures/effect/near.png',near);sheet.png(u/'textures/effect/far.png',wide);sk,slim=skins.sheet();lv=sorted({t[2] for t in T.TILES.values()})
     v=np.clip(np.round((T.H+32)*256),0,65535).astype(int);both=np.zeros((T.NZ,T.NX+40,3),np.uint8);both[:,:T.NX]=np.stack([v>>8,v&255,np.clip(np.round(T.DROP*255),0,255).astype(int)],-1)
     for (i,j),(k,st,l,sh) in T.TILES.items():both[j,T.NX+i]=(town.code(k,st)+1,sh,lv.index(l))
     sheet.png(u/'textures/effect/land.png',both)
-    # small pictures share one band of 7 x 4 places, 576 x 256 each: 0-9 light cells, 10-13 their sun (three layers in one), 14-19 walls (same), 21-24 skins, 25 land and tiny copies, 26 small copies, 20+27 materials
+    # small pictures share one band of 7 x 4 places, 576 x 256 each: 0-9 light cells, 10-13 their share of the sky (three layers in one), 14-19 walls (same), 21-24 skins, 25 land and tiny copies, 26 small copies, 20+27 materials
     band=np.zeros((1024,4096,3),np.uint8);place=lambda k,a,x=0,y=0:band.__setitem__((slice(k//7*256+y,k//7*256+y+a.shape[0]),slice(k%7*576+x,k%7*576+x+a.shape[1])),a);three=lambda a:np.dstack([a,np.zeros((256,576,3-a.shape[2]),np.uint8)])
     for y in range(10):place(y,p[y*256:y*256+256,:,:3])
     for g in range(4):place(10+g,three(np.stack([p[y*256:y*256+256,:,3] for y in range(g*3,min(g*3+3,10))],-1)))
@@ -173,7 +173,7 @@ def street(s,u,models):
     c=np.zeros((1,512,3));c[0,:len(pal)]=pal/2;[place(25,u8(c)[:,64*k:64*k+64],489,100+k) for k in range(8)];ims=dict(m0=MIP[0],g0=sg0,ls=ls,la=li[:2048],lb=li[2048:],m1=MIP[1],bd=band);ims={k:s.image(v) for k,v in ims.items()};at=s.finish();at={k:at[v] for k,v in ims.items()};bx,by=at['bd'];B_=lambda k,x=0,y=0:(bx+k%7*576+x,by+k//7*256+y);iv=lambda q:f'ivec2({int(q[0])},{int(q[1])})';arr=lambda n,l:f'const ivec2 {n}[{len(l)}]=ivec2[{len(l)}]('+','.join(map(iv,l))+');\n'
     TILES=vec('float','SRCX',[town.SRC[k] for k in 'LABCR'])+vec('float','LEVEL',lv);lx,ly=B_(25)
     SH8=[(1,1,1),(1.10,.98,.84),(.84,.94,1.08),(1.06,.86,.80),(.88,1.02,.88),(1.12,1.08,.98),(.80,.80,.86),(1.10,.92,.94)]
-    TEX=f'const float SPAN={sheet.SPAN:.1f},LONG={LONG:.1f},FAR={town.FAR:.1f},RT={town.RT:.1f};\n'+arr('MIP',[at['m0'],at['m1'],B_(20),B_(26),B_(25,361),B_(25,489),B_(25,489,64),B_(25,521,64)])+arr('SIGN',[at['g0'],at['g0'],at['g0'],B_(26,256),B_(25,361,128)])+arr('LIND',[at['la'],(at['la'][0],at['la'][1]+1024),at['lb']])+''.join(f'const ivec2 {n}={iv(q)};\n' for n,q in dict(BAND=(bx,by),PALETTE=B_(25,489,100),LSUN=at['ls'],BONES=(at['g0'][0],at['g0'][1]+2020)).items())+'ivec2 slot(int k){return BAND+ivec2(k%7*576,k/7*256);}\n'+f'const ivec2 LAND={iv((lx,ly))},TILEMAP={iv((lx+T.NX,ly))};\n'
+    TEX=f'const float SPAN={sheet.SPAN:.1f},LONG={LONG:.1f},FAR={town.FAR:.1f},RT={town.RT:.1f};\n'+arr('MIP',[at['m0'],at['m1'],B_(20),B_(26),B_(25,361),B_(25,489),B_(25,489,64),B_(25,521,64)])+arr('SIGN',[at['g0'],at['g0'],at['g0'],B_(26,256),B_(25,361,128)])+arr('LIND',[at['la'],(at['la'][0],at['la'][1]+1024),at['lb']])+''.join(f'const ivec2 {n}={iv(q)};\n' for n,q in dict(BAND=(bx,by),PALETTE=B_(25,489,100),LSKY=at['ls'],BONES=(at['g0'][0],at['g0'][1]+2020)).items())+'ivec2 slot(int k){return BAND+ivec2(k%7*576,k/7*256);}\n'+f'const ivec2 LAND={iv((lx,ly))},TILEMAP={iv((lx+T.NX,ly))};\n'
     TEX+=vec('float','SIZE',X['size'])+vec('float','ROUGH',[*X['rough'],.45])+vec('int','METAL',[*X['metal'],0])+vec('vec3','PAINT',C['paints'])+vec('vec3','SHADE',SH8)+'const uint SLIM[4]=uint[4]('+','.join(f'{sum(b<<i for i,b in enumerate(slim[k:k+32]))}u' for k in range(0,128,32))+');\n'+f'const int LAW[2]=int[2]({skins.POLICE[0]},{skins.POLICE[1]});\n'
     TEX+=vec('int','NF',[len(m[1]) for m in people.MOVES])+vec('int','N0',np.cumsum([0]+[len(m[1]) for m in people.MOVES])[:-1])+vec('float','NT',[m[2] for m in people.MOVES])+vec('int','NLOOP',[m[3] for m in people.MOVES])
     lim=[Q[n+'_lim'] for n in town.PN]+[np.array((.23,.88,.17))];return TEX,TILES,vec('vec3','LIM',lim)+vec('float','RAD',[np.linalg.norm(l) for l in lim]),im.shape
@@ -248,10 +248,11 @@ def resources(rp):
     t=lambda k,target,depth=False,smooth=False:dict(sampler_name=k,target=target,use_depth_buffer=depth,bilinear=smooth)
     tex=lambda k,n,w,h,smooth=False:dict(sampler_name=k,location='ultra:'+n,width=w,height=h,bilinear=smooth)
     step=lambda vert,frag,out,*i,**un:dict(vertex_shader=vert,fragment_shader=f'ultra:post/{frag}',inputs=list(i),output=out,**un)
-    quad='minecraft:core/screenquad';small=dict(width=320,height=180);way=lambda x,y:dict(uniforms=dict(Blur=[dict(name='Direction',type='vec2',value=[x,y])]))
-    data(u/'post_effect/frame.json',dict(targets=dict(cam=dict(width=4,height=1,persistent=True),turn=dict(width=4,height=1),body={},grid=dict(width=64,height=64),data=dict(width=512,height=512),cone=dict(width=240,height=135),lit={},clear={},a=small,b=small),passes=[
-        step(quad,'copy','data',t('In',main)),step(quad,'smooth','turn',t('Cam','cam'),t('Data','data')),step(quad,'same','cam',t('In','turn')),step(quad,'grid','grid',t('In','data')),step('ultra:post/light','cone','cone',t('In','data'),tex('Anim','anim',40,sum(F)),tex('Land','land',town.T.NX+40,town.T.NZ)),step('ultra:post/light','body','body',t('In',main),t('Cone','cone'),t('Depth',main,True),t('Grid','grid'),tex('Anim','anim',40,sum(F)),tex('Vol','vol',VOL[1],VOL[0],True),tex('Probe','probe',576,2560,True),tex('Land','land',town.T.NX+40,town.T.NZ)),
-        step('ultra:post/light','light','lit',t('In',main),t('Body','body'),t('Depth',main,True),t('Grid','grid'),tex('Anim','anim',40,sum(F)),tex('Vol','vol',VOL[1],VOL[0],True),tex('Probe','probe',576,2560,True),tex('Land','land',town.T.NX+40,town.T.NZ)),
+    rays=(tex('Near','near',2304,1280),tex('Far','far',3200,1920));quad='minecraft:core/screenquad';small=dict(width=320,height=180);way=lambda x,y:dict(uniforms=dict(Blur=[dict(name='Direction',type='vec2',value=[x,y])]))
+    data(u/'post_effect/frame.json',dict(targets=dict(cam=dict(width=4,height=1,persistent=True),turn=dict(width=4,height=1),body={},grid=dict(width=64,height=64),data=dict(width=512,height=512),cone=dict(width=240,height=135),sun=dict(width=960,height=540),soft=dict(width=960,height=540),lit={},clear={},a=small,b=small),passes=[
+        step(quad,'copy','data',t('In',main)),step(quad,'smooth','turn',t('Cam','cam'),t('Data','data')),step(quad,'same','cam',t('In','turn')),step(quad,'grid','grid',t('In','data')),step('ultra:post/light','cone','cone',t('In','data'),tex('Anim','anim',40,sum(F)),tex('Land','land',town.T.NX+40,town.T.NZ)),step('ultra:post/light','body','body',t('In',main),t('Cone','cone'),*rays,t('Depth',main,True),t('Grid','grid'),tex('Anim','anim',40,sum(F)),tex('Vol','vol',VOL[1],VOL[0],True),tex('Probe','probe',576,2560,True),tex('Land','land',town.T.NX+40,town.T.NZ)),
+        step('ultra:post/light','sun','sun',t('In',main),t('Depth',main,True),*rays,tex('Anim','anim',40,sum(F)),tex('Land','land',town.T.NX+40,town.T.NZ)),step(quad,'soft','soft',t('In','sun')),
+        step('ultra:post/light','light','lit',t('In',main),t('Sun','soft'),t('Body','body'),t('Depth',main,True),t('Grid','grid'),tex('Anim','anim',40,sum(F)),tex('Vol','vol',VOL[1],VOL[0],True),tex('Probe','probe',576,2560,True),tex('Land','land',town.T.NX+40,town.T.NZ)),
         step(quad,'pane','clear',t('In','lit')),step(quad,'bright','a',t('In','clear',smooth=True)),step(quad,'blur','b',t('In','a',smooth=True),**way(1.,0.)),step(quad,'blur','a',t('In','b',smooth=True),**way(0.,1.)),
         step('ultra:post/final','final',main,t('In','clear',smooth=True),t('Data','data'),t('Cam','turn'),t('Bloom','a',smooth=True),tex('Land','land',town.T.NX+40,town.T.NZ),tex('Town','town',town.C['map'].shape[1],town.C['map'].shape[0],True),tex('World','world',5120,3840,True),tex('Ui','ui',1024,1024,True))]))
 def datapack(dp):

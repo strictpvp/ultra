@@ -1,16 +1,16 @@
 # 인수인계 (2026-12-23)
 
 ## 새 컴퓨터에서 필요한 것
-- python3 + numpy + pycairo, gcc, ffmpeg, `Noto Sans CJK KR` 글꼴. 셰이더 검사는 glslangValidator, 굽기와 미리보기는 Blender 5.3.
+- python3 + numpy + pycairo, gcc, ffmpeg, `Noto Sans CJK KR` 글꼴. 셰이더 검사는 glslangValidator, 모션과 미리보기는 Blender 5.3.
 - **`~/.minecraft/versions/26.3/26.3.jar`**: `build.py`(바닐라 셰이더를 고쳐 씀)와 `skins.py`(기본 스킨 9종)가 읽는다. 모장 파일이라 저장소에 없다. 내려받으려면 사용자에게 먼저 묻는다.
 - `city/work`의 생성 결과(형상, 텍스처, 조명)는 저장소에 들어 있다. 글꼴이나 버전이 다르면 다시 만들었을 때 달라질 수 있으니 필요할 때만 다시 만든다.
-- 게임 안 시험(`tools/mc`)은 GPU, 설치된 게임, gamescope, xdotool, xclip이 있는 원래 컴퓨터용이다. fps는 거기서만 의미가 있다.
+- 게임 안 시험(`tools/mc`)은 GPU, 설치된 게임, gamescope, xdotool, xclip이 있는 원래 컴퓨터용이다. 클라우드에서도 Xvfb와 Mesa lavapipe로 게임이 뜬다(960×540에서 약 4fps). fps는 원래 컴퓨터에서만 의미가 있다.
 
-## 가장 먼저 할 일: 조명 굽기
-사용자가 원래 컴퓨터에서 굽지 말고 클라우드에서 하라고 했다. 굽기는 중간에 멈췄고 부분 결과는 없다.
-`city/work/light.npz`와 `probe.npz`가 저장소에 없으므로 이게 있어야 빌드된다.
-`cd city && blender -b --python blend.py -- bake` (Blender 5.3 필요, 8스레드에서 50분 이상, 마지막에 `done`). 끝나면 두 파일을 커밋한다.
-형상(`city.npz`)은 최종본이니 `prep.py`를 다시 돌리지 않는다.
+## 해, 달, 그림자 (굽기는 없어졌다)
+- 시각 = 월드 나이 + 1500(`DAWN`, `logic.py`의 `load`에도 같은 수). 타임라인으로 넘기면 `/time set`을 따르지만 월드를 열 때마다 경고 화면이 떠서 버렸다.
+- 아이템 셰이더는 그림자 없는 햇빛을 그리고 알파에 "해가 가려졌을 때 남는 몫"을 쓴다. `sun.fsh`(960×540, 픽셀당 광선 하나) → `soft.fsh`(4×4 묶음) → `light.fsh`가 그 몫으로 그늘을 만든다. 플레이어 몸은 `body.fsh`에서 따로 쏜다.
+- 기둥 지도는 구역 12.5 cm, 섬 1 m. 기둥마다 바닥에서 선 것 하나와 머리 위 것 하나뿐이라 2층 이상 방 안에는 햇빛이 들지 않는다.
+- `python3 tools/suntest.py`: 광선을 실제 면과 비교하고 텍스처를 몇 번 읽는지 센다(jar 필요 없음).
 
 ## 명령
 - 빌드: `python3 build.py --zip` → `dist/ULTRA.zip`
@@ -34,7 +34,9 @@
 - 슬림 팔, 자동차끼리 뚫림, 차 탈 때 안 보이는 순간, 차 밖으로 몸이 튀어나옴, 화면 깜빡임
 - 바퀴 굴림과 조향을 가까이서, 나무를 모든 방향에서
 - 새 도로 연결, 은행/경찰서/호텔 직원 자리, 경찰서 직원 반격, 실제 경찰의 테이저
-- 최종 조명으로 전체 빌드한 모습, 1080p fps, LOD 거리
+- 실시간 그림자를 켠 1080p fps(Iris Xe), LOD 거리
+- 맨홀 뚜껑이 한낮에 너무 밝다(`city.py`의 `ribbed` 원판 색)
+- 섬의 도로 가로등은 켜져 있어도 바닥을 비추지 않는다, 자동차 전조등 없음
 
 ## 마무리
 전체 빌드와 `--zip`, README 확인, 사용자에게 사진과 함께 보고. 사용자의 `saves/ULTRA`는 예전 빌드 그대로다.

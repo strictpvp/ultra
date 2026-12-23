@@ -1,7 +1,7 @@
 // Shadows and contact shade of the loose things. Needs InSampler, GridSampler, VolSampler, ProbeSampler and org.
 const float GRID=.6;const int GN=64;
 vec3 propPoint(int p,int a){int i=a*3;return vec3(real(texelFetch(InSampler,org+propCell(p,i),0).rgb),real(texelFetch(InSampler,org+propCell(p,i+1),0).rgb),real(texelFetch(InSampler,org+propCell(p,i+2),0).rgb));}
-vec2 gridMid(vec2 f){return floor(f/GRID)*GRID;}
+vec3 gridMid(vec3 f){return vec3(floor(f.x/GRID)*GRID,f.y,floor(f.z/GRID)*GRID);}      // the small map lies at the height of the feet
 int propKind(int p){return int(round(texelFetch(InSampler,org+propCell(p,9),0).b*255.))-1;}
 const int PROPN=200;
 #ifndef GRIDPASS
@@ -9,8 +9,8 @@ float vol(int k,vec3 u){                        // u 0..1 in the box; metres to 
     vec3 q=clamp(u*32.,vec3(.5),vec3(31.5));float z=q.z-.5;int i=min(int(z),30);int s=k*32+i;vec2 S=vec2(2048.,float(textureSize(VolSampler,0).y));
     float a=texture(VolSampler,(vec2(s%64,s/64)*32.+q.xy)/S).r,b=texture(VolSampler,(vec2((s+1)%64,(s+1)/64)*32.+q.xy)/S).r;return mix(a,b,z-float(i))*.25;
 }
-vec2 propShade(vec3 p,vec2 mid,bool sun){       // sun share, contact share
-    vec2 r=vec2(1.);vec2 g=(p.xz-SUN.xz/SUN.y*p.y-mid)/GRID+float(GN)*.5;
+vec2 propShade(vec3 p,vec3 mid,bool sun){       // sun share, contact share
+    vec2 r=vec2(1.);vec2 g=(p.xz-SUN.xz/SUN.y*(p.y-mid.y)-mid.xz)/GRID+float(GN)*.5;
     if(any(lessThan(g,vec2(0.)))||any(greaterThanEqual(g,vec2(GN))))return r;
     ivec4 ids=ivec4(round(texelFetch(GridSampler,ivec2(g),0)*255.));
     for(int j=0;j<4;j++){
@@ -28,7 +28,7 @@ vec2 propShade(vec3 p,vec2 mid,bool sun){       // sun share, contact share
     float e=max(abs(g.x-float(GN)*.5),abs(g.y-float(GN)*.5))/float(GN)*2.;return mix(r,vec2(1.),smoothstep(.85,.98,e));
 }
 vec4 probe(vec3 p){
-    if(!source(p))return vec4(OPEN,1.);
+    if(!source(p))return vec4(0.,0.,0.,1.);
     vec3 g=clamp((p-vec3(-144.,0.,-64.))*vec3(2.,1.,2.),vec3(.5),vec3(575.5,9.5,255.5));float y=g.y-.5;int i=min(int(y),8);vec2 S=vec2(576.,2560.);
     vec4 a=texture(ProbeSampler,vec2(g.x,g.z+float(i)*256.)/S),b=texture(ProbeSampler,vec2(g.x,g.z+float(i+1)*256.)/S);a.rgb=dec(a.rgb);b.rgb=dec(b.rgb);return mix(a,b,y-float(i));
 }

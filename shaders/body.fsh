@@ -18,8 +18,9 @@ layout(location=8) flat in vec4 blow;       // place of the last blow from the p
 layout(location=0) out vec4 fragColor;
 bool slim;
 #include <ultra:body.glsl>
-ivec2 org;vec2 mid;
+ivec2 org;vec3 mid;
 #include <ultra:props.glsl>
+#include <ultra:sun.glsl>
 vec4 skin(vec2 uv){vec3 c=texelFetch(InSampler,org+SKIN+ivec2(clamp(uv,0.,63.99)),0).rgb;return vec4(c,distance(c,vec3(1.,0.,1.))<.02?0.:1.);}
 vec3 toBody(vec3 v){float c=cos(feet.w),s=sin(feet.w);return vec3(v.x*c+v.z*s,v.y,-v.x*s+v.z*c);}
 vec3 toWorld(vec3 v){float c=cos(feet.w),s=sin(feet.w);return vec3(v.x*c-v.z*s,v.y,v.x*s+v.z*c);}
@@ -51,10 +52,10 @@ vec3 shadeBody(vec3 rel,vec3 d){
     for(int i=1;i<3;i++){float h=float(i)*2.;ao-=max(0.,h-body(hp+n*h,9.))*.17/float(i);}
     ao=clamp(ao,.28,1.);
     vec3 world=misc.xyz+rel;
-    vec4 L=probe(world+N*.18);float nl=max(dot(N,SUN),0.),s=0.;vec2 pr=propShade(world+N*.04,mid,nl*L.a>0.);
-    if(nl>0.){s=clamp(L.a,0.,1.)*pr.x;if(s>.01)s*=bodySoft(hp+n*1.1,toBody(SUN),9.);}
+    vec3 L=indoor(probe(world+N*.18));float nl=max(dot(N,SUN),0.),s=0.;vec2 pr=propShade(world+N*.04,mid,nl>0.);
+    if(nl>0.&&lum(SUN_COL)>.002){s=pr.x;if(s>.01)s*=bodySoft(hp+n*1.1,toBody(SUN),9.);if(s>.01)s*=sunRay(world+N*.1,SUN,170.,0);}
     float low=smoothstep(0.,14.,hp.y),fr=p5(1.-max(dot(N,v),0.));
-    vec3 c=a*L.rgb*FILL*mix(N.y>0.?1.08:.5,.86,1.-abs(N.y))*ao*mix(.72,1.,low)*1.08+skyBase(reflect(d,N))*(.018+.16*fr)*ao*clamp(lum(L.rgb)*2.2,0.,1.);
+    vec3 c=a*L*mix(N.y>0.?1.08:.5,.86,1.-abs(N.y))*ao*mix(.72,1.,low)*1.08+skyBase(reflect(d,N))*(.018+.16*fr)*ao*clamp(lum(L)*2.2,0.,1.);
     return c+(a*nl+ggx(N,v,SUN,.62)*.55)*SUN_COL*s;
 }
 vec3 at(vec2 uv,float d){vec4 p=inv*vec4(uv*2.-1.,d,1.);return p.xyz/p.w;}
@@ -64,7 +65,7 @@ float gunTrace(vec3 o,vec3 d,float far){
     return -1.;
 }
 vec3 shadeGun(vec3 q,vec3 rel,vec3 d){
-    vec2 e=vec2(.03,-.03);gunAt(q);int k=gPart;vec3 n=normalize(e.xyy*gunAt(q+e.xyy)+e.yyx*gunAt(q+e.yyx)+e.yxy*gunAt(q+e.yxy)+e.xxx*gunAt(q+e.xxx)),N=toWorld(n),v=-d,w=misc.xyz+rel;vec4 L=probe(w+N*.1);
+    vec2 e=vec2(.03,-.03);gunAt(q);int k=gPart;vec3 n=normalize(e.xyy*gunAt(q+e.xyy)+e.yyx*gunAt(q+e.yyx)+e.yxy*gunAt(q+e.yxy)+e.xxx*gunAt(q+e.xxx)),N=toWorld(n),v=-d,w=misc.xyz+rel;vec3 L=indoor(probe(w+N*.1));
     gunAt(q);vec3 l=gLoc,h=GH[k];int m=GK[k]>>1;bool side=abs(l.x)>h.x-.12;const vec3 COL[5]=vec3[5](vec3(.050,.053,.060),vec3(.022,.023,.026),vec3(.205,.155,.092),vec3(.016,.016,.018),vec3(.030,.032,.036));const float RO[5]=float[5](.30,.52,.55,.72,.36);
     vec3 a=COL[m];float r=RO[m],shine=m==0?.16:m==4?.12:.035;
     vec3 f=smoothstep(h-.20,h-.03,abs(l));float edge=(GK[k]&1)==1?smoothstep(h.z-.10,h.z,abs(l.z)):max(f.x*f.y,max(f.y*f.z,f.x*f.z));a=mix(a,a*2.1+.012,edge*(m==3?.25:.8));                            // worn edges
@@ -78,14 +79,14 @@ vec3 shadeGun(vec3 q,vec3 rel,vec3 d){
     if(k==17&&side){if(l.z<-.95&&l.z>-1.75||l.z>1.25&&l.z<1.75)a*=fract((l.z+l.y*.18)*6.)<.45?.25:1.2;vec2 u=abs(vec2(l.z-.25,l.y-.10))-vec2(.42,.15);if(max(u.x,u.y)<0.){a=vec3(.20,.195,.19);r=.22;shine=.4;}}
     if(k==25)a=vec3(.75);
     if(m==4&&abs(l.z)>h.z-.04){float g=length(l.xy);if(g<.37){a=vec3(.02,.012,.014);r=.08;shine=.55;if(l.z<0.&&g<.045)return vec3(3.2,.12,.06);}}
-    float nl=max(dot(N,SUN),0.),s=clamp(L.a,0.,1.);if(nl>0.&&s>.01)s*=bodySoft(q+n*.8,toBody(SUN),9.);
-    float fr=p5(1.-max(dot(N,v),0.));return a*L.rgb*FILL+skyBase(reflect(d,N))*(shine+.25*fr)*clamp(lum(L.rgb)*2.2,0.,1.)+(a*nl+ggx(N,v,SUN,r)*(m==0?1.1:.6))*SUN_COL*s;
+    float nl=max(dot(N,SUN),0.),s=0.;if(nl>0.&&lum(SUN_COL)>.002){s=bodySoft(q+n*.8,toBody(SUN),9.);if(s>.01)s*=sunRay(w+N*.1,SUN,170.,0);}
+    float fr=p5(1.-max(dot(N,v),0.));return a*L+skyBase(reflect(d,N))*(shine+.25*fr)*clamp(lum(L)*2.2,0.,1.)+(a*nl+ggx(N,v,SUN,r)*(m==0?1.1:.6))*SUN_COL*s;
 }
 void main(){
-    int kindOf=int(misc.w+.5);slim=(kindOf&1)>0;bool eyes=kindOf/2==2;fragColor=vec4(1.,1.,1.,0.);if(eye.w<.5)return;
+    int kindOf=int(misc.w+.5);slim=(kindOf&1)>0;bool eyes=kindOf/2==2;fragColor=vec4(1.,1.,1.,0.);if(eye.w<.5)return;daylight();
     vec2 texCoord=gl_FragCoord.xy/ScreenSize;vec4 r=mapRect(ScreenSize);org=ivec2(r.xy);ivec2 px=ivec2(gl_FragCoord.xy);
     float depth=texelFetch(DepthSampler,px,0).r;vec3 d=normalize(at(texCoord,.5)-eye.xyz),p=at(texCoord,depth);bool far=depth<=1e-7;float dist=far?1e4:length(p-eye.xyz);
-    mid=gridMid(feet.xz+misc.xz);noHead=eyes;vec3 bo=toBody(eye.xyz-feet.xyz)/PX,bd=toBody(d),q0=eye.xyz-feet.xyz-vec3(0.,.9,0.);float lim=far?1e5:dist/PX;
+    mid=gridMid(feet.xyz+misc.xyz);noHead=eyes;vec3 bo=toBody(eye.xyz-feet.xyz)/PX,bd=toBody(d),q0=eye.xyz-feet.xyz-vec3(0.,.9,0.);float lim=far?1e5:dist/PX;
     // a wall behind the player pushes the camera against the back: then the body is let through, dot by dot
     if(!eyes&&dot(q0,q0)<4.){float nb=body(bo,14.);if(nb<9.&&fract(52.9829189*fract(dot(floor(gl_FragCoord.xy),vec2(.06711056,.00583715))))>(nb-3.)/6.)lim=0.;}
     float t=trace(bo,bd,lim);whole();noHead=false;

@@ -32,7 +32,7 @@ vec3 paint(int m,vec2 uv,ivec2 o){
 }
 vec3 around(vec3 r){                            // what a mirror sees: houses low, sky above
     vec3 s=skyBase(vec3(r.x,max(r.y,.02),r.z));float k=smoothstep(.62,.40,r.y);
-    vec3 b=mix(vec3(.20,.15,.13),vec3(.62,.44,.32),clamp(r.z*-.9+.2,0.,1.));return mix(s,b*(.75+.5*smoothstep(0.,.5,r.y)),k);
+    vec3 b=(SKYLIT+SUN_COL*.12)*mix(vec3(.24,.21,.19),vec3(.50,.42,.34),clamp(dot(r.xz,SUN.xz)*-.9+.2,0.,1.));return mix(s,b*(.75+.5*smoothstep(0.,.5,r.y)),k);
 }
 vec3 inside(vec3 p,vec3 n,vec3 d){              // a room behind the glass
     vec3 T=normalize(cross(vec3(0.,1.,0.),n));float dn=max(-dot(d,n),.05);bool up=p.y>3.6;
@@ -53,7 +53,7 @@ vec4 water(vec3 p,vec3 d,float dist,vec4 u){     // u: depth, height of the wave
     for(int i=0;i<4;i++){float w=2.1*exp2(float(i)*.8),r=float(i)*1.7+.4;vec2 e=vec2(cos(r),sin(r));float f=dot(q,e)*w+t*(1.5+.7*float(i))+n2(q*w*.22+float(i)*7.)*5.;g+=e*cos(f)*.085*exp2(-.45*float(i))*mix(exp(-far*.004),k,float(i)/3.);}
     vec3 n=normalize(vec3(-g.x,1.,-g.y));float nv=max(dot(-d,n),.02),fr=.02+.98*p5(1.-nv);fr*=mix(1.,.72,smoothstep(60.,600.,far));vec3 r=reflect(d,n);r.y=abs(r.y);
     vec3 deepc=vec3(.006,.040,.060),shoal=vec3(.045,.200,.200);float murk=exp(-deep*.42);
-    vec3 body=mix(deepc,shoal,murk*.85+.25*clamp(u.y*1.6,0.,1.))*(1.+.35*n2(q*.013));body+=vec3(.02,.13,.11)*pow(clamp(dot(d,SUN)*.5+.5,0.,1.),3.)*clamp(u.y*1.8+.15,0.,1.);      // light through the crests
+    vec3 body=mix(deepc,shoal,murk*.85+.25*clamp(u.y*1.6,0.,1.))*(1.+.35*n2(q*.013))*(SKYLIT*1.1+SUN_COL*.10);body+=vec3(.02,.13,.11)*SUN_COL*.4*pow(clamp(dot(d,SUN)*.5+.5,0.,1.),3.)*clamp(u.y*1.8+.15,0.,1.);      // light through the crests
     vec3 c=mix(body,skyBase(r),fr);float s=max(dot(r,SUN),0.);c+=SUN_COL*(pow(s,mix(90.,420.,k))*mix(1.1,3.2,k)+pow(s,22.)*.05);
     float a=n2(q*1.7+vec2(t*.25,-t*.18)),b=n2(q*4.3-vec2(t*.3,t*.2)),lace=smoothstep(.42,.78,a*.6+b*.5),run=sin(u.x*2.6+t*.85+n2(q*.12)*5.);
     float foam=smoothstep(1.7,.1,u.x)*(.25+.75*smoothstep(.1,.95,run))*mix(lace,1.,smoothstep(.45,.0,deep))+smoothstep(.34,.62,u.y+.10*a)*lace*.8*exp(-far*.006);foam=clamp(foam,0.,1.)*exp(-far*.0025);
@@ -66,7 +66,7 @@ vec4 result(vec3 c,float a){
 }
 vec4 ultraColour(){
     int kind=uKind.x&15,cls=(uKind.x>>4)&3,page=(uKind.x>>8)&3,m=uKind.w;if(kind==3||kind==5||kind>6)return uData;
-    ivec2 o=uKind.yz;vec3 n=normalize(uNormal),sun,ind;float vis=1.,gl=1.;
+    ivec2 o=uKind.yz;vec3 n=normalize(uNormal),sun,ind;float share=1.;daylight();
     vec3 px=dFdx(uPos),py=dFdy(uPos),cam=uData.xyz,d=uPos-cam;float dist=length(d);d/=dist;
     if(kind==2){
         if(uCut.x<mix(uSide.y,uSide.x,uCut.y)-.0005||uCut.x>mix(uSide.w,uSide.z,uCut.y)+.0005)discard;
@@ -100,7 +100,7 @@ vec4 ultraColour(){
     }
     if(kind==4&&cls==2){                        // blocks of flats: windows and balconies in the shader
         vec2 w=vec2(dot(uPos,normalize(cross(vec3(0.,1.,0.),n+1e-4))),uPos.y)/vec2(2.6,3.0),f=abs(fract(w)-.5);vec2 id=floor(w);float e=max(fwidth(w.x),fwidth(w.y)),g=abs(n.y)>.5||m==10?0.:smoothstep(.34+e,.34-e,max(f.x,f.y*1.12))*(m==3?step(.5,fract(id.x*.5+.25)):1.);
-        vec3 glass=mix(vec3(.10,.12,.15),around(reflect(d,n))*.6,.55)+step(.88,h21(id))*vec3(.6,.42,.22);float rail=smoothstep(.06+e,.06,abs(fract(w.y)-.20))*step(.01,g);base=mix(base*.62,vec3(.45),rail*.5);
+        vec3 glass=mix(vec3(.10,.12,.15),around(reflect(d,n))*.6,.55)+step(mix(.55,.92,DAY),h21(id))*vec3(.6,.42,.22)*mix(1.6,.6,DAY);float rail=smoothstep(.06+e,.06,abs(fract(w.y)-.20))*step(.01,g);base=mix(base*.62,vec3(.45),rail*.5);
         float nl=max(dot(n,SUN),0.);return result(mix(base*(ambient(n)+nl*SUN_COL),glass,g*(1.-rail)),1.);
     }
     if(open_){
@@ -110,31 +110,32 @@ vec4 ultraColour(){
             float st=n2(vec2(uPos.y*1.1+n2(uPos.xz*.06)*6.,uPos.x*.05+uPos.z*.04)),cr=n2(uPos.xz*.7+uPos.y*.9)*.6+n2(uPos.xz*2.3-uPos.y*2.)*.4;base=mix(base,mix(vec3(.17,.155,.135),vec3(.30,.265,.215),st)*(.45+.95*cr),smoothstep(.16,.32,slope+b*.07+(cr-.5)*.08));base=mix(vec3(.62,.50,.34)*(.85+.25*b),base,smoothstep(SEA+3.,SEA+5.2,h));base=mix(base*.45,base,smoothstep(SEA-.1,SEA+.45,uPos.y))*mix(vec3(.12,.42,.50),vec3(1.),exp(min(uPos.y-SEA,0.)*.55));
         }
         if(m==21)n=normalize(uNormal);
-        float nl=max(dot(n,SUN),0.);sun=vec3(m==14?.30+.6*nl:m==21?nl*(.35+.75*uUv.y)+.12*uUv.y:nl);ind=OPEN*FILL*(m==14?.62:mix(n.y>0.?1.:.42,.72,1.-abs(n.y)));
+        float nl=max(dot(n,SUN),0.);sun=vec3(m==14?.30+.6*nl:m==21?nl*(.35+.75*uUv.y)+.12*uUv.y:nl);ind=SKYLIT*(m==14?.62:mix(n.y>0.?1.:.42,.72,1.-abs(n.y)));
         if(kind==1&&cls==2)ind*=mix(.62,1.,clamp(uNormal.y*.5+.75,0.,1.));
     }else if(kind==1){
-        if(uCut.x<=.5){vec2 t=uUv.zw*2048.;ind=dec(bil(o+LIND[page],ivec2(1024),t*.5,false))*FILL;gl=dist>60.?texelFetch(Sampler0,o+LSUN+ivec2(clamp(t,0.,2047.)),0)[page]:bil(o+LSUN,ivec2(2048),t,false)[page];sun=vec3(gl);float nl=max(dot(n,SUN),.05);vis=clamp(gl/nl,0.,1.);}
-        else{ind=uProbe.rgb*FILL*mix(n.y>0.?1.:.5,.8,1.-abs(n.y));vis=clamp(uProbe.a,0.,1.);sun=vec3(max(dot(n,SUN),0.)*vis);if(m==14)sun=vec3(vis*(.35+.65*max(dot(n,SUN),0.)));}
+        if(uCut.x<=.5){vec2 t=uUv.zw*1024.;share=bil(o+LSKY,ivec2(1024),t,false)[page];ind=indoor(vec4(dec(bil(o+LIND[page],ivec2(1024),t,false)),share))*mix(.94,1.,clamp(n.y*.5+.5,0.,1.));sun=vec3(max(dot(n,SUN),0.));}
+        else{share=uProbe.a;ind=indoor(uProbe)*mix(n.y>0.?1.:.5,.8,1.-abs(n.y));sun=vec3(max(dot(n,SUN),0.));if(m==14)sun=sun*.65+.35;}
     }else{
-        float nl=max(dot(n,SUN),0.);vis=clamp(uProbe.a,0.,1.);sun=vec3(nl*vis);float ao=people?uCut.z:uCut.z*uCut.z;ind=uProbe.rgb*FILL*mix(n.y>0.?1.:.42,.78,1.-abs(n.y))*mix(.3,1.,ao);
-        if(m==14)sun=vec3(vis*(.35+.65*nl));
+        share=uProbe.a;sun=vec3(max(dot(n,SUN),0.));float ao=people?uCut.z:uCut.z*uCut.z;ind=indoor(uProbe)*mix(n.y>0.?1.:.42,.78,1.-abs(n.y))*mix(.3,1.,ao);
+        if(m==14)sun=sun*.65+.35;
     }
     if(m==18){return result(uTint.rgb*3.4,1.);}
+    if((uKind.x>>12)==0)sun*=smoothstep(.12,.45,share);      // ordinary view: no rays, so rooms are kept dark this way
     vec3 amb=base*ind,dir=base*sun*SUN_COL;vec3 v=-d;float lightness=clamp(lum(ind)*2.6,0.,1.);
     if(m==17){
         float fr=.05+.95*p5(1.-max(dot(n,v),0.));vec3 R_=reflect(d,n);bool shop=uTint.r>.9&&uTint.b<.95,room=uTint.r>.9&&abs(n.y)<.05;
         ivec2 q=ivec2(gl_FragCoord.xy);float T=kind==2?.74:shop?.86*(1.-smoothstep(16.,22.,dist)):0.;T*=1.-fr*.75;int lv=int(T*8.+.5);bool post=(uKind.x>>12)>0;
         if(lv>0&&((q.x+q.y)&1)==1&&(post||lv>2))discard;                  // the other half of the pixels shows what is behind; pane.fsh puts them together
         vec3 in_=room?inside(uPos,n,d):vec3(.018,.02,.024);T=float(lv)/8.;
-        amb=in_*mix(1.,.55,vis)*(1.-T)+around(R_)*(fr*.9+.03)*(.35+.65*lightness);dir=SUN_COL*vis*ggx(n,v,SUN,.10)*.8;
+        amb=in_*(room?mix(1.25,.75,DAY):lightness)*(1.-T)+around(R_)*(fr*.9+.03)*(.35+.65*lightness);dir=post?vec3(0.):SUN_COL*ggx(n,v,SUN,.10)*.8;      // the sun in it is added by light.fsh, which knows the shadows
         if(post&&lv>0)return vec4(enc(amb+dir),float(lv)/255.);
     }else if(!people){
         float rough=ROUGH[min(m,16)],fr=.04+.55*(1.-rough)*p5(1.-max(dot(n,v),0.));bool car=kind==2&&uTint.a>.5&&m==0;if(car)rough=.30;if(rim>0.)rough=mix(.8,.28,rim);
         if(rim>0.)amb+=around(reflect(d,n))*base*rim*.55*lightness;
         vec3 f0=METAL[min(m,16)]>0?base*.35:vec3(1.);
         amb+=around(reflect(d,n))*f0*(1.-rough)*(METAL[min(m,16)]>0?.6:fr*1.6)*lightness;
-        dir+=SUN_COL*vis*ggx(n,v,SUN,max(rough,.2))*.9;
-    }else dir+=SUN_COL*vis*ggx(n,v,SUN,.6)*.5;
+        dir+=SUN_COL*ggx(n,v,SUN,max(rough,.2))*.9;
+    }else dir+=SUN_COL*ggx(n,v,SUN,.6)*.5;
     vec3 c=amb+dir;
     if((uKind.x>>12)==0){float h=1.-exp(-max(dist-6.,0.)*.0016);c=mix(c,skyBase(vec3(d.x,max(d.y,.02),d.z))*.92,h);}
     return result(c,clamp(lum(amb)/max(lum(c),1e-4),0.,1.));

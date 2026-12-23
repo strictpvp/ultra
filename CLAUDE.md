@@ -20,4 +20,5 @@ GTA 느낌의 바닐라 마인크래프트 26.3 맵(데이터팩 + 리소스팩,
 - 점수판 변수는 전부 전역이다. `play`가 틱마다 정하는 값(`fx fz hx hz x y z` 등)을 다른 함수에서 쓰면 조용히 고장난다. `tools/clash.py`가 겹침을 찾는다.
 - 아이템은 뒷면이 안 보인다. 메시 면 수 한도는 `FACES`(build.py).
 - `/reload` 뒤 상수가 비면 `/function consts`(시험 월드에만 있음).
-- 도시 형상을 바꾸면 `city/outer.py`, `city/prep.py`, 조명 굽기(`blender -b --python blend.py -- bake`, 이 컴퓨터에서 약 40분 이상)를 다시 해야 한다. 형상과 `city/work/light.npz`, `probe.npz`가 안 맞으면 빌드가 실패하거나 조명이 틀린다.
+- 해와 그림자는 굽지 않는다. 시각은 월드 나이(`GameTime`)에서 나오고(`shaders/light.glsl`의 `daylight()`), 그림자는 매 프레임 광선으로 구한다(`shaders/sun.glsl`). 레지스트리 항목(타임라인, 차원 등)을 추가하면 월드를 열 때마다 "실험적 설정" 경고가 뜨니 쓰지 않는다.
+- 도시 형상을 바꾸면 `city/outer.py`, `city/prep.py`, `city/light.py`(하늘이 보이는 비율, 등불 빛, 그림자용 기둥, 2분)를 다시 돌린다. 형상과 `city/work/light.npz`, `probe.npz`, `solid.npz`가 안 맞으면 빌드가 실패하거나 조명이 틀린다.

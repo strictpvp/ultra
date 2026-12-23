@@ -7,7 +7,7 @@ layout(location=10) flat out ivec4 uKind;   // kind | class<<4 | page<<8 | mode<
 layout(location=11) flat out vec4 uData;    // camera, or the number of a cell
 layout(location=12) flat out vec4 uTint;
 layout(location=13) out vec3 uCut;          // place in the rectangle, corner shade
-layout(location=14) out vec4 uProbe;        // light from around, sun
+layout(location=14) out vec4 uProbe;        // light of the lamps, share of the sky
 layout(location=15) flat out vec4 uSide;    // left and right edge at the top and bottom
 layout(location=16) out vec3 uSkin;           // normal in the frame of the rectangle
 //TEX
@@ -20,7 +20,7 @@ vec3 tx(int i){return round(texelFetch(Sampler0,at0+ivec2(i,0),0).rgb*255.);}
 ivec2 corner(int f,int c){return ivec2((f%256)*16+(c>=2?8:0),(f/256)*2+((c==1||c==2)?1:0));}
 vec4 probeAt(ivec3 c){return vec4(dec(texelFetch(Sampler0,sheet+slot(c.y)+c.xz,0).rgb),texelFetch(Sampler0,sheet+slot(10+c.y/3)+c.xz,0)[c.y%3]);}
 vec4 probe(vec3 p){
-    if(!source(p))return vec4(OPEN,1.);
+    if(!source(p))return vec4(0.,0.,0.,1.);
     vec3 g=clamp((p-vec3(-144.,0.,-64.))*vec3(2.,1.,2.)-.5,vec3(0.),vec3(574.99,8.99,254.99));ivec3 i=ivec3(g);vec3 f=g-vec3(i);const ivec2 e=ivec2(0,1);
     return mix(mix(mix(probeAt(i),probeAt(i+e.yxx),f.x),mix(probeAt(i+e.xxy),probeAt(i+e.yxy),f.x),f.z),
                mix(mix(probeAt(i+e.xyx),probeAt(i+e.yyx),f.x),mix(probeAt(i+e.xyy),probeAt(i+1),f.x),f.z),f.y);
