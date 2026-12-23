@@ -5,7 +5,11 @@
 // Where the body is hit: the way there, the piece and the place on the skin. Three short passes (trace, form, body) instead of one: a big one runs out of registers.
 uniform sampler2D InSampler;
 uniform sampler2D DepthSampler;
+#ifdef OTHER
+uniform sampler2D BodySampler;
+#else
 uniform sampler2D ConeSampler;
+#endif
 layout(location=1) flat in mat4 inv;
 layout(location=5) flat in vec4 feet;
 layout(location=6) flat in vec4 eye;
@@ -14,15 +18,23 @@ layout(location=0) out vec4 fragColor;
 bool slim;
 #include <ultra:body.glsl>
 ivec2 org;
+#ifdef OTHER
+#define skinAt skinOther
+#endif
 vec4 skin(vec2 uv){vec3 c=texelFetch(InSampler,org+skinAt(ivec2(clamp(uv,0.,63.99))),0).rgb;return vec4(c,distance(c,vec3(1.,0.,1.))<.02?0.:1.);}
 vec3 toBody(vec3 v){float c=cos(feet.w),s=sin(feet.w);return vec3(v.x*c+v.z*s,v.y,-v.x*s+v.z*c);}
 vec3 toWorld(vec3 v){float c=cos(feet.w),s=sin(feet.w);return vec3(v.x*c-v.z*s,v.y,v.x*s+v.z*c);}
 vec3 at(vec2 uv,float d){vec4 p=inv*vec4(uv*2.-1.,d,1.);return p.xyz/p.w;}
 bool hit;vec2 huv;
 float trace(vec3 o,vec3 d,float far){
-    hit=false;vec4 k=texelFetch(ConeSampler,ivec2(gl_FragCoord.xy/ScreenSize*vec2(240.,135.)),0);if(k.a>.5)return -1.;
+    hit=false;
+#ifdef OTHER
+    int bits=255;float from=0.,end=far;
+#else
+    vec4 k=texelFetch(ConeSampler,ivec2(gl_FragCoord.xy/ScreenSize*vec2(240.,135.)),0);if(k.a>.5)return -1.;
     if(k.a>.002&&fract(52.9829189*fract(dot(floor(gl_FragCoord.xy),vec2(.06711056,.00583715))))>(k.a*28.-3.)/6.)return -1.;      // a wall behind the player pushes the camera against the back: then the body is let through, dot by dot
     k=round(k*255.);int bits=int(k.b);float from=k.r+k.g/256.,end=far;
+#endif
     for(int i=0;i<8;i++){
         if((bits>>i&1)==0)continue;vec2 e=ballAt(i,o,d,0.,0.);float t=max(e.x,from),z=min(e.y,end);if(t>=z)continue;
         load(i);vec4 Q=back(i);vec3 a=qrot(Q,o-bA[i].xyz),b=qrot(Q,d);float g=i==1?.5:.28,r=9.;bool got=false;vec2 uv;
@@ -39,7 +51,14 @@ float trace(vec3 o,vec3 d,float far){
     return hit?end:-1.;
 }
 void main(){
-    int kindOf=int(misc.w+.5);slim=(kindOf&1)>0;org=ivec2(0);ivec2 px=ivec2(gl_FragCoord.xy);fragColor=vec4(0.);
+    int kindOf=int(misc.w+.5);slim=(kindOf&1)>0;org=ivec2(0);
+#ifdef OTHER
+    org=blockAt(OTHER,ScreenSize.x);
+#endif
+    ivec2 px=ivec2(gl_FragCoord.xy);fragColor=vec4(0.);
     float depth=texelFetch(DepthSampler,px,0).r;vec2 uv=gl_FragCoord.xy/ScreenSize;vec3 d=normalize(at(uv,.5)-eye.xyz);float dist=depth<=1e-7?1e4:length(at(uv,depth)-eye.xyz);
+#ifdef OTHER
+    float back=farOf(texelFetch(BodySampler,px,0).a);dist=min(dist,back);if(back<1e3){int a=int(clamp(back/PX,1.,511.9)*128.);fragColor.rg=vec2(a&255,a>>8)/255.;}      // behind the back of somebody else, also the gun
+#endif
     noHead=kindOf/2==2||kindOf/2==5;float t=trace(toBody(eye.xyz-feet.xyz)/PX,toBody(d),dist/PX);if(hit)fragColor=hitPack(t,who,ivec2(clamp(huv,0.,63.99)));
 }

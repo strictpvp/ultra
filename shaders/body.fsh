@@ -20,6 +20,11 @@ layout(location=0) flat in uvec4 sunB;
 layout(location=31) flat in vec4 heart;
 layout(location=0) out vec4 fragColor;
 ivec2 org;
+#ifdef OTHER
+ivec2 skinHere(ivec2 t){return blockAt(OTHER,ScreenSize.x)+skinOther(t);}
+#else
+ivec2 skinHere(ivec2 t){return skinAt(t);}
+#endif
 #include <ultra:props.glsl>
 float sunHere(vec3 p){                      // p from the feet, metres
     vec3 X=normalize(vec3(SUN.z,0.,-SUN.x)),Y=cross(X,SUN);p-=heart.xyz;vec2 g=clamp(vec2(dot(p,X),dot(p,Y))/.3+vec2(1.5,3.5),vec2(0.),vec2(2.999,6.999)),f=fract(g);ivec2 i=ivec2(g);f=smoothstep(0.,1.,f);
@@ -29,9 +34,13 @@ vec3 at(vec2 uv,float d){vec4 p=inv*vec4(uv*2.-1.,d,1.);return p.xyz/p.w;}
 void main(){
     ivec2 px=ivec2(gl_FragCoord.xy),uv;float t;int i;if(!hitOpen(texelFetch(HitSampler,px,0),t,i,uv))discard;
     daylight();vec3 d=normalize(at(gl_FragCoord.xy/ScreenSize,.5)-eye.xyz),rel=eye.xyz+d*t*PX,world=misc.xyz+rel,v=-d;vec4 f=texelFetch(FormSampler,px,0);vec3 N=unoct(f.xy);float ao=f.z;
-    vec3 a=lin(texelFetch(InSampler,skinAt(uv),0).rgb),L=indoor(probe(world+N*.18));float nl=max(dot(N,SUN),0.),s=0.;vec2 pr=propShade(world+N*.04,gridMid(feet.xyz+misc.xyz),nl>0.);
+    vec3 a=lin(texelFetch(InSampler,skinHere(uv),0).rgb),L=indoor(probe(world+N*.18));float nl=max(dot(N,SUN),0.),s=0.;vec2 pr=vec2(1.);
+#ifndef OTHER
+    pr=propShade(world+N*.04,gridMid(feet.xyz+misc.xyz),nl>0.);
+#endif
+
     if(nl>0.&&lum(SUN_COL)>.002)s=pr.x*f.w*sunHere(rel-feet.xyz);
     float low=smoothstep(0.,14.,(rel.y-feet.y)/PX),fr=p5(1.-max(dot(N,v),0.));
     vec3 c=a*L*mix(N.y>0.?1.08:.5,.86,1.-abs(N.y))*ao*mix(.72,1.,low)*1.08+skyBase(reflect(d,N))*(.018+.16*fr)*ao*clamp(lum(L)*2.2,0.,1.);
-    fragColor=vec4(enc(c+(a*nl+ggx(N,v,SUN,.62)*.55)*SUN_COL*s),1.);
+    fragColor=vec4(enc(c+(a*nl+ggx(N,v,SUN,.62)*.55)*SUN_COL*s),bodyFar(t*PX));
 }

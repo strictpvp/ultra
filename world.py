@@ -8,8 +8,9 @@ T=town.T;U=lambda v:round(v*10000);X0,Z0=-12800000,-9600000;TILE=640000;SQ=16000
 PN=town.PN;HULL=town.HULL;KIND=town.KIND;Y=-90                                       # displays stand this deep, with boxes that reach up to the real eye
 BIG='{width:22f,height:130f'
 near=lambda r2:[(i,j) for i in range(-10,11) for j in range(-10,11) if i*i+j*j<=r2]
+W_=('sq','pp','lo','ld','ts','tr','th')
 SEE,ROOM,LOOSE,LAND,PEOPLE=near(85),near(14),near(14),near(10),near(7)                                 # squares of 16 m; land and road pieces in tiles of 64 m
-def display(tags,item,pos,rot=None,box=(22,130),tint=None,y=0,extra='',deep=Y,sight_=16,mark=True):
+def display(tags,item,pos,rot=None,box=(22,540),tint=None,y=0,extra='',deep=Y,sight_=16,mark=True):
     """Summon command of a still display: pos is the place in the town, the entity itself stands far below it."""
     x,yy,z=pos;return f'summon item_display {x:.3f} {deep} {z:.3f} {{Tags:["ultra","{tags}"],width:{box[0]}f,height:{box[1]}f,view_range:{sight_}f,item:{{id:"minecraft:stone",count:1,components:{{"minecraft:item_model":"ultra:{item}"{MARK if mark else ""}}}}},transformation:{{translation:[0f,{yy-deep:.4f}f,0f],left_rotation:[0f,0f,0f,1f],scale:[1f,1f,1f],right_rotation:[0f,0f,0f,1f]}}{extra}}}'
 def xz(v):return f'{v+(.0002 if round(v,3)%1==0 else 0):.4f}'      # whole numbers lose their .0 inside a macro and then mean the middle of a block
@@ -45,7 +46,7 @@ def far(fn):
     # What is added last is drawn last, and what is hidden behind the houses then costs little: so a second set is put there now and then, and the first one goes a moment later, when the new one is on screen.
     n=len(FARS);u=lambda b,i:f'0-0-0-{7+b}-{i:x}';HERE='0-0-0-0-6'
     for b in(0,1):
-        one=lambda i,m,t:f'summon item_display ~ ~ ~ {{UUID:[I;0,0,{(7+b)<<16},{i}],Tags:["ultra","u.far{b}"],width:400f,height:400f,view_range:16f,item:{{id:"minecraft:stone",count:1,components:{{"minecraft:item_model":"ultra:{m}"{MARK if i<255 else ""}}}}}}}'
+        one=lambda i,m,t:f'summon item_display ~ ~ ~ {{UUID:[I;0,0,{(7+b)<<16},{i}],Tags:["ultra","u.far{b}"],width:400f,height:900f,view_range:16f,brightness:{{block:3,sky:11}},item:{{id:"minecraft:stone",count:1,components:{{"minecraft:item_model":"ultra:{m}"{MARK if i<255 else ""}}}}}}}'
         fn(f'far/new{b}',one(255,'far',0),*[one(i,f'far{i}',0) for i in range(n)],calc(f'fsid={b};fk=6'),*[f'function ultra:far/{b}{t}' for t in range(8)])
         for t in range(8):fn(f'far/{b}{t}',calc('ffx=x//100;ffz=z//100'),*[l for i in range(t,n,8) for l in(calc(f'dx={round(FARS[i][0][0]*100)}-ffx;dz={round(FARS[i][0][2]*100)}-ffz;w={round(FARS[i][1]*100)}'),f'execute as {u(b,i)} run function ultra:far/at')],f'execute as {u(b,255)} at {HERE} run tp @s ~ ~ ~' if t==0 else [])
     fn('far/new',calc('fk=0'),'kill @e[type=item_display,tag=u.far0]','kill @e[type=item_display,tag=u.far1]',f'execute at {HERE} run function ultra:far/new0',calc('fk=0'))
@@ -105,15 +106,15 @@ def functions(fn):
     for n,(ti,part,g,dx,dy,dz) in enumerate(L):
         q=part*sight.G+g;p=MID[q]+(dx,dy,dz);inner=145<=part<len(town.C['cen']);sh=0 if inner or ti<0 else shade[ti];k=int((p[0]-T.X0)//16)*120+int((p[2]-T.Z0)//16)
         far_=inner and g>4                                                         # goods: gone beyond 34 m from the eye
-        E.append(f'{{u:"{who(9,n)}",n:{n},x:{xz(p[0])}d,z:{xz(p[2])}d,y:{-36 if far_ else Y},t:{p[1]-(-36 if far_ else Y):.4f}d,w:{int(WIDE[q])},s:{".8d" if far_ else "16d"},m:"c{q}_{sh}",k:"{"r" if inner else "o"}{k}"}}');at(tr if inner else ts,p[0],p[2],n)
-    for n,x,y,z,t in town.PUT:h=np.radians(-t)/2;at(sq,x,z,display('u.sq','i_'+n,(x,y,z),box=(40 if n[:4] in('gant','stat','ligh') else 22,130)).replace('left_rotation:[0f,0f,0f,1f]',f'left_rotation:[0f,{np.sin(np.radians(t)/2):.5f}f,0f,{np.cos(np.radians(t)/2):.5f}f]'))
+        E.append(f'{{u:"{who(9,n)}",n:{n},x:{xz(p[0])}d,z:{xz(p[2])}d,y:{-36 if far_ else Y},t:{p[1]-(-36 if far_ else Y):.4f}d,w:{int(WIDE[q])},s:16d,m:"c{q}_{sh}",k:"{"r" if inner else "o"}{k}"}}');at(tr if inner else ts,p[0],p[2],n)
+    for n,x,y,z,t in town.PUT:h=np.radians(-t)/2;at(sq,x,z,display('u.sq','i_'+n,(x,y,z),box=(40 if n[:4] in('gant','stat','ligh') else 22,540)).replace('left_rotation:[0f,0f,0f,1f]',f'left_rotation:[0f,{np.sin(np.radians(t)/2):.5f}f,0f,{np.cos(np.radians(t)/2):.5f}f]'))
     for t,(k,s,_,_) in T.TILES.items():
-        if (k,s)==town.intile(*fountain.AT):x,y,z=town.shift(t)+(fountain.AT[0],0,fountain.AT[1]);at(sq,x,z,display('u.sq','fountain',(x,y,z),box=(24,130),mark=False))
+        if (k,s)==town.intile(*fountain.AT):x,y,z=town.shift(t)+(fountain.AT[0],0,fountain.AT[1]);at(sq,x,z,display('u.sq','fountain',(x,y,z),box=(24,540),mark=False))
     roads={k for k in np.unique(((town.U['w_P'].mean(1)[:,0]-T.X0)//64).astype(int)*30+((town.U['w_P'].mean(1)[:,2]-T.Z0)//64).astype(int)).tolist()}
     for i in range(40):
         for j in range(30):
-            c=(T.X0+64*i+32,0,T.Z0+64*j+32);at(ld,c[0],c[2],display('u.ld','land',c,box=(80,260)),64)
-            if i*30+j in roads:at(ld,c[0],c[2],display('u.ld',f'r{i*30+j}',c,box=(100,260)),64)
+            c=(T.X0+64*i+32,0,T.Z0+64*j+32);at(ld,c[0],c[2],display('u.ld','land',c,box=(80,600)),64)
+            if i*30+j in roads:at(ld,c[0],c[2],display('u.ld',f'r{i*30+j}',c,box=(100,600)),64)
     kinds={};num=0
     for (ti,tj),n,p,x,y,z,t in town.THINGS:
         k=kinds.setdefault((n,p,round(t)%360),len(kinds));i=num;num+=1;c=f'scoreboard players set #py v {round((y+HULL[n][1])*10000)}',
@@ -132,26 +133,30 @@ def functions(fn):
     fn('views','data modify storage ultra:see p set value {}',chunk('i',E),chunk('h',H),*[f'data modify storage ultra:see p.{"cu"[b]}{k} set value {ints([*s,*(h+100000)])}' for (k,b),(s,h) in V.items()],*[f'data modify storage ultra:see p.{n}{k} set value {ints(l)}' for n,D in(('ts',ts),('tr',tr),('th',th)) for k,l in D.items()])
     # another square, or up the stairs: what is on the new list and there already stays, the rest is put there or taken away
     fn('cell',calc(f'k_=(x-({X0}))//{SQ}*120+(z-({Z0}))//{SQ};b_=0;gx=x;gz=z'),'function ultra:frame',when('tn==-1',calc('k_=-1')),when('town==1 and y-oy>26000',calc('b_=1')),when('k_==celk and b_==celb','return 0'),calc('celk=k_;celb=b_'),
-       'tag @e[type=item_display,tag=u.tw] add u.old','tag @e[type=item_display,tag=u.prop,tag=!u.own] add u.old','execute store result storage ultra:g k int 1 run scoreboard players get #k_ v','data modify storage ultra:g b set value "c"',when('b_==1','data modify storage ultra:g b set value "u"'),'data modify storage ultra:g a set value [I;]','function ultra:cell_ with storage ultra:g','function ultra:cell/next',
-       'kill @e[type=item_display,tag=u.tw,tag=u.old]','execute as @e[type=item_display,tag=u.prop,tag=u.old] run function ultra:cell/left','function ultra:far/last')
+       'function ultra:cell/off','execute store result storage ultra:g k int 1 run scoreboard players get #k_ v','data modify storage ultra:g b set value "c"',when('b_==1','data modify storage ultra:g b set value "u"'),'data modify storage ultra:g a set value [I;]','function ultra:cell_ with storage ultra:g','function ultra:cell/next',
+       'function ultra:cell/sweep','function ultra:far/last')
+    # what this player can see carries their mark (u.w0 to u.w3); what nobody has marked goes
+    none=''.join(f',tag=!u.w{k}' for k in range(4));fn('cell/off','tag @e[type=item_display,tag=u.w] remove u.w');fn('cell/sweep',f'kill @e[type=item_display,tag=u.tw{none}]',f'execute as @e[type=item_display,tag=u.prop,tag=!u.own{none}] run function ultra:cell/left')
     fn('cell_','$data modify storage ultra:g a set from storage ultra:see p.$(b)$(k)')
     num=lambda k,v:f'execute store result storage ultra:g {k} int 1 run scoreboard players get #{v} v'
     fn('cell/next','execute unless data storage ultra:g a[0] run return 0','execute store result score #i_ v run data get storage ultra:g a[0]','data remove storage ultra:g a[0]','data modify storage ultra:g l set value "i"',when('i_>=100000',calc('i_-=100000'),'data modify storage ultra:g l set value "h"'),
        calc('q_=i_//500;i_=i_%500'),num('q','q_'),num('i','i_'),'function ultra:cell/get with storage ultra:g','scoreboard players set #ok_ v 0','execute store success score #ok_ v run function ultra:cell/has with storage ultra:g e','execute if score #ok_ v matches 0 run function ultra:cell/new with storage ultra:g','function ultra:cell/next')
-    fn('cell/get','$data modify storage ultra:g e set from storage ultra:see $(l)[$(q)][$(i)]');fn('cell/has','$return run execute as $(u) run function ultra:cell/keep');fn('cell/keep','tag @s remove u.old','return 1');fn('cell/new','$function ultra:cell/$(l) with storage ultra:g e')
-    fn('cell/i','$summon item_display $(x) $(y) $(z) {UUID:[I;0,0,9,$(n)],Tags:["ultra","u.tw","$(k)"],width:$(w)f,height:130f,view_range:$(s)f,item:{id:"minecraft:stone",count:1,components:{"minecraft:item_model":"ultra:$(m)"'+MARK+'}},transformation:{translation:[0f,$(t)f,0f],left_rotation:[0f,0f,0f,1f],scale:[1f,1f,1f],right_rotation:[0f,0f,0f,1f]}}')
-    fn('cell/h','$execute if score $(n) u.taken matches 1 run return 0','$scoreboard players set #py v $(y)',f'$summon item_display $(x) {Y} $(z) {{UUID:[I;0,0,8,$(n)]}}','$execute as $(u) at @s run function ultra:new/$(k)','$scoreboard players set $(u) u.taken $(n)','$tag $(u) remove u.new','$tag $(u) add t$(t)')
+    fn('cell/get','$data modify storage ultra:g e set from storage ultra:see $(l)[$(q)][$(i)]');fn('cell/has','$return run execute as $(u) run function ultra:cell/keep');fn('cell/keep','tag @s add u.w','return 1');fn('cell/new','$function ultra:cell/$(l) with storage ultra:g e')
+    fn('cell/i','$summon item_display $(x) $(y) $(z) {UUID:[I;0,0,9,$(n)],Tags:["ultra","u.tw","$(k)"],width:$(w)f,height:540f,view_range:$(s)f,item:{id:"minecraft:stone",count:1,components:{"minecraft:item_model":"ultra:$(m)"'+MARK+'}},transformation:{translation:[0f,$(t)f,0f],left_rotation:[0f,0f,0f,1f],scale:[1f,1f,1f],right_rotation:[0f,0f,0f,1f]}}','$execute as $(u) run function ultra:cell/keep')
+    fn('cell/h','$execute if score $(n) u.taken matches 1 run return 0','$scoreboard players set #py v $(y)',f'$summon item_display $(x) {Y} $(z) {{UUID:[I;0,0,8,$(n)]}}','$execute as $(u) at @s run function ultra:new/$(k)','$scoreboard players set $(u) u.taken $(n)','$tag $(u) remove u.new','$tag $(u) add t$(t)','$execute as $(u) run function ultra:cell/keep')
     fn('puts_','data modify storage ultra:g a set value [I;]','function ultra:puts__ with storage ultra:g','function ultra:cell/next');fn('puts__','$data modify storage ultra:g a set from storage ultra:see p.$(n)$(k)')
     # a thing somebody has moved stays while the player is near it
-    fn('cell/left','tag @s remove u.old',calc('d=abs(s.px-s.hx)+abs(s.pz-s.hz);t=max(abs(s.px-x),abs(s.pz-z))'),when('d>3000 and t<450000','return 0'),when('s.on==1 and t<450000','return 0'),'execute unless score @s u.taken matches 0.. if score #t v matches ..700000 run return 0','function ultra:prop/gone')
+    fn('cell/left',calc('d=abs(s.px-s.hx)+abs(s.pz-s.hz);t=max(abs(s.px-x),abs(s.pz-z))'),when('live>1',calc('ex=s.px;ez=s.pz'),'function ultra:slot/near',calc('t=min(t,nd)')),when('d>3000 and t<450000','return 0'),when('s.on==1 and t<450000','return 0'),'execute unless score @s u.taken matches 0.. if score #t v matches ..700000 run return 0','function ultra:prop/gone')
     W=dict(sq=(SEE,120,'u.sq','q'),pp=(PEOPLE,120,'u.pp','m'),lo=(LOOSE,120,'u.own','p'),ld=(LAND,30,'u.ld','l'),ts=(SEE,120,'u.tw','o'),tr=(ROOM,120,'u.tr','r'),th=(LOOSE,120,'u.prop,tag=!u.own','t'))
-    fn('put_','$function ultra:$(n)/$(k)');fn('del_','$execute as @e[type=item_display,tag=$(p)$(k),tag=u.npc] run function ultra:npc/gone','$kill @e[type=item_display,tag=$(p)$(k)]');fn('delp_','$execute as @e[type=item_display,tag=$(p)$(k)] run function ultra:prop/gone')
+    # how many players have a square of these rings in reach: the first one puts it there, the last one takes it away
+    fn('put_','$scoreboard players add #$(k) r.$(n) 1','$execute if score #$(k) r.$(n) matches 1 run function ultra:$(n)/$(k)');less=['$scoreboard players remove #$(k) r.$(n) 1','$execute if score #$(k) r.$(n) matches 1.. run return 0']
+    fn('del_',less,'$execute as @e[type=item_display,tag=$(p)$(k),tag=u.npc] run function ultra:npc/gone','$kill @e[type=item_display,tag=$(p)$(k)]');fn('delp_',less,'$execute as @e[type=item_display,tag=$(p)$(k)] run function ultra:prop/gone');fn('delw_','$execute as @e[type=item_display,tag=$(p)$(k)] run tag @s remove u.w')
     for n,(S,rows,tag,p) in W.items():
-        one=lambda i,j,f:[calc(f'k_=({n}i+{i})*{rows}+{n}j+{j}'),'execute store result storage ultra:g k int 1 run scoreboard players get #k_ v',f'function ultra:{f} with storage ultra:g']
-        head=f'data merge storage ultra:g {{n:"{n}",p:"{p}"}}';kill='delp_' if n in('lo','th') else 'del_'
-        fn(f'see/{n}',f'execute as @e[type=item_display,tag={tag}] run function ultra:prop/gone' if n in('lo','th') else f'kill @e[type=item_display,tag={tag}]','execute as @e[type=item_display,tag=u.npc,scores={u.nj=1..2}] run function ultra:npc/gone' if n=='pp' else [],head,[one(i,j,'puts_' if n in('ts','tr','th') else 'put_') for i,j in S])
-        for a,b,m in((1,0,'e'),(-1,0,'w'),(0,1,'s'),(0,-1,'n')):fn(f'see/{n}_{m}',head,[one(i-a,j-b,kill) for i,j in S if (i-a,j-b) not in S],[one(i,j,'puts_' if n in('ts','tr','th') else 'put_') for i,j in S if (i+a,j+b) not in S])
-    ring=lambda N:[l for n in N for S,rows,tag,p in[W[n]] for l in(calc(f'a_=(x-({X0}))//{SQ if rows==120 else TILE};b_=(z-({Z0}))//{SQ if rows==120 else TILE};d_=a_-{n}i;e_=b_-{n}j;t=max(abs(d_),abs(e_));f_=d_+e_*3;{n}i=a_'),
+        one=lambda i,j,f,a='{n}i',b='{n}j':[calc(f'k_=({a.format(n=n)}+{i})*{rows}+{b.format(n=n)}+{j}'),'execute store result storage ultra:g k int 1 run scoreboard players get #k_ v',f'function ultra:{f} with storage ultra:g']
+        free=n in('ts','tr','th');head=f'data merge storage ultra:g {{n:"{n}",p:"{p}"}}';kill='delw_' if free else 'delp_' if n=='lo' else 'del_';put='puts_' if free else 'put_';end=['function ultra:cell/sweep'] if free else []
+        fn(f'see/{n}',head,[one(i,j,put) for i,j in S],when('wi_>-90',f'function ultra:see/{n}_x'),end);fn(f'see/{n}_x',head,[one(i,j,kill,'wi_','wj_') for i,j in S])
+        for a,b,m in((1,0,'e'),(-1,0,'w'),(0,1,'s'),(0,-1,'n')):fn(f'see/{n}_{m}',head,[one(i-a,j-b,kill) for i,j in S if (i-a,j-b) not in S],[one(i,j,put) for i,j in S if (i+a,j+b) not in S],end)
+    ring=lambda N:[l for n in N for S,rows,tag,p in[W[n]] for l in(calc(f'wi_={n}i;wj_={n}j;a_=(x-({X0}))//{SQ if rows==120 else TILE};b_=(z-({Z0}))//{SQ if rows==120 else TILE};d_=a_-{n}i;e_=b_-{n}j;t=max(abs(d_),abs(e_));f_=d_+e_*3;{n}i=a_'),
         when('t>1',calc(f'{n}j=b_;f_=0'),f'function ultra:see/{n}'),when('f_!=0',f'function ultra:look_{n}'))]
     fn('look',ring(('sq','pp','lo','ld')),when('ready==1','function ultra:cell'),when('ready==2',ring(('ts','tr','th'))))
     for n in W:fn('look_'+n,when('d_==1',f'function ultra:see/{n}_e'),when('d_==-1',f'function ultra:see/{n}_w'),calc(f'{n}j=b_'),when('e_==1',f'function ultra:see/{n}_s'),when('e_==-1',f'function ultra:see/{n}_n'))

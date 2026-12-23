@@ -143,7 +143,7 @@ void main(){
     vec2 texCoord=gl_FragCoord.xy/ScreenSize;org=ivec2(0);
     ivec2 px=ivec2(gl_FragCoord.xy);if(eye.w<.5){fragColor=vec4(texelFetch(InSampler,px,0).rgb,0.);return;}
     SUN=uDay0.xyz;DAY=uDay0.w;SUN_COL=uDay1.xyz;DUSK=uDay1.w;SKYLIT=uDay2.xyz;DISC=vec3(uDay2.w,uDay3);
-    if(all(lessThan(px,DATA))){fragColor=vec4(0.,0.,0.,1.);return;}   // hidden numbers
+    if(px.y<DATA.y){fragColor=vec4(0.,0.,0.,1.);return;}   // hidden numbers
     // The loose things come first: their loop needs many registers, so nothing else is kept through it.
     float depth=texelFetch(DepthSampler,px,0).r;vec2 pr=vec2(1.);
     if(depth>1e-7&&texelFetch(BodySampler,px,0).a<=.5){float a=texelFetch(InSampler,px,0).a;pr=propShade(at(texCoord,depth)+misc.xyz,gridMid(feet.xyz+misc.xyz),a<.995&&a>=.036&&lum(SUN_COL)>.002);}

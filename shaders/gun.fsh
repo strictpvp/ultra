@@ -51,8 +51,11 @@ void main(){
     int kindOf=int(misc.w+.5);slim=(kindOf&1)>0;daylight();org=ivec2(0);ivec2 px=ivec2(gl_FragCoord.xy);
     float depth=texelFetch(DepthSampler,px,0).r;vec2 uv=gl_FragCoord.xy/ScreenSize;vec3 d=normalize(at(uv,.5)-eye.xyz),q0=eye.xyz-feet.xyz-vec3(0.,.9,0.);float lim=depth<=1e-7?1e5:length(at(uv,depth)-eye.xyz)/PX;
     float near_;int i_;ivec2 u_;bool behind=hitOpen(texelFetch(HitSampler,px,0),near_,i_,u_);if(behind)lim=min(lim,near_);      // the body is drawn already
+#ifdef OTHER
+    vec4 h_=texelFetch(HitSampler,px,0);if(!behind&&h_.r+h_.g>0.)lim=min(lim,near_);      // behind somebody else
+#endif
     if(kindOf/2!=2&&kindOf/2!=5&&dot(q0,q0)<.4)discard;
     noHead=kindOf/2==2||kindOf/2==5;vec3 bo=toBody(eye.xyz-feet.xyz)/PX,bd=toBody(d);float t=gunRay(bo,bd,lim);
-    if(t>=0.){fragColor=vec4(enc(shadeGun(bo+bd*t,eye.xyz+d*t*PX,d)),1.);return;}
+    if(t>=0.){fragColor=vec4(enc(shadeGun(bo+bd*t,eye.xyz+d*t*PX,d)),bodyFar(t*PX));return;}
     vec2 g=lens(bo,bd);if(g.x<=0.||behind)discard;fragColor=vec4(1.,1.,g.y>.1?.25-.25*g.y:1.-.6*g.x,0.);
 }

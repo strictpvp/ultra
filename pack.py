@@ -5,7 +5,7 @@ import numpy as np
 import logic,sheet,shade,town,people,skins,ui,world,sight,fountain
 from shapes import MAT
 LONG=44.                                                                        # half size of the pieces draped over the land
-ROOT=Path(__file__).parent;BUSES=9;FACES=393216;JAR=Path.home()/'.minecraft/versions/26.3/26.3.jar';NAME='ULTRA';OUT=ROOT/'dist/ULTRA';SH=ROOT/'shaders'
+ROOT=Path(__file__).parent;BUSES=10;FACES=393216;JAR=Path.home()/'.minecraft/versions/26.3/26.3.jar';NAME='ULTRA';OUT=ROOT/'dist/ULTRA';SH=ROOT/'shaders'
 def text(p,s):p.parent.mkdir(parents=True,exist_ok=True);p.write_text(s,encoding='utf8')
 def data(p,o,**k):text(p,json.dumps(o,ensure_ascii=False,**(k or dict(separators=(',',':'))))+'\n')
 def swap(s,old,new):
@@ -240,6 +240,8 @@ def resources(rp):
         if not f.name.startswith('item_'):text(inc/f.name,f.read_text().replace('//CLIPS',clips).replace('//PROPS',PROPS).replace('//TILES',TILES).replace('//LAKES',LAKES))
     for f in SH.glob('*.?sh'):text(post/f.name,f.read_text().replace('//WIDE',','.join(f'{w:.1f}' for w in wide)))
     for e in('vsh','fsh'):text(post/f'busy.{e}',(SH/f'light.{e}').read_text().replace('require\n','require\n#define BUSY\n',1))
+    for k in(1,2,3):                                                             # the bodies of the other players
+        for f in('outline.vsh','trace.fsh','form.fsh','body.vsh','body.fsh','gun.vsh','gun.fsh'):text(post/f.replace('.',f'{k}.'),(SH/f).read_text().replace('require\n',f'require\n#define OTHER {k}\n',1))
     with zipfile.ZipFile(JAR) as jar:
         read=lambda n:jar.read('assets/minecraft/shaders/core/'+n).decode()
         shared='#include <minecraft:globals.glsl>\n#include <ultra:light.glsl>\n#include <ultra:frame.glsl>\n'
@@ -251,19 +253,19 @@ def resources(rp):
         f=swap(f,'void main() {',(SH/'item_f.glsl').read_text().replace('//TEX',TEX)+'\nvoid main() {\n#ifndef OIT_ALPHA_ONLY\n    if(uFlat.x==0){      // vanilla items first: what comes last keeps its inputs in registers all the way\n#endif');i=f.rindex('}')
         text(mc/'shaders/core/item.fsh',f[:i]+'#ifndef OIT_ALPHA_ONLY\n    return;}\n    fragColor=ultraColour();\n#endif\n}\n')
         # the skin of whoever plays: one face of a player head is unfolded into the data area with the whole skin picture on it
-        v=swap(read('entity.vsh'),'void main() {','#include <minecraft:globals.glsl>\n#include <ultra:light.glsl>\n#include <ultra:frame.glsl>\nuniform sampler2D Sampler0;\nlayout(location=8) flat out int uSkin;\nvoid main() {\n    uSkin=UV2==ivec2(48,176)?1:0;')
-        i=v.rindex('}');v=v[:i]+'''    if(uSkin==1){
+        v=swap(read('entity.vsh'),'void main() {','#include <minecraft:globals.glsl>\n#include <ultra:light.glsl>\n#include <ultra:frame.glsl>\nuniform sampler2D Sampler0;\nlayout(location=8) flat out int uSkin;\nlayout(location=9) flat out ivec2 uBase;\nvoid main() {\n    uSkin=UV2.x==48&&UV2.y>=128&&UV2.y<=176?1+blockOf(ownerOf(UV2),slotOf(float(CameraBlockPos.y)-CameraOffset.y)):0;uBase=uSkin>0?blockAt(uSkin-1,ScreenSize.x):ivec2(0);')
+        i=v.rindex('}');v=v[:i]+'''    if(uSkin>0){
         vec2 q=round(UV0*64.);                                    // the face of the head: its corners and which way it looks (vertex numbers shift with what else is drawn)
         if(textureSize(Sampler0,0)==ivec2(64)&&abs(Normal.z)>.9&&(q.x==8.||q.x==16.)&&(q.y==8.||q.y==16.)){
             texCoord0=vec2(q.x>12.?1.:0.,q.y>12.?1.:0.);
-            gl_Position=vec4((vec2(0.,5.)+texCoord0*vec2(512.,8.))/ScreenSize*2.-1.,.99995,1.);
+            gl_Position=vec4((uSkin==1?vec2(0.,5.)+texCoord0*vec2(512.,8.):vec2(uBase)+vec2(0.,2.)+texCoord0*vec2(448.,10.))/ScreenSize*2.-1.,.99995,1.);
         }else gl_Position=vec4(2.,2.,2.,1.);
     }
 }
 ''';v=v.replace('gl_VertexID','gl_VertexIndex') if 'gl_VertexIndex' in (SH/'scene.glsl').read_text() else v
         text(mc/'shaders/core/entity.vsh',v)
         f=read('entity.fsh');i=f.rindex('void main() {')+len('void main() {')
-        text(mc/'shaders/core/entity.fsh',f[:i].replace('void main() {','layout(location=8) flat in int uSkin;\nvoid main() {')+'\n#ifndef OIT_ALPHA_ONLY\n    if(uSkin==1){ivec2 q=ivec2(gl_FragCoord.xy);vec4 s=texelFetch(Sampler0,ivec2(q.x%64,(q.y-5)*8+q.x/64),0);fragColor=s.a<.5?vec4(1.,0.,1.,1.):vec4(s.rgb,1.);return;}\n#endif'+f[i:])
+        text(mc/'shaders/core/entity.fsh',f[:i].replace('void main() {','layout(location=8) flat in int uSkin;\nlayout(location=9) flat in ivec2 uBase;\nvoid main() {')+'\n#ifndef OIT_ALPHA_ONLY\n    if(uSkin>0){ivec2 q=ivec2(gl_FragCoord.xy)-uBase;vec4 s=texelFetch(Sampler0,uSkin==1?ivec2(q.x%64,(q.y-5)*8+q.x/64):ivec2(q.x%64,min((q.y-2)*7+q.x/64,63)),0);fragColor=s.a<.5?vec4(1.,0.,1.,1.):vec4(s.rgb,1.);return;}\n#endif'+f[i:])
         f=swap(read('position_tex_color.fsh'),'uniform sampler2D Sampler0;','#include <minecraft:globals.glsl>\n#include <ultra:frame.glsl>\nuniform sampler2D Sampler0;')
         text(mc/'shaders/core/position_tex_color.fsh',swap(f,'    vec4 color = texture(Sampler0, texCoord0) * vertexColor;','    vec4 color=texture(Sampler0,texCoord0);ivec4 mark=ivec4(round(color*255.));if((mark.a&7)==5&&(mark.rgb&3)==ivec3(1,2,3)&&modeOf(float(CameraBlockPos.y)-CameraOffset.y)>0)discard;color*=vertexColor;'))
         for n in('clouds.fsh','stars.fsh'):
@@ -282,7 +284,9 @@ def resources(rp):
     step=lambda vert,frag,out,*i,**un:dict(vertex_shader=vert,fragment_shader=f'ultra:post/{frag}',inputs=list(i),output=out,**un)
     rays=(tex('Near','near',2304,1280),tex('Far','far',3200,1920));around=(t('Grid','grid'),tex('Vol','vol',VOL[1],VOL[0],True),tex('Probe','probe',576,2560,True));quad='minecraft:core/screenquad';small=dict(width=320,height=180);way=lambda x,y:dict(uniforms=dict(Blur=[dict(name='Direction',type='vec2',value=[x,y])]))
     data(u/'post_effect/frame.json',dict(targets=dict(cam=dict(width=4,height=1,persistent=True),turn=dict(width=4,height=1),body=dict(clear_color=0xffffff),hit={},form={},grid=dict(width=64,height=64),data=dict(width=512,height=16),cone=dict(width=240,height=135),sun=dict(width=960,height=540),soft=dict(width=960,height=540),lit={},clear={},a=small,b=small),passes=[
-        step(quad,'copy','data',t('In',main)),step(quad,'smooth','turn',t('Cam','cam'),t('Data','data')),step(quad,'same','cam',t('In','turn')),step(quad,'grid','grid',t('In','data')),step('ultra:post/cone','cone','cone',t('In','data'),tex('Anim','anim',40,sum(F)),tex('Land','land',town.T.NX+40,town.T.NZ)),*[step('ultra:post/'+v,n,to,t('In',main),*more,tex('Anim','anim',40,sum(F)),tex('Land','land',town.T.NX+40,town.T.NZ)) for v,n,to,more in(('outline','trace','hit',(t('Depth',main,True),t('Cone','cone'))),('outline','form','form',(t('Hit','hit'),)),('cast','cast','body',(t('Depth',main,True),t('Hit','hit'))),('body','body','body',(*rays,*around,t('Hit','hit'),t('Form','form'))),('gun','gun','body',(t('Depth',main,True),*rays,*around,t('Hit','hit'))))],
+        step(quad,'copy','data',t('In',main)),step(quad,'smooth','turn',t('Cam','cam'),t('Data','data')),step(quad,'same','cam',t('In','turn')),step(quad,'grid','grid',t('In','data')),step('ultra:post/cone','cone','cone',t('In','data'),tex('Anim','anim',40,sum(F)),tex('Land','land',town.T.NX+40,town.T.NZ)),*[step('ultra:post/'+v,n,to,t('In',main),*more,tex('Anim','anim',40,sum(F)),tex('Land','land',town.T.NX+40,town.T.NZ)) for v,n,to,more in(
+            ('outline','trace','hit',(t('Depth',main,True),t('Cone','cone'))),('outline','form','form',(t('Hit','hit'),)),('cast','cast','body',(t('Depth',main,True),t('Hit','hit'))),('body','body','body',(*rays,*around,t('Hit','hit'),t('Form','form'))),('gun','gun','body',(t('Depth',main,True),*rays,*around,t('Hit','hit'))),
+            *[p for k in(1,2,3) for p in((f'outline{k}',f'trace{k}','hit',(t('Depth',main,True),t('Body','body'))),(f'outline{k}',f'form{k}','form',(t('Hit','hit'),)),(f'body{k}',f'body{k}','body',(*rays,*around,t('Hit','hit'),t('Form','form'))),(f'gun{k}',f'gun{k}','body',(t('Depth',main,True),*rays,*around,t('Hit','hit'))))])],
         step('ultra:post/cone','sun','sun',t('In',main),t('Depth',main,True),*rays,tex('Anim','anim',40,sum(F)),tex('Land','land',town.T.NX+40,town.T.NZ)),step(quad,'soft','soft',t('In','sun')),
         *[step(f'ultra:post/{n}',n,'lit',t('In',main),t('Sun','soft'),t('Body','body'),t('Depth',main,True),t('Grid','grid'),tex('Anim','anim',40,sum(F)),tex('Vol','vol',VOL[1],VOL[0],True),tex('Probe','probe',576,2560,True),tex('Land','land',town.T.NX+40,town.T.NZ)) for n in('light','busy')],
         step(quad,'pane','clear',t('In','lit')),step(quad,'bright','a',t('In','clear',smooth=True)),step(quad,'blur','b',t('In','a',smooth=True),**way(1.,0.)),step(quad,'blur','a',t('In','b',smooth=True),**way(0.,1.)),

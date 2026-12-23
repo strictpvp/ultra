@@ -43,7 +43,7 @@ bool ultra(){
     vec3 id=tx(7);int face=(int(tag.y)-194)*65536+int(id.x)*256+int(id.y),cn=int(id.z)&3,tg=int(tag.z),shade=0;sheet=at0-corner(face,cn);ivec3 tint=ivec3(round(Color.rgb*255.));
     if(tg==255){face+=(tint.r&7)*65536+tint.g*256+tint.b;shade=tint.r>>3;at0=sheet+corner(face,cn);tg=int(tx(3).z);id=tx(7);}
     int kind=tg&7,cls=(tg>>3)&3;float rolled=0.;
-    vec3 raw=vec3(CameraBlockPos)-CameraOffset;int mode=modeOf(raw.y);vec3 eye=raw+vec3(0.,mode==0?0.:OFF[mode]+landAt(raw.xz),0.),here=Position+raw;
+    vec3 raw=vec3(CameraBlockPos)-CameraOffset;int mode=modeOf(raw.y);vec3 eye=raw+vec3(0.,mode==0?0.:liftOf(raw.y,mode)+landAt(raw.xz),0.),here=Position+raw;
     if(kind==0){uKind.x=8;gone();return true;}
 
     int mat=int(tx(5).y)&31;
@@ -65,17 +65,17 @@ bool ultra(){
     uKind=ivec4(kind|cls<<4|((tg>>5)&3)<<8|mode<<12,sheet,mat);
     uUv=vec4((vec2(t.x*256.+t.y,t.z*256.+b.z)/65535.*2.-1.)*16.,vec2(a.x*256.+a.y,a.z*256.+b.x)/65535.);
     if(kind==3||kind==5){                       // frame data: small squares in the lowest rows of the picture
-        if(mode==0){gone();return true;}
+        if(mode==0||kind==3&&UV2.x==48&&ownerOf(UV2)==slotOf(raw.y)){gone();return true;}      // one's own shadow comes from the real body
         vec2 q=vec2(cn>=2?1.:0.,(cn==1||cn==2)?0.:1.);int cell=int(a.x);
-        vec2 px=vec2(cellAt(cell))+q;float z=.9999;vec3 c;
+        int block=kind==5&&cell!=17?blockOf(ownerOf(UV2),slotOf(raw.y)):0;vec2 px=vec2(cellAt(cell))+q;float z=.9999;vec3 c;
         if(kind==3){px=vec2(propCell(tint.b,cell))+q;c=cell<9?float24(here[cell%3]):vec3(0.,0.,a.y/255.);}
-        else if(cls==1){px=q*vec2(DATA);z=.99;c=vec3(0.);}
+        else if(cls==1){px=q*vec2(block==0?DATA.x:448,DATA.y);z=.99;c=vec3(0.);}
         else if(cell<16){mat4 inv=inverse(lens(mode)*view(mode,eye));c=float24(inv[cell/4][cell%4]);}
         else if(cell==16)c=vec3(61.,203.,117.)/255.;
         else if(cell==17)c=vec3(1.);        // held in the hand: the game leaves it out while its display is hidden (F1)
         else if(cell<40)c=vec3(0.);
         else{int k=(cell-40)%4;float v=here[k%3];if(cell>=44)v-=round(v/128.)*128.;c=k<3?float24(v):Color.rgb;}
-        uData=vec4(c,1.);gl_Position=vec4(px/ScreenSize*2.-1.,z,1.);return true;
+        px+=vec2(blockAt(block,ScreenSize.x));uData=vec4(c,1.);gl_Position=vec4(px/ScreenSize*2.-1.,z,1.);return true;
     }
     vec3 v=(tx(0)*256.+tx(1))/65535.*2.-1.,p;
     int co=(int(id.z)>>2)|((int(b.y)>>5)<<6);uTint=vec4(texelFetch(Sampler0,sheet+PALETTE+ivec2(co%64,co/64),0).rgb*2.,0.);
@@ -99,6 +99,7 @@ bool ultra(){
 #endif
         if(cls==3){vec3 g=vec3(landAt(p.xz),landAt(p.xz+vec2(4.,0.)),landAt(p.xz+vec2(0.,4.)));p.y+=mat==13?g.x-dropAt(p.xz):g.x;if(uNormal.y>.5)uNormal=normalize(vec3(g.x-g.y,4.,g.x-g.z));}
     }else if(kind==4){
+        if(mode>0&&ownerOf(UV2)!=slotOf(raw.y)){gone();return true;}      // everybody has a far town of their own
         p=v*vec3(1600.,288.,1600.);uNormal=(tx(2)-128.)/127.;
         if(cls==0){if(distance(vec2(a.xy)*16.+8.+ORG,eye.xz)<=FAR){gone();return true;}if(b.x>0.&&abs(uNormal.y)<.5&&(mat==3||mat==4||mat==10||mat==15))uTint.rgb*=SHADE[int(b.x)];}
         if(cls==3&&distance(vec2(a.xy)*64.+32.+ORG,eye.xz)<=RT){gone();return true;}

@@ -27,7 +27,11 @@ bool slim;
 #include <ultra:pose.glsl>
 #include <ultra:waves.glsl>
 ivec2 org;
+#ifdef OTHER
+vec3 sk(int x,int y){return texelFetch(InSampler,org+skinOther(ivec2(x,y)),0).rgb;}
+#else
 vec3 sk(int x,int y){return texelFetch(InSampler,org+skinAt(ivec2(x,y)),0).rgb;}
+#endif
 vec3 cell(int i){return texelFetch(InSampler,org+cellAt(i),0).rgb;}
 vec3 chan(int k){return vec3(real(cell(40+4*k)),real(cell(41+4*k)),real(cell(42+4*k)));}
 ivec2 word(int k){vec3 c=round(cell(43+4*k)*255.);return ivec2(c.g+c.r*256.,c.b);}
@@ -35,10 +39,16 @@ void scene(){
     org=ivec2(0);
     for(int i=0;i<16;i++)inv[i/4][i%4]=real(cell(i));
     vec4 e=inv*vec4(0.,0.,1.,0.);eye=vec4(e.xyz/e.w,distance(cell(16)*255.,vec3(61.,203.,117.))<2.?1.:0.);
+#ifdef OTHER
+    org=blockAt(OTHER,ScreenSize.x);if(eye.w<.5||distance(cell(16)*255.,vec3(61.,203.,117.))>=2.){eye.w=0.;feet=vec4(0.);misc=vec4(0.);return;}      // nobody there
+#endif
     int arm=(word(5).x&255)>>3;slim=arm==2;           // what the player's profile says: 1 broad arms, 2 slim ones; without it, slim skins leave a strip beside the arm empty
     if(arm==0){slim=true;for(int i=0;i<12;i++)slim=slim&&max(max(sk(54,20+i).r,sk(54,20+i).g),sk(54,20+i).b)+max(max(sk(55,20+i).r,sk(55,20+i).g),sk(55,20+i).b)<.004||distance(sk(54,20),vec3(1.,0.,1.))<.02;}
     int mode;vec3 pivot=trueEye(mode),move=chan(1);
     vec4 a=inv*vec4(0.,0.,.5,1.);vec3 f=normalize(a.xyz/a.w-eye.xyz);
+#ifdef OTHER
+    mode=1;f=normalize(chan(9)+vec3(0.,1e-5,0.));      // where the other one looks
+#endif
     feet=vec4(chan(0)-pivot,move.x);
     float d=atan(-f.x,f.z)-move.x;d=mod(d+3.14159265,6.2831853)-3.14159265;
     ivec3 w2=ivec3(round(cell(51)*255.)),w3=ivec3(round(cell(55)*255.)),w7=ivec3(round(cell(71)*255.));float shot=w7.r>0?mod(GameTime*24000.-float(w7.g)+4.,256.)-4.:-1.;

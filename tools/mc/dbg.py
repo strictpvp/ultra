@@ -100,3 +100,7 @@ w('slay','tag @e[tag=dbgv] remove dbgv','tag @e[type=item_display,scores={u.nj=0
 w('slayp','tag @e[tag=dbgv] remove dbgv','tag @e[type=item_display,scores={u.nj=3..5,u.ne=1..},limit=1,sort=nearest] add dbgv','function minecraft:slay1')
 w('slay1',calc('zq2=0'),'execute as @e[tag=dbgv] at @s run function minecraft:slay2',calc('zq1=(heat+44)//45'),'tellraw @a ["STARS ",{score:{name:"#zq1",objective:"v"}}," heat ",{score:{name:"#heat",objective:"v"}}," blows ",{score:{name:"#zq2",objective:"v"}}]')
 w('slay2',calc('dmg=34;pfx=fx;pfz=fz;pow=0;lift=0;zq2+=1'),'function ultra:npc/struck',when('s.ne>0','function minecraft:slay2'))
+
+# two players: any of the functions above for the player who has place s
+w('p2f','$scoreboard players set #slot v $(s)','function ultra:slot/to','$execute as @a[scores={u.pl=$(s)},limit=1] at @s run function $(f) $(a)')
+w('p2n','$scoreboard players set #slot v $(s)','function ultra:slot/to','$execute as @a[scores={u.pl=$(s)},limit=1] at @s run function $(f)')
