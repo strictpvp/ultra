@@ -1,0 +1,5 @@
+import cars,props
+from shapes import *
+for i_,n in enumerate(('sedan','suv','van','truck','hatch')):
+    a_=props.P[n]['mesh'].arrays();m=a_['grp']>=21;h=cars.HINGE[n];c=A(h[1],0,h[0]);R=rot((0,1,0),-64);a_['P'][m]=(a_['P'][m]-c)@R.T+c;a_['N'][m]=a_['N'][m]@R.T
+    draw(a_,(i_*3.6-7.2,0,0),0)

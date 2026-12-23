@@ -1,0 +1,13 @@
+__pycache__/
+*.so
+dist/
+tools/*
+!tools/*.py
+!tools/*.sh
+!tools/door_pv.txt
+!tools/mc/
+tools/mc/*
+!tools/mc/*.py
+!tools/mc/*.sh
+!tools/mc/size
+!tools/mc/options.txt

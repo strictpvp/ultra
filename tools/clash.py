@@ -1,0 +1,9 @@
+# player-wide values set once a tick in play and written again by some other function
+import re,pathlib,collections
+F=pathlib.Path(__file__).resolve().parent/'mc/saves/U/datapacks/ultra/data/ultra/function'
+W=collections.defaultdict(set)
+for p in F.rglob('*.mcfunction'):
+    n=str(p.relative_to(F))[:-11];n=re.sub(r'\d+','#',n)
+    for m in re.finditer(r'(?:scoreboard players (?:set|add|remove|operation)|store (?:result|success) score) #(\w+) v',p.read_text()):W[m[1]].add(n)
+for k in 'fx fz hx hz lx_ ly_ lz_ x y z cx cy cz speed head vv mx mz st wpn aim dead sf cf crx crz pitch yaw cd rt d now gmx gmz gmh mvx mvz own_ mcar dst xt_ heat alarm cops swim oc_ msg msgt first drop hurt'.split():
+    if k in W:print(k,len(W[k]),sorted(W[k])[:9])

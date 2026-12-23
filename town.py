@@ -1,0 +1,66 @@
+"""The whole world: copies of the baked town in three districts, the land round it, and what stands where."""
+import sys
+from pathlib import Path
+import numpy as np
+sys.path.append(str(Path(__file__).parent/'city'))
+import terrain as T
+W=Path(__file__).parent/'city/work';C,U=[dict(np.load(W/n)) for n in('city.npz','outer.npz')];LOW=-64          # entities stand below the town, so that their boxes reach the real eye
+SRC=T.SRC;FAR=120.;RT=128.;TX,TZ=40,30
+def code(k,s):return T.CODE[k]+5*s                                                   # 0..9
+tx=lambda i:T.X0+64*i
+tz=lambda j:T.Z0+64*j
+def shift(t):
+    """What is added to a source place to get the world place of a tile."""
+    k,s,lv,_=T.TILES[t];return np.array((tx(t[0])-SRC[k],lv,tz(t[1])-(0 if s else -64)))
+def weld(P,mat,tint):
+    """Trunks bend a little at every joint; the rings above and below a joint are put together so that no sky shows between them."""
+    P=P.copy();up=P[:,(0,3)].mean(1)-P[:,(1,2)].mean(1);L=np.linalg.norm(up,axis=1);w=np.linalg.norm(P[:,1]-P[:,2],axis=1)
+    f=np.nonzero((mat==5)&(np.abs(tint-(.42,.37,.33)).max(1)<.004)&(up[:,1]>.93*L)&(w>.05))[0];n=0
+    if not len(f):return P
+    T=P[f][:,(0,3)].reshape(-1,3);B=P[f][:,(1,2)].reshape(-1,3);cell={}
+    for i,b in enumerate(B):cell.setdefault((int(b[0]//1),int(b[2]//1)),[]).append(i)
+    T2,B2=T.copy(),B.copy()
+    for i,q in enumerate(T):
+        c=[j for a in(-1,0,1) for e in(-1,0,1) for j in cell.get((int(q[0]//1)+a,int(q[2]//1)+e),())]
+        if not c:continue
+        d=np.linalg.norm(B[c]-q,axis=1);k=d.min()
+        if k<.06:j=[c[m] for m in np.nonzero(d<k+1e-4)[0]];v=(q+B[j[0]])/2;T2[i]=v;B2[j]=v;n+=1
+    X=P[f];X[:,(0,3)]=T2.reshape(-1,2,3);X[:,(1,2)]=B2.reshape(-1,2,3);P[f]=X;return P
+C['s_P']=weld(C['s_P'],C['s_mat'],C['s_tint'])
+for n in[k[:-2] for k in U if k.startswith('i_tree') and k.endswith('_P')]:U[n+'_P']=weld(U[n+'_P'],U[n+'_mat'],U[n+'_tint'])
+P0=C['s_P'];M0=P0.mean(1);PART=C['part'].copy()
+# the ground joins the squares
+sq=np.clip((M0[:,0]+144)//16,0,17).astype(int)*8+np.clip((M0[:,2]+64)//16,0,7).astype(int);PART[PART==144]=sq[PART==144];CEN=C['cen']
+def intile(x,z):
+    """(source column letter, strip) of a source place."""
+    return next((k for k in 'LABCR' if SRC[k]<=x<SRC[k]+64),'R' if x>0 else 'L'),int(z>=0)
+WHERE={}
+for t,(k,s,lv,v) in T.TILES.items():WHERE.setdefault((k,s),[]).append(t)
+ROOMK=C['roomk'].tolist();ROOMT=[intile(x,z) for x,_,z in C['rooms']]
+PN=C['prop'].tolist();HULL={n:C['h_'+n].tolist() for n in PN};MATS=['wood','metal','plastic','glass','box','pot','cloth','car'];KIND={n:str(C['k_'+n]) for n in PN}
+CARS=('sedan','hatch','suv','van','taxi','police','truck');BIG=CARS+('moto','scooter','vending','parasol','mailbox','barrier','drum')
+def things():
+    """(tile, name, paint, x, y, z, turn) of every loose thing in the world."""
+    r=np.random.default_rng(5);o=[]
+    for n,p,(x0,y,z0,t) in zip(C['place_name'].tolist(),C['place_paint'].tolist(),C['place'].tolist()):
+        for w in WHERE.get(intile(x0,z0),()):
+            d=shift(w);x,z=x0+d[0],z0+d[2]
+            if n in CARS+('moto','bike','scooter') and r.random()<.25:continue
+            o.append((w,n,int(p) if n not in CARS or n in('taxi','police') else int(r.integers(12)),x,y+d[1],z,t))
+    y=float(T.height(*U['rest']))
+    a=T.PADS[0]
+    for i,(k,p) in enumerate((('suv',2),('sedan',5),('truck',1),('hatch',8),('moto',4),('sedan',7))):
+        x=a[0]+11.4+2.7*[0,2,3,6,9,12][i]+(56 if [0,2,3,6,9,12][i]>8 else 0);o.append((((int(x)-T.X0)//64,(int(a[3])-T.Z0)//64),k,p,x,float(T.height(x,a[3]-4)),a[3]-4.,180.))
+    for i in range(6):x=a[0]+30+i*12.;o.append((((int(x)-T.X0)//64,(int(a[3])+3-T.Z0)//64),'bench',0,x,float(T.height(x,a[3]-.2)),a[3]-.4,180.))
+    for i in range(2):x=U['rest'][0]+9.8+i*1.2;z=U['rest'][1]+6-11.4;o.append((((int(x)-T.X0)//64,(int(z)-T.Z0)//64),'vending',0,x,float(T.height(x,z)),z,180.))
+    return o
+THINGS=things();NAMES=U['names'].tolist();PUT=[(NAMES[int(a)],*map(float,q)) for a,*q in U['put']]
+BOXES=[tuple(b) for b in C['boxes']]                                                 # source solids: x0 z0 x1 z1 low high material camera
+OUTER=[tuple(b) for b in U['box']]
+for n,x,y,z,t in PUT:                                                                # solids of the things outside, turned with them
+    for b in U['b_'+n]:
+        c,s=np.cos(np.radians(t)),np.sin(np.radians(t));q=np.array([(u*c+v*s+x,-u*s+v*c+z) for u in(b[0],b[2]) for v in(b[1],b[3])]);OUTER.append((*q.min(0),*q.max(0),b[4]+y,b[5]+y,b[6],b[7]))
+def seats():
+    return [(w,*(np.array(q[:3])+shift(w)),q[3]) for q in C['seat'].tolist() for w in WHERE.get(intile(q[0],q[2]),())]
+if __name__=='__main__':
+    f=np.bincount(PART,minlength=len(CEN));print('tiles',len(T.TILES),'things',len(THINGS),'most in a tile',max(np.unique([t[0][0]*99+t[0][1] for t in THINGS],return_counts=True)[1]),'outer solids',len(OUTER),'seats',len(seats()));print('rooms in the world',sum(len(WHERE.get(k,())) for k in ROOMT));print({k:len(v) for k,v in WHERE.items()})
