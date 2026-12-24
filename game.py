@@ -279,7 +279,7 @@ def functions(fn,word):
        calc('t=(now+s.slot)%40'),when('t==7 and s.cs<1000 and s.ck>=0',calc('q=0'),'execute on passengers run scoreboard players set #q v 1',when('q==0',calc('ck_=s.ck'),'tag @s add u.me','function ultra:car/driver','tag @s remove u.me')),
        when('s.cs>0',calc('goal=0;s.cs-=1')),when('s.md==2 or s.md==4',calc('s.cv=max(s.cv-260,0)'),when('s.cv<700','return run function ultra:car/bail')),
        when('s.cv<goal',calc('s.cv=min(s.cv+70,goal)')),when('s.cv>goal',calc('t=170'),when('f<s.hl+30000 and wall_==1',calc('t=210')),when('wall_==2',calc('t=420')),calc('s.cv=max(s.cv-t,goal)')),
-       calc('s.cf+=s.cv'),when('s.cf>=40000',calc('s.cf-=40000;s.ci+=1'),*[when(f's.cl=={i} and s.ci>={n}',calc('s.ci=0')) for i,n in enumerate(DL)],'function ultra:car/fetch',when('s.av>=8000 and s.ot!=0','function ultra:car/exit')),
+       calc('s.cf+=s.cv'),when('s.cf>=40000',calc('s.cf-=40000;s.ci+=1'),*[when(f's.cl>={j} and s.cl<{j+6}',*[when(f's.cl=={i} and s.ci>={n}',calc('s.ci=0')) for i,n in enumerate(DL) if j<=i<j+6]) for j in range(0,len(DL),6)],'function ultra:car/fetch',when('s.av>=8000 and s.ot!=0','function ultra:car/exit')),
        calc('k=s.cf//40;s.nx=s.ax+(s.bx-s.ax)*k//1000;s.nz=s.az+(s.bz-s.az)*k//1000;s.nx-=uz_*s.of//10000;s.nz+=ux_*s.of//10000;s.ny=s.ay+(s.by-s.ay)*k//1000;t=(s.bh-s.ah+18000)%36000-18000;s.nh=s.ah+t*k//1000+turn_;t=(s.ay-s.by)*143//1000'),
        'execute if score @s u.cv matches 1.. run function ultra:car/put',when('d<130000 and dy<25000','function ultra:car/near'))
     # beside its lane. On the motorway (faster than 16 m/s) the rounds run in the middle lane: most cars keep to the middle or the right one, the quick ones take the left one for a while to get past; elsewhere a car goes round what stands in its way for good
@@ -364,7 +364,7 @@ def functions(fn,word):
     fn('car/slump',calc('t+=s.nk'),col)
     # from here on it stands without anybody
     fn('car/where',calc('src=1;vk=s.ck'),g('k','#vk v'),'function ultra:veh/kind with storage ultra:g','function ultra:veh/where')
-    fn('car/bail','function ultra:car/where',calc('md_=s.md'),'function ultra:car/pull',calc('s.cs=900000000;s.cv=0;s.md=1;md_=0'))
+    fn('car/bail',calc('vkb=vk;srb=src;mcb=mcar'),'function ultra:car/where',calc('md_=s.md'),'function ultra:car/pull',calc('s.cs=900000000;s.cv=0;s.md=1;md_=0;mcar=mcb'),when('st==1 or st==3',calc('vk=vkb;src=srb'),g('k','#vk v'),'function ultra:veh/kind with storage ultra:g'))      # what the player drives or is walking to stays as it was
     # the rider flies off, the motorbike slides on by itself
     fn('car/unseat','function ultra:car/man_',calc('kk_=-1;dne=s.ne;job=7'),'execute on passengers run scoreboard players operation #kk_ v = @s u.nk',calc('sx=dvx;sz=dvz;sy=s.ny+3000;sh=s.nh;dcv=s.cv;dux=cux;duz=cuz'),'function ultra:npc/new','execute as @e[type=item_display,tag=u.npc,tag=!u.set] run function ultra:npc/flung',
        calc('dx=s.nx;dz=s.nz;hq=head;t=s.nh'),*[when(f's.ck=={VN.index(n)}',calc(f'py=s.ny+{U(town.HULL[n][1])}'),*[when(f's.cp=={p}',f'function ultra:spawn/at {{n:"{n}{p}"}}') for p in PAINTS(n)]) for n in BIKE],'execute as @e[type=item_display,tag=u.new] run function ultra:car/slides','execute on passengers run kill @s','function ultra:car/unslot','tag @s remove u.car','tag @s remove u.pol','tag @s add u.going',calc('gone_=4'))

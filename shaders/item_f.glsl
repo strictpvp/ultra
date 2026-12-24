@@ -36,6 +36,7 @@ vec3 paint(int m,vec2 uv,ivec2 o){
         vec3 a=sign_(i,t,o);return f<.05?a:mix(a,sign_(min(i+1,4),t,o),f);
     }
     vec2 t=vec2(uv.x,-uv.y)/SIZE[m]*512.;float l=clamp(level(t),0.,7.);int i=int(l);float f=clamp((l-float(i)-.40)*5.,0.,1.);ivec2 c=ivec2(m%4,m/4);
+    if(f>=1.){i=min(i+1,7);f=0.;}                // only the smaller copy counts
     int s=512>>i;vec3 a=bil(o+MIP[i]+c*s,ivec2(s),t/exp2(float(i)),true);if(f<=0.)return a;
     int j=min(i+1,7);s=512>>j;vec3 b=bil(o+MIP[j]+c*s,ivec2(s),t/exp2(float(j)),true);return mix(a,b,f);
 }

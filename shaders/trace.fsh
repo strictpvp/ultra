@@ -25,13 +25,12 @@ vec4 skin(vec2 uv){vec3 c=texelFetch(InSampler,org+skinAt(ivec2(clamp(uv,0.,63.9
 vec3 toBody(vec3 v){float c=cos(feet.w),s=sin(feet.w);return vec3(v.x*c+v.z*s,v.y,-v.x*s+v.z*c);}
 vec3 toWorld(vec3 v){float c=cos(feet.w),s=sin(feet.w);return vec3(v.x*c-v.z*s,v.y,v.x*s+v.z*c);}
 vec3 at(vec2 uv,float d){vec4 p=inv*vec4(uv*2.-1.,d,1.);return p.xyz/p.w;}
-bool hit;vec2 huv;
+bool hit;vec2 huv;vec4 k;
 float trace(vec3 o,vec3 d,float far){
     hit=false;
 #ifdef OTHER
     int bits=255;float from=0.,end=far;
 #else
-    vec4 k=texelFetch(ConeSampler,ivec2(gl_FragCoord.xy/ScreenSize*vec2(240.,135.)),0);if(k.a>.5)return -1.;
     if(k.a>.002&&fract(52.9829189*fract(dot(floor(gl_FragCoord.xy),vec2(.06711056,.00583715))))>(k.a*28.-3.)/6.)return -1.;      // a wall behind the player pushes the camera against the back: then the body is let through, dot by dot
     k=round(k*255.);int bits=int(k.b);float from=k.r+k.g/256.,end=far;
 #endif
@@ -51,6 +50,9 @@ float trace(vec3 o,vec3 d,float far){
     return hit?end:-1.;
 }
 void main(){
+#ifndef OTHER
+    k=texelFetch(ConeSampler,ivec2(gl_FragCoord.xy/ScreenSize*vec2(240.,135.)),0);if(k.a>.5){fragColor=vec4(0.);return;}      // nothing of the body near here
+#endif
     int kindOf=int(misc.w+.5);slim=(kindOf&1)>0;org=ivec2(0);
 #ifdef OTHER
     org=blockAt(OTHER,ScreenSize.x);

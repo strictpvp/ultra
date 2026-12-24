@@ -90,3 +90,70 @@ def flat(*l):
         if isinstance(x,str):o.append(x)
         else:o+=flat(*x)
     return o
+# ---- fewer commands for the game to go through: lines in a row that ask the same question first become a function of their own, which is called once ----
+ASK=re.compile(r'(?:if|unless) score (\S+ \S+) (?:matches \S+|[<>=]+ (\S+ \S+))(?= )')
+WRITE=re.compile(r'scoreboard players (?:set|add|remove|operation|reset) (\S+) (\S+)|store (?:result|success) score (\S+) (\S+)|(scoreboard players (?:reset|enable) \S+$)|scoreboard players operation \S+ \S+ >< (\S+) (\S+)')
+CALLS=re.compile(r'function (ultra:\S+|\S*\$\S*|#\S+)');LEAST=3
+def fold(F):
+    slot=lambda h,o:f'{h} {o}' if h[0]=='#' else o                                    # scores of entities count by objective: any selector may mean the same one
+    def own(l):
+        w=set()
+        for m in WRITE.finditer(l):
+            if m[5]:w.add('*')
+            for h,o in((m[1],m[2]),(m[3],m[4]),(m[6],m[7])):
+                if h:w.add('*' if '$' in h+o or h=='*' else slot(h,o))
+        return w,[c[6:] if c.startswith('ultra:') else '*' for c in CALLS.findall(l)]
+    W={};C={}
+    for n,l in F.items():
+        w=set();c=set()
+        for x in l:a,b=own(x);w|=a;c|=set(b)
+        W[n]=w;C[n]=c
+    deep={}
+    def all_(n):                                                                     # everything a function and those it calls may write
+        if n in deep:return deep[n]
+        seen={n};todo=[n];w=set()
+        while todo:
+            k=todo.pop()
+            if k not in W:w.add('*');continue
+            w|=W[k]
+            for c in C[k]-seen:seen.add(c);todo.append(c)
+        deep[n]=w;return w
+    def writes(l):
+        w,c=own(l)
+        for k in c:w|=all_(k) if k in W else {'*'}
+        return w
+    first=lambda l:ASK.match(l,8) if l.startswith('execute ') else None
+    ends=lambda l:re.search(r'(^| )return( |$)',l)
+    new={};made={}
+    def go(L):
+        o=[];i=0
+        while i<len(L):
+            m=first(L[i])
+            if not m or ends(L[i]):o.append(L[i]);i+=1;continue
+            q=m[0];reads={slot(*x.split(' ')) for x in m.groups() if x};j=i;ok=True
+            while j<len(L) and ok and L[j].startswith(f'execute {q} ') and not ends(L[j]):ok=not writes(L[j])&(reads|{'*'});j+=1
+            if j-i<LEAST:o.append(L[i]);i+=1;continue
+            rest=[x[8+len(q)+1:] for x in L[i:j]];body=go([x[4:] if x.startswith('run ') else 'execute '+x for x in rest])
+            if len(body)==1:o.append(f'execute {q} {body[0][8:]}' if body[0].startswith('execute ') else f'execute {q} run {body[0]}')
+            else:
+                k='\n'.join(body)
+                if k not in made:made[k]=f'f/{len(made)}';new[made[k]]=body
+                o.append(f'execute {q} run function ultra:{made[k]}')
+            i=j
+        return o
+    out={n:go(l) for n,l in F.items()};out.update(new)
+    # an answer that is kept and then asked for once, by the very next line, need not be kept
+    used={}
+    for l in out.values():
+        for x in l:
+            for v in re.findall(r'#if\d+ v',x):used[v]=used.get(v,0)+1
+    for n,L in out.items():
+        o=[]
+        for x in L:
+            m=re.match(r'execute if score (#if\d+ v) matches 1 (.+)',x);k=f'execute store success score {m[1]} ' if m else ''
+            if m and o and o[-1].startswith(k):
+                zero=len(o)>1 and o[-2]==f'scoreboard players set {m[1]} 0'
+                if used[m[1]]==2+zero:x=f'execute {o.pop()[len(k):]} {m[2]}';zero and o.pop()
+            o.append(x)
+        out[n]=o
+    return out

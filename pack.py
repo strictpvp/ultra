@@ -2,7 +2,7 @@
 from pathlib import Path
 import gzip,json,shutil,struct,subprocess,zipfile
 import numpy as np
-import logic,sheet,shade,town,people,skins,ui,world,sight,fountain
+import mc,logic,sheet,shade,town,people,skins,ui,world,sight,fountain
 from shapes import MAT
 LONG=44.                                                                        # half size of the pieces draped over the land
 ROOT=Path(__file__).parent;BUSES=10;FACES=393216;JAR=Path.home()/'.minecraft/versions/26.3/26.3.jar';NAME='ULTRA';OUT=ROOT/'dist/ULTRA';SH=ROOT/'shaders'
@@ -54,6 +54,9 @@ def grow(P,mat,by=.002):
     o=np.zeros_like(P)
     for k in(1,3):e=P-np.roll(P,-k,1);l=np.linalg.norm(e,axis=2,keepdims=True);o+=np.where(l>1e-6,e/np.maximum(l,1e-6),0)
     d=np.linalg.norm(np.cross(P[:,2]-P[:,0],P[:,3]-P[:,1]),axis=1)/2;return P+o*by*((d>.02)&~np.isin(mat,(MAT['leaf'],MAT['glass'])))[:,None,None]
+def outer(P,N):
+    """The order in which faces that belong together are drawn: what lies furthest out on its own side first. It hides the rest from anybody who can see it, and what is hidden is not worked out."""
+    P=np.asarray(P,float);N=np.asarray(N,float);N=N[:,0] if N.ndim==3 else N;c=P.mean(1) if P.ndim==3 else P;return np.argsort(-((c-(c.min(0)+c.max(0))/2)*N).sum(1).round(3),kind='stable')
 def roof_map():
     """For the camera above 9 m, where the wall distances end: per half metre the height one stands on (steps of .16 m) and the distance to what is higher than that by more than a parapet (steps of .02 m, lowest bit: under a roof)."""
     B=np.array([b[:6] for b in town.BOXES if min(b[2]-b[0],b[3]-b[1])>.11 and b[5]-b[4]>.01],float);X=-144+(np.arange(576)+.5)*.5;Z=-64+(np.arange(256)+.5)*.5;A=np.zeros((256,576));cov=np.zeros((256,576),bool)
@@ -120,7 +123,7 @@ def street(s,u,models):
     P,N=grow(C['s_P'].astype(float),C['s_mat']),C['s_N'].astype(float);tag=1|(C['page']<<5)|((C['s_probe']==1)*128)
     mid,_=world.pieces()
     for k in np.unique(sight.PIECE).tolist():
-        q=np.nonzero(sight.PIECE==k)[0];i=k//sight.G;room=145<=i<len(C['cen']);models[f'c{k}']=('p',s.quads(tag[q]|(8 if room else 0),P[q]-mid[k],N[q],C['inner'][q],C['s_T'][q],C['s_mat'][q],C['col'][q]));s.pad()
+        q=np.nonzero(sight.PIECE==k)[0];q=q[outer(P[q],N[q])];i=k//sight.G;room=145<=i<len(C['cen']);models[f'c{k}']=('p',s.quads(tag[q]|(8 if room else 0),P[q]-mid[k],N[q],C['inner'][q],C['s_T'][q],C['s_mat'][q],C['col'][q]));s.pad()
     # near land: one patch for every tile, road pieces, things used many times
     g=np.arange(8)*8.;a,b=[v.ravel() for v in np.meshgrid(g,g)];q=np.stack([np.stack([a+dx-32,a*0,b+dz-32],-1) for dx,dz in((0,0),(0,8),(8,8),(8,0))],1);uv=np.stack([(q[...,0]+32)-(a//2.4*2.4)[:,None],(b//2.4*2.4)[:,None]-(q[...,2]+32)],-1)
     models['land']=('p',s.quads(1|3<<3,q,flat(64,(0,1,0)),None,uv,13,col(np.array([(1.,1.,1.)]*64)),span=LONG));s.pad()
@@ -150,21 +153,22 @@ def street(s,u,models):
     # round the eye: the sea (direction times 0..1, the shader makes rings out to the horizon) and the grass (three rings, see item_v)
     t=np.linspace(0,1,49);w=2*np.pi/64;k,r=[v.ravel() for v in np.meshgrid(np.arange(64),np.arange(48))];at=lambda k,r:np.stack([np.cos(k*w)*t[r],k*0.,np.sin(k*w)*t[r]],-1)*AB
     ROUND=[np.stack([at(k,r),at(k+1,r),at(k+1,r+1),at(k,r+1)],1)];add(4|1<<3,ROUND[0],flat(len(k),(0,1,0)),None,None,19,0,span=AB)
-    g=(np.arange(64)-32)/32.;a,b=[v.ravel() for v in np.meshgrid(g,g)];l=np.hypot(a,b);ROUND.append(np.concatenate([np.repeat(np.stack([a[o]+1/128,a[o]*0+i*.25,b[o]+1/128],-1)[:,None],4,1)*AB for i,o in((i,(l<.89)&(l>(.32 if i else -1))) for i in range(3))]));add(4|1<<3,ROUND[1],flat(len(ROUND[1]),(0,1,0)),None,None,21,0,span=AB);ROUND=sum(map(len,ROUND));first=sum(len(v[0]) for v in parts)-ROUND
+    g=(np.arange(64)-32)/32.;a,b=[v.ravel() for v in np.meshgrid(g,g)];l=np.hypot(a,b);ROUND.append(np.concatenate([np.repeat(np.stack([a[o]+1/128,a[o]*0+i*.25,b[o]+1/128],-1)[:,None],4,1)*AB for i,o in((i,(l<.89)&(l>(.32 if i else -1))) for i in range(3))]));add(4|1<<3,ROUND[1],flat(len(ROUND[1]),(0,1,0)),None,None,21,0,span=AB);sea=np.arange(len(ROUND[0]))//64;ring=np.concatenate([np.select([sea<20,sea<28],[3,4],-1),np.round(ROUND[1][:,0,1]/AB[1]*4).astype(int)]);ROUND=len(ring);first=sum(len(v[0]) for v in parts)-ROUND
     p=U['far_P'].copy();p[...,1]+=T.height(p[...,0],p[...,2])+.02;add(4|3<<3,p,U['far_N'],None,np.clip(U['far_T'],-16,16),1,col(U['far_tint']),span=AB,l8=key(tile(p.mean(1))))
     add(4|1<<3,U['f_P'],U['f_N'],None,np.clip(U['f_T'],-16,16),U['f_mat'],col(U['f_tint']),span=AB)
     flats=sum(len(v[0]) for v in parts);add(4|2<<3,U['d_P'],U['d_N'],None,np.clip(U['d_T'],-16,16),U['d_mat'],col(U['d_tint']),span=AB)
     tr=[(n,x,y,z) for n,x,y,z,_ in town.PUT if n[:4]=='tree'];lod=dict(zip(town.NAMES,U['lod']));hue=[(.42,.50,.20),(.85,.55,.18),(.95,.72,.74),(.34,.46,.18)];p=[];nn=[];cc=[]
     for n,x,y,z in tr:H_,r,g_=lod[n];y0,y1=y+(H_-r*2.1),y+H_+r*.2;p.append([(x,y1,z),(x,y0,z),(x,y0,z),(x,y1,z)]);nn.append((r*1.05/8*2-1,-1,0));cc.append(hue[int(g_)%4])
     p=np.array(p);add(4|3<<3,p,np.repeat(np.array(nn)[:,None],4,1),None,np.tile(np.array([(0,1),(0,0),(1,0),(1,1)],float),(len(p),1,1)),14,col(np.array(cc)),span=AB,l8=key(tile(p.mean(1))));far=[np.concatenate(v) for v in zip(*parts)]
-    for n,q in world.blocks(far[1],np.r_[first:first+ROUND,flats:flats+len(U['d_P'])]):
-        f=[v[q] for v in far];models[n]=('p',s.quads(f[0],f[1],f[2],None,f[3],f[4],f[5],span=AB,l8=f[6]));s.pad()
+    label=np.full(len(far[1]),-1);label[first:first+ROUND]=ring
+    for n,q in world.blocks(far[1],np.r_[first:first+ROUND,flats:flats+len(U['d_P'])],label):
+        q=q if n in('far',*[r[0] for r in world.ROUND]) else q[outer(far[1][q],far[2][q])];f=[v[q] for v in far];models[n]=('p',s.quads(f[0],f[1],f[2],None,f[3],f[4],f[5],span=AB,l8=f[6]));s.pad()
     print('far faces',len(far[0]),'in',len(world.FARS),'blocks')
     # loose things: real rectangles, half a turn round because item displays turn models
     z4=lambda n:np.zeros((n,4,3));cells=s.quads(3,z4(9),z4(9),l8=key([(i,0,0) for i in range(9)]));kinds=s.quads(3,z4(len(town.PN)),z4(len(town.PN)),l8=key([(9,i+1,0) for i in range(len(town.PN))]))
     pts=[F@np.array(p,float) for p in((0,0,0),(1,0,0),(0,1,0))];spots=[(pts[i//3 if i<9 else 0],(0,0,0),2e-4,2e-4) for i in range(10)]
     for i_,n in enumerate(town.PN):
-        g=lambda k:Q[f'{n}_{k}'];f=len(g('c'));lr=g('lr');raw=np.zeros((f,4,6));raw[...,:3]=np.clip(g('tint')/2*255,0,255).round()[:,None]
+        o=outer(Q[n+'_c'],Q[n+'_N']);g=lambda k:Q[f'{n}_{k}'][o];f=len(o);lr=g('lr');raw=np.zeros((f,4,6));raw[...,:3]=np.clip(g('tint')/2*255,0,255).round()[:,None]
         for c,k in(((0,3),(0,2)),((1,2),(1,3))):
             for e,v in enumerate(k):raw[:,c,3+e]=np.round(lr[:,v]*255)[:,None]
         ao=np.zeros((f,4,4));ao[...,0]=np.round(np.clip(g('ao'),0,1)*255);wh=g('wheel');ao[...,1]=np.round(wh[...,1]/(2*np.pi)*256)%256;far_=np.where(wh[...,0]>2,2.,.45);ao[...,2]=np.round(wh[...,3]/far_*127+128);ao[...,3]=np.round(wh[...,2]/far_*127+128);assert ao.min()>=0 and ao.max()<256;t=g('T');t=t-np.round(t.mean(1,keepdims=True)/12)*12
@@ -294,7 +298,7 @@ def resources(rp):
 def datapack(dp):
     data(dp/'pack.mcmeta',dict(pack=dict(min_format=[121,0],max_format=[121,0],description=NAME)))
     for n in('load','tick'):data(dp/f'data/minecraft/tags/function/{n}.json',dict(values=['ultra:'+n]))
-    F=logic.functions()
+    F=mc.fold(logic.functions())
     for n,l in F.items():text(dp/f'data/ultra/function/{n}.mcfunction','\n'.join(l)+'\n')
     p=logic.predicates()
     for n,o in logic.ADVANCE.items():data(dp/f'data/ultra/advancement/{n}.json',o)
