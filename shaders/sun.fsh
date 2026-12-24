@@ -12,7 +12,7 @@ layout(location=5) flat in vec4 feet;
 layout(location=6) flat in vec4 eye;
 layout(location=7) flat in vec4 misc;
 layout(location=0) out vec4 fragColor;
-vec3 at(ivec2 p){vec4 v=inv*vec4((vec2(p)+.5)/ScreenSize*2.-1.,texelFetch(DepthSampler,p,0).r,1.);return v.xyz/v.w;}
+vec3 at(ivec2 p){vec4 v=inv*vec4((vec2(p)+.5)/ScreenSize*2.-1.,CLIP_Z(DepthSampler,texelFetch(DepthSampler,p,0).r),1.);return v.xyz/v.w;}
 void main(){
     fragColor=vec4(1.,0.,0.,0.);if(eye.w<.5)return;daylight();if(lum(SUN_COL)<.002)return;
     ivec2 g=ivec2(gl_FragCoord.xy),px=ivec2(gl_FragCoord.xy/vec2(960.,540.)*ScreenSize);px.x+=(px.x+px.y+g.x+g.y)&1;      // both halves of the pixels of a pane

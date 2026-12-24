@@ -34,7 +34,7 @@ def stand(v,name,l,r):
         v,e=plant(v,s,A([x,y+abs(q)*2.,z+piv*(1-c)]),p,t,start=last.get((name,s)));last[name,s]=plant.last;h=worst.setdefault(name,[0.,0.]);j=int(y>0);h[j]=max(h[j],e)
     return v
 def hold(v,name,s,t,tw):
-    v,e=reach(v,s,t,tw,start=last.get((name,s,'arm')));last[name,s,'arm']=v[[K[s+n] for n in('ax','az','e')]];h=worst.setdefault(name+' hands',[0.,0.]);h[0]=max(h[0],e);return v
+    v,e=bend(v,s,t,tw,near=last.get((name,s,'arm')));last[name,s,'arm']=v[K[s+'ay']];h=worst.setdefault(name+' hands',[0.,0.]);h[0]=max(h[0],e);return v
 def gait(name,N,o,upper):
     """o: stride, duty, strike/push pitch, reach (share of the stance in front), width, swing curves."""
     st,du=o['stride'],o['duty'];push,strike=o['push'],o['strike'];x0=o['width'];rest=o.get('rest',.62);front=o.get('front',.5)
@@ -174,6 +174,24 @@ def clips():
     pose('sitdown',26,f,lambda u:((2.5+.3*e3(u,.1,.7),.5+3.4*e3(u,.0,.40),1.*np.sin(np.pi*e3(u,.0,.40)),0,9-1*e3(u,.1,.7)),(-2.75-.25*e3(u,.1,.7),-.9+4.2*e3(u,.14,.60),1.*np.sin(np.pi*e3(u,.14,.60)),0,14-2*e3(u,.1,.7))),lambda u:(('l',(7-3.2*e3(u,.6,1),-9.6,-1.5+5.2*e3(u,.55,1)),14),('r',(-7+3.2*e3(u,.6,1),-9.6,-1.5+5.2*e3(u,.55,1)),14)),False)
     pose('drive',40,lambda p:dict(py=-5.6,pz=-1.,pelvis=(-16,0,0),chest=(-2+.8*S(p),0,0),head=(10,0,3*S(p)),lsh=(.1,.4),rsh=(.1,.4)),lambda p:((2.6,10.2,4.4,18,6),(-2.6,10.8,4.4,24,6)),lambda p:(('l',(3.4,-4.0,7.1),25),('r',(-3.4,-4.0,7.1),25)))
     pose('ride',40,lambda p:dict(py=2.6,pz=-3.4,pelvis=(26,0,0),chest=(20+.8*S(p),0,0),head=(-34,0,2*S(p)),lsh=(.1,1.),rsh=(.1,1.)),lambda p:((4.2,-1.2,6.6,14,14),(-4.2,-1.2,6.6,14,14)),lambda p:(('l',(5.6,-6.6,7.4),35),('r',(-5.6,-6.6,7.4),35)))
+    # beside or behind the driver of a car, the hands on the thighs; and behind somebody on two wheels, the hands at their waist
+    pose('rider',60,lambda p:dict(py=-5.6,pz=-.6,pelvis=(-10,0,0),chest=(4+.8*S(2*p),0,0),head=(4,0,6*S(p)),lsh=(.1,.3),rsh=(.1,.3)),lambda p:((2.9,8.4,4.4,16,8),(-2.9,8.8,4.4,18,8)),lambda p:(('l',(3.3,-7.4,6.0),22),('r',(-3.3,-7.4,6.2),22)))
+    pose('pillion',40,lambda p:dict(py=2.6,pz=-3.4,pelvis=(14,0,0),chest=(9+.8*S(p),0,0),head=(-18,0,3*S(p)),lsh=(.1,.8),rsh=(.1,.8)),lambda p:((4.6,1.6,5.6,12,14),(-4.6,1.6,5.6,12,14)),lambda p:(('l',(4.7,-8.2,6.4),24),('r',(-4.7,-8.2,6.4),24)))
+    # ---- a bicycle: one round of the pedals, in step with the wheels; and standing on a scooter. The hands are on the bar wherever the chest is: bar = x, y, z above the feet
+    def held(name,v,bar,tw):
+        P=solve(v);n=P['head'][0];Q=turn(v[K['prx']],v[K['prz']],v[K['pry']])@turn(v[K['cx']],v[K['cz']],v[K['cy']])
+        for s,g in(('l',1),('r',-1)):v=hold(v,name,s,tuple(Q.T@(A([g*bar[0],bar[1],bar[2]])-n)),tw)
+        return v
+    F=[]
+    for i in range(40):
+        p=i/40;v=make(py=2.9+.08*C(2*p),pz=-3.5,pelvis=(22,1.6*S(p),2*S(p)),chest=(17,-1.2*S(p),-2*S(p)),head=(-30,0,0),lsh=(.1,.9),rsh=(.1,.9))
+        foot=lambda x,q:(x,-.9+2.1*S(q),5.2+2.1*C(q)-1.1,10-12*S(q),5)
+        F.append(held('bike',stand(v,'bike',foot(2.5,p),foot(-2.5,p+.5)),(4.3,17.5,5.),26))
+    out['bike']=(A(F),0);F=[]
+    for i in range(60):
+        p=i/60;v=make(px=-.1,py=-.75+.10*S(2*p),pz=-1.2,pelvis=(7,.6*S(p),-16),chest=(7+.8*S(2*p),0,14),head=(-9,0,2+2*S(p)),lsh=(.1,.7),rsh=(.1,.5))
+        F.append(held('board',stand(v,'board',(.9,2.0,0,0,8),(-.9,-3.0,0,0,30)),(3.3,16.2,6.2),24))
+    out['board']=(A(F),0)
     # ---- hands on things. The can slot of the machine is low, the buttons are at chest height
     st=lambda u:((2.45,.8,0,0,8),(-2.7,-.8,0,0,14))
     def f(u):a=e3(u,.05,.30)*(1-e3(u,.72,1));return dict(px=-.3*a,py=-.5-.3*a,pz=.7*a,pelvis=(3+4*a,0,-6+16*a),chest=(3+5*a,0,4+16*a),head=(2+4*a,0,-14*a),rsh=(.3*a,1.4*a))
@@ -230,17 +248,17 @@ def clips():
             X=T.T@G;w=A(g)+G@A([0,1.45,-.2]);w=T.T@w;y=X@A([0,1.,0]);c=np.clip(y[1],-1,1);ang=np.arccos(c);ax=A([y[0],y[2]]);n_=np.linalg.norm(ax);sw=ax/n_*ang if n_>1e-6 else A([0.,0.])
             R0=swing(*sw);tz=R0.T@X;t=np.arctan2(tz[0,2],tz[2,2]);v[[K[n] for n in('gx','gy','gz','grx','grz','gry')]]=(*w,*sw,t);F.append(v)
         out[name]=(A(F),0)
-    armed('smg_low',-24,(-3.4,-6.6,4.2),(34,32,-10),(4.2,.5,-.4),tw=(0,-6))
-    armed('smg_aim',-26,(-3.4,-1.2,5.0),(0,0,0),(4.4,.6,-.5),head=(4,-8,0),tw=(-4,-14))
+    armed('smg_low',-24,(-3.4,-6.6,4.2),(34,32,-10),(4.2,.5,-.4),tw=(16,28))
+    armed('smg_aim',-26,(-3.4,-1.2,5.0),(0,0,0),(4.4,.6,-.5),head=(4,-8,0),tw=(10,34))
     armed('smg_back',-6,(-5.2,1.2,-1.6),(20,-70,0),(0,5.6,-8.4,3.4),tw=(10,60))
     sl=lambda u,ks:tuple(float(curve(*[(t,v[i]) for t,v in ks],loop=False)(u)) for i in range(len(ks[0][1])))
     armed('smg_reload',-36,lambda u:sl(u,[(0,(-2.8,-4.2,3.4)),(.2,(-2.6,-3.4,3.4)),(.85,(-2.6,-3.4,3.4)),(1,(-2.8,-4.2,3.4))]),lambda u:sl(u,[(0,(10,8,0)),(.16,(16,-16,-26)),(.8,(16,-14,-24)),(.88,(12,-4,-8)),(1,(10,8,0))]),
-        lambda u:(0,)+sl(u,[(0,(-1.6,-5.0,7.2)),(.16,(-1.2,-6.2,5.8)),(.32,(3.2,-9.4,4.4)),(.44,(4.4,-9.6,3.4)),(.62,(-.8,-6.9,5.6)),(.70,(-1.,-5.6,5.9)),(.80,(-1.6,-1.4,5.6)),(.86,(-1.2,-1.4,4.2)),(1,(-1.6,-5.0,7.2))]),40,tw=(2,-6))
-    armed('pis_low',-6,(-1.2,-7.0,6.0),(8,42,0),(.5,1.5,-.8),tw=(0,-4))
-    armed('pis_aim',-6,(-1.2,-.9,7.6),(0,0,0),(.3,1.5,-.9),head=(3,-3,0),tw=(-6,-10))
+        lambda u:(0,)+sl(u,[(0,(-1.6,-5.0,7.2)),(.16,(-1.2,-6.2,5.8)),(.32,(3.2,-9.4,4.4)),(.44,(4.4,-9.6,3.4)),(.62,(-.8,-6.9,5.6)),(.70,(-1.,-5.6,5.9)),(.80,(-1.6,-1.4,5.6)),(.86,(-1.2,-1.4,4.2)),(1,(-1.6,-5.0,7.2))]),40,tw=(16,28))
+    armed('pis_low',-6,(-1.2,-7.0,6.0),(8,42,0),(.5,1.5,-.8),tw=(16,20))
+    armed('pis_aim',-6,(-1.2,-.9,7.6),(0,0,0),(.3,1.5,-.9),head=(3,-3,0),tw=(18,24))
     armed('pis_hip',-4,(-6.8,-9.8,-.2),(0,84,0),(0,6.6,-9.8,1.6),tw=(8,16))
     armed('pis_reload',-10,lambda u:sl(u,[(0,(-1.6,-4.4,5.)),(.2,(-2.,-3.4,4.8)),(.8,(-2.,-3.4,4.8)),(1,(-1.6,-4.4,5.))]),lambda u:sl(u,[(0,(6,10,0)),(.18,(16,-28,-20)),(.78,(14,-24,-16)),(1,(6,10,0))]),
-        lambda u:(0,)+sl(u,[(0,(.0,-5.0,5.4)),(.18,(.2,-6.6,4.8)),(.36,(4.8,-9.8,1.4)),(.58,(.2,-7.2,4.8)),(.66,(-.4,-5.8,5.)),(.80,(-.8,-1.6,5.2)),(.88,(-.8,-1.6,3.8)),(1,(.0,-5.0,5.4))]),36,tw=(2,-4))
+        lambda u:(0,)+sl(u,[(0,(.0,-5.0,5.4)),(.18,(.2,-6.6,4.8)),(.36,(4.8,-9.8,1.4)),(.58,(.2,-7.2,4.8)),(.66,(-.4,-5.8,5.)),(.80,(-.8,-1.6,5.2)),(.88,(-.8,-1.6,3.8)),(1,(.0,-5.0,5.4))]),36,tw=(16,20))
     # ---- a roll over the shoulders; then falling forwards, stiff, getting up from the belly, and dragged out of a car
     F=[];N=20
     for i in range(N):
@@ -276,7 +294,7 @@ def clips():
         v=stand(v,'climb',l,q);P=solve(v);n=P['head'][0];Q=turn(v[K['prx']],v[K['prz']],v[K['pry']])@turn(v[K['cx']],v[K['cz']],v[K['cy']]);w=v.copy()
         for s,x in(('l',5.2),('r',-5.2)):
             T=Q.T@(A([x,r+1.3,f+1.2])-n)
-            w,e=reach(w,s,T,g((0,4),(10,34),(N-1,20)),start=(0.,-2.95,.15) if i==0 else hands[s],only=True);hands[s]=w[[K[s+m] for m in('ax','az','e')]].copy()
+            w,e=bend(w,s,T,g((0,24),(10,46),(N-1,26)),near=hands.get(s));hands[s]=w[K[s+'ay']]
             if DEBUG:print(i,s,'hand off',round(e,2),(w[[K[s+m] for m in('ax','az','e')]]/D).round(),'feet',[round(float(v) if 0 else float(np.linalg.norm(feet(w)[c][0]-A(u[:3])[[0,2,1]])),1) for c,u in(('l',l),('r',q))])
         a=e3(i,14.5,21);J=[K[s+m] for s in 'lr' for m in('ax','az','ay','e')];v[J]=w[J]*(1-a)+end[J]*a;F.append(v*(1-on)+end*on if i==N-1 else v)
     F=A(F)
@@ -301,7 +319,7 @@ def check(c):
         for v in F:
             f=feet(v)
             for a in 'lr':lo=min(lo,f[a][0][1]-abs((f[a][1]@A([0,0,2.]))[1]))
-        J=[i for i,f in enumerate(FIELDS) if f[0]!='g' and f not in('px','py','pz') and f[1:] not in('sy','sz')];d=np.abs(np.diff(np.concatenate([F,F[:1]]) if s or n in('idle','crouch','skid','sit','drive','ride','lie','scared','talk','swim','float') else F,axis=0))[:,J];i,q=np.unravel_index(d.argmax(),d.shape)
+        J=[i for i,f in enumerate(FIELDS) if f[0]!='g' and f not in('px','py','pz') and f[1:] not in('sy','sz')];d=np.abs(np.diff(np.concatenate([F,F[:1]]) if s or n in('idle','crouch','skid','sit','drive','ride','lie','scared','talk','swim','float','bike','board','rider','pillion') else F,axis=0))[:,J];i,q=np.unravel_index(d.argmax(),d.shape)
         print(f'{n:9s} frames {len(F):3d} stride {s:5.1f}  standing foot off by {worst.get(n,[0,0])[0]:.2f}px, swinging {worst.get(n,[0,0])[1]:.2f}px  lowest sole {lo:6.2f}px  biggest step {d.max()/D:5.1f} deg ({FIELDS[J[q]]} at {i})')
 if __name__=='__main__':
-    c=clips();check(c);print({k:round(v[0],2) for k,v in worst.items() if 'hands' in k});np.savez('work/clips.npz',names=list(c),frames=[len(F) for F,_ in c.values()],stride=[s for _,s in c.values()],data=np.concatenate([F for F,_ in c.values()]),climb=np.array(CLIMB))
+    c=clips();[c.__setitem__(n,c.pop(n)) for n in('bike','board','rider','pillion')];check(c);print({k:round(v[0],2) for k,v in worst.items() if 'hands' in k});np.savez('work/clips.npz',names=list(c),frames=[len(F) for F,_ in c.values()],stride=[s for _,s in c.values()],data=np.concatenate([F for F,_ in c.values()]),climb=np.array(CLIMB))

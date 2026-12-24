@@ -24,7 +24,7 @@ ivec2 org;
 vec4 skin(vec2 uv){vec3 c=texelFetch(InSampler,org+skinAt(ivec2(clamp(uv,0.,63.99))),0).rgb;return vec4(c,distance(c,vec3(1.,0.,1.))<.02?0.:1.);}
 vec3 toBody(vec3 v){float c=cos(feet.w),s=sin(feet.w);return vec3(v.x*c+v.z*s,v.y,-v.x*s+v.z*c);}
 vec3 toWorld(vec3 v){float c=cos(feet.w),s=sin(feet.w);return vec3(v.x*c-v.z*s,v.y,v.x*s+v.z*c);}
-vec3 at(vec2 uv,float d){vec4 p=inv*vec4(uv*2.-1.,d,1.);return p.xyz/p.w;}
+vec3 at(vec2 uv,float d){vec4 p=inv*vec4(uv*2.-1.,CLIP_Z(DepthSampler,d),1.);return p.xyz/p.w;}
 bool hit;vec2 huv;vec4 k;
 float trace(vec3 o,vec3 d,float far){
     hit=false;

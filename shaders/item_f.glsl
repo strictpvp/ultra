@@ -27,7 +27,7 @@ vec3 bil(ivec2 o,ivec2 size,vec2 t,bool wrap){
 }
 float level(vec2 t){vec2 x=dFdx(t),y=dFdy(t);float a=dot(x,x),b=dot(y,y),hi=max(a,b),lo=max(min(a,b),hi*.02);return max(0.,.25*(log2(hi)*.9+log2(lo)*1.1));}
 vec3 sign_(int i,vec2 t,ivec2 o){            // the copies of half and quarter size are averaged here; as a loop, so that not everything is fetched at once
-    bool one=i==0||i>2;int n=one?1:4;float e=one?0.:float(i)*.5;ivec2 s=one?ivec2(2048)>>i:ivec2(2048);if(one)t/=exp2(float(i));o+=SIGN[one?i:0];vec3 c=vec3(0.);
+    bool one=i==0||i>2;int n=one?1:4;float e=one?0.:float(i)*.5;ivec2 s=one?ivec2(2048)>>i:ivec2(2048);if(i<3)s.x-=2;if(one)t/=exp2(float(i));o+=SIGN[one?i:0];vec3 c=vec3(0.);
     for(int k=0;k<n;k++)c+=bil(o,s,t+e*vec2((k&1)*2-1,(k&2)-1),false);return c/float(n);
 }
 vec3 paint(int m,vec2 uv,ivec2 o){

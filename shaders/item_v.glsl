@@ -24,7 +24,7 @@ ivec2 sheet,at0;
 #include <ultra:tiles.glsl>
 #include <ultra:camera.glsl>
 vec3 tx(int i){return round(texelFetch(Sampler0,at0+ivec2(i,0),0).rgb*255.);}
-ivec2 corner(int f,int c){int e=f-MAIN;ivec2 k=ivec2(c>=2?8:0,(c==1||c==2)?1:0);return e<0?ivec2((f%256)*16,(f/256)*2)+k:BLOCK+ivec2((e%64)*16,(e/64)*2)+k;}
+ivec2 corner(int f,int c){int e=f-MAIN;ivec2 k=ivec2(c>=2?8:0,(c==1||c==2)?1:0);return e<0?ivec2((f%255)*16,(f/255)*2)+k:BLOCK+ivec2((e%64)*16,(e/64)*2)+k;}
 vec4 probeAt(ivec3 c){return vec4(dec(texelFetch(Sampler0,sheet+slot(c.y)+c.xz,0).rgb),texelFetch(Sampler0,sheet+slot(10+c.y/3)+c.xz,0)[c.y%3]);}
 vec4 probe(vec3 p){
     if(!source(p))return vec4(0.,0.,0.,1.);

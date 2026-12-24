@@ -3,7 +3,8 @@
 Kinds: 0 nothing, 1 mesh (0 street, 1 room, 2 open air, 3 draped over the land), 2 loose thing, 3 its numbers, 4 seen from afar (0 and 3 only when their square or tile is far, 1 always, 2 flats), 5 frame numbers (1 backdrop), 6 people, 7 = 255 index face.
 Long meshes do not get a model each: index faces 0..1023 are shared, and the first face of the piece comes in as a constant tint."""
 import numpy as np,struct,zlib
-W=4096;PER=256;MAIN=360448;BLOCK=1024;SPAN=36.;TILE=16.
+# The game puts a rim of one texel round every sprite: a wider sheet than 4094 would make its atlas 8192 wide, and half of it empty
+W=4094;PER=255;MAIN=360570;BLOCK=1024;SPAN=36.;TILE=16.
 def png(path,a):
     h,w,c=a.shape;raw=np.concatenate([np.zeros((h,1),np.uint8),a.reshape(h,w*c)],1).tobytes()
     ch=lambda k,d:struct.pack('>I',len(d))+k+d+struct.pack('>I',zlib.crc32(k+d))
@@ -30,19 +31,19 @@ class Sheet:
         if raw is not None:ph,pl=raw[...,:3],raw[...,3:]
         for j,t in enumerate([ph,pl,n,np.stack([one*71,194+(I>>16),K],-1),np.stack([lh[...,0],ll[...,0],lh[...,1]],-1),np.stack([ll[...,1],M,tl[...,1]],-1),np.stack([th[...,0],tl[...,0],th[...,1]],-1),np.stack([I>>8&255,I&255,c],-1)]):s.data[y,x+j,:3]=t
     def spot(s,i,at=None):
-        """Where a face lies: 256 to a pair of rows; those past MAIN in a block of their own (at: its place in the finished sheet), 64 to a pair of rows."""
+        """Where a face lies: 255 to a pair of rows; those past MAIN in a block of their own (at: its place in the finished sheet), 64 to a pair of rows."""
         i=np.asarray(i);e=i-MAIN;b=(0,s.top) if at is None else at;k=BLOCK//16;return np.where(e<0,i%PER*16,b[0]+e%k*16),np.where(e<0,i//PER*2,b[1]+e//k*2)
     def pad(s):
         """Empty faces, so that the last index model of a piece finds nothing to draw."""
         k=-s.n%4;k and s.quads(0,np.zeros((k,4,3)),np.zeros((k,4,3)))
     def image(s,a):s.tex.append(np.asarray(a));return len(s.tex)-1
-    def finish(s,most=7936):
+    def finish(s,most=7960):
         """Places the pictures in the given order, each on the lowest free stretch. Leaves the sheet in s.a and returns the corners."""
         s.tex.append(s.data[s.top:,:BLOCK,:3]);l=len(s.tex);order=[*range(l-2),l-1,l-2];at={}                 # the block fills the gap before the band at the bottom
-        sky=np.full(W//32,s.top)
+        sky=np.full(-(-W//32),s.top)
         for i in order:
-            h,w=s.tex[i].shape[:2];k=-(-w//32);t=[sky[a:a+k].max() for a in range(len(sky)-k+1)];a=int(np.argmin(t));at[i]=(a*32,int(t[a]));sky[a:a+k]=t[a]+h
-        H=-(-int(sky.max())//256)*256;assert H<=most,('sheet too tall',int(sky.max()),'faces',s.n);out=np.zeros((H,W,4),np.uint8);out[...,3]=255;out[:s.top]=s.data[:s.top]
+            h,w=s.tex[i].shape[:2];k=-(-w//32);t=[sky[a:a+k].max() for a in range(len(sky)-k+1) if a*32+w<=W];a=int(np.argmin(t));at[i]=(a*32,int(t[a]));sky[a:a+k]=t[a]+h
+        H=-(-int(sky.max())//8)*8;assert H<=most,('sheet too tall',int(sky.max()),'faces',s.n);out=np.zeros((H,W,4),np.uint8);out[...,3]=255;out[:s.top]=s.data[:s.top]
         for i,(x,y) in at.items():a=s.tex[i];out[y:y+a.shape[0],x:x+a.shape[1],:a.shape[2]]=a
         s.H=H;s.a=out;s.block=at[l-1];return at
     def speck(s,i,tint=0):

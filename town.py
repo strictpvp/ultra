@@ -4,6 +4,7 @@ from pathlib import Path
 import numpy as np
 sys.path.append(str(Path(__file__).parent/'city'))
 import terrain as T
+from shapes import MAT
 W=Path(__file__).parent/'city/work';C,U=[dict(np.load(W/n)) for n in('city.npz','outer.npz')]
 C['paints'][11]=C['paints'][1];C['place_paint'][C['place_paint']==11]=4          # paint 11: a police car with its lamps on, white like the others
 BARK=(.27,.32,.40);SRC=T.SRC;FAR=112.;RT=160.;TX,TZ=40,30
@@ -40,13 +41,30 @@ for t,(k,s,lv,v) in T.TILES.items():WHERE.setdefault((k,s),[]).append(t)
 ROOMK=C['roomk'].tolist();ROOMT=[intile(x,z) for x,_,z in C['rooms']]
 PN=C['prop'].tolist();HULL={n:C['h_'+n].tolist() for n in PN};MATS=['wood','metal','plastic','glass','box','pot','cloth','car'];KIND={n:str(C['k_'+n]) for n in PN}
 CARS=('sedan','hatch','suv','van','taxi','police','truck');BIG=CARS+('moto','scooter','vending','parasol','mailbox','barrier','drum')
+def panes():
+    """The panes one sees through, all of them facing z: (x0, x1, low, high, z), and for every solid with panes in it their numbers."""
+    g=(C['s_mat']==MAT['glass'])&(np.abs(C['s_tint']-(.98,.96,.92)).max(1)<.012);P=C['s_P'][g];a,b=P.min(1),P.max(1);o=[];w={}
+    for p,q in zip(a.astype(float),b.astype(float)):
+        x,y,z=(p+q)/2;hit=[i for i,s in enumerate(BOXES) if s[0]-.02<=x<=s[2]+.02 and s[1]-.02<=z<=s[3]+.02 and s[4]-.02<=y<=s[5]+.02 and min(s[2]-s[0],s[3]-s[1])<.5]
+        if not hit or q[1]-p[1]<.35:continue
+        for i in hit:w.setdefault(i,[]).append(len(o))
+        o.append((p[0],q[0],p[1],q[1],z))
+    assert len(o)<1000 and all(max(o[j][4] for j in l)-min(o[j][4] for j in l)<.12 for l in w.values());return o,w
+def inway(x,z):
+    """Where a car that stands is in the way of those that drive: beside the borders of a block, where the streets run, along the wide street through its middle, and on the crossings."""
+    a,b=[min(v%64,64-v%64) for v in(x-T.X0,z-T.Z0)];c=(z-T.Z0)%64;return min(a,b)<5.5 or max(a,b)<9.6 or min(abs(c-20.6),abs(c-43.5))<.3
+def bay(x,z):
+    """Whether a place of the source town is in a car park: the two open ones and the one of the flats."""
+    return abs(abs(z)-55.4)<.6 or 102<x<140 and abs(z-32.7)<.6
+BAYS=[(x,-55.4) for x in(116.05,118.95,130.55,136.35)]+[(x,55.4) for x in(14.85,11.95,6.15,.35,-5.45,-11.2,-14.1,-17.)]+[(x,32.7) for x in(108.5,117.05,125.6)]      # bays without a car: two-wheelers stand there
 def things():
     """(tile, name, paint, x, y, z, turn) of every loose thing in the world."""
     r=np.random.default_rng(5);o=[]
-    for n,p,(x0,y,z0,t) in zip(C['place_name'].tolist(),C['place_paint'].tolist(),C['place'].tolist()):
+    places=list(zip(C['place_name'].tolist(),C['place_paint'].tolist(),C['place'].tolist()))+[(('moto','scooter','moto','scooter','bike','kick')[(i*2+k)%6],0,(x+k*1.1-.55,.12,z,8.)) for i,(x,z) in enumerate(BAYS) for k in(0,1)]
+    for n,p,(x0,y,z0,t) in places:
         for w in WHERE.get(intile(x0,z0),()):
             d=shift(w);x,z=x0+d[0],z0+d[2]
-            if n in CARS+('moto','bike','scooter') and r.random()<.25:continue
+            if n in CARS+('moto','bike','scooter') and r.random()<.25 or n in CARS+('moto','scooter') and (inway(x,z) or not bay(x0,z0)):continue
             o.append((w,n,int(p) if n not in CARS or n in('taxi','police') else int(r.integers(12)),x,y+d[1],z,t))
     y=float(T.height(*U['rest']))
     a=T.PADS[0]

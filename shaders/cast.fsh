@@ -16,11 +16,11 @@ bool slim;
 #include <ultra:body.glsl>
 vec3 toBody(vec3 v){float c=cos(feet.w),s=sin(feet.w);return vec3(v.x*c+v.z*s,v.y,-v.x*s+v.z*c);}
 vec3 toWorld(vec3 v){float c=cos(feet.w),s=sin(feet.w);return vec3(v.x*c-v.z*s,v.y,v.x*s+v.z*c);}
-vec3 at(vec2 uv,float d){vec4 p=inv*vec4(uv*2.-1.,d,1.);return p.xyz/p.w;}
+vec3 at(vec2 uv,float d){vec4 p=inv*vec4(uv*2.-1.,CLIP_Z(DepthSampler,d),1.);return p.xyz/p.w;}
 void main(){
-    slim=(int(misc.w+.5)&1)>0;ivec2 px=ivec2(gl_FragCoord.xy);float depth=texelFetch(DepthSampler,px,0).r;if(depth<=1e-7||texelFetch(HitSampler,px,0).a>=.5)discard;daylight();      // nothing behind the body itself
+    slim=(int(misc.w+.5)&1)>0;bool noSun=misc.w>63.;ivec2 px=ivec2(gl_FragCoord.xy);float depth=texelFetch(DepthSampler,px,0).r;if(depth<=1e-7||texelFetch(HitSampler,px,0).a>=.5)discard;daylight();      // nothing behind the body itself
     vec3 rel=at(gl_FragCoord.xy/ScreenSize,depth)-feet.xyz,m=rel-vec3(0.,.9,0.);float k=dot(m,-SUN);vec3 q=m+SUN*k;               // distance from the shadow axis
-    bool shade=k>-1.3&&dot(q,q)<1.7&&k<5.,touch=dot(rel,rel)<1.;if(!shade&&!touch)discard;fragColor=vec4(1.,1.,1.,0.);
+    bool shade=k>-1.3&&dot(q,q)<1.7&&k<5.&&!noSun,touch=dot(rel,rel)<1.;if(!shade&&!touch)discard;fragColor=vec4(1.,1.,1.,0.);
     if(shade&&texelFetch(InSampler,px,0).a<.995)fragColor.r=bodySoft(toBody(rel)/PX,toBody(SUN),7.);
     if(touch)fragColor.g=sqrt(clamp(body(toBody(rel)/PX,14.)/11.,0.,1.));
 }

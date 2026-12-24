@@ -75,25 +75,26 @@ vec4 smoke(vec3 q,vec3 d,float dist,float R,float seed){                       /
     float k,r=passes(q,d,k);if(r>R||k<-R)return vec4(0.);float h=sqrt(R*R-r*r),a=max(k-h,0.),b=min(k+h,dist);if(b<=a)return vec4(0.);
     vec3 p=(d*k-q)/R;float n=noise(p.xy*2.6+seed*7.1+p.z*1.7)*.62+noise(p.yz*5.3-seed*3.7)*.38;return vec4(clamp((b-a)/(2.*R)*1.9-(1.-n)*.95,0.,1.),n,k,1.);
 }
+//GUNSL
 void bangs(inout vec3 col,vec3 d,float dist,ivec2 px){
     vec3 lit=indoor(probe(feet.xyz+vec3(0.,1.2,0.)+misc.xyz))+SUN_COL*.10,here=d*dist;float k,u;
     if(muzzle.w>-.5){
-        vec3 m=muzzle.xyz-eye.xyz;float a=max(muzzle.w,0.);
-        if(a<3.){vec3 e=here-m;col*=1.+vec3(1.,.72,.42)*clamp((3.-a)*.6,0.,1.)*mix(6.5,1.5,DAY)*exp(-dot(e,e)*.05);flash(col,d,dist,m,aimed.xyz,a,kinds.y<.5?.30:.26,kinds.z);}
-        if(a<3.&&blow.w>=0.&&blow.w<3.&&kinds.x<4.){                // the way of the bullet, for an instant
+        vec3 m=muzzle.xyz-eye.xyz;float a=max(muzzle.w,0.);int md=int(misc.w+.5)/2;bool own=md==2||md==5;
+        if(a<3.){vec3 e=here-m;col*=1.+vec3(1.,.72,.42)*clamp((3.-a)*.6,0.,1.)*mix(6.5,1.5,DAY)*exp(-dot(e,e)*.05)*(own?.13:1.);vec3 was=col;flash(col,d,dist,m,aimed.xyz,a,GUNF[int(kinds.y)]*(own?.55:1.),kinds.z);if(own)col=was+(col-was)*.16;}      // through one's own eyes the fire is an arm's length away: it must not hide what stands behind it
+        if(a<3.&&blow.w>=0.&&blow.w<3.&&(kinds.x<4.||kinds.x>8.5)){                // the way of the bullet, for an instant
             vec3 t=blow.xyz-eye.xyz;float L=length(t-m),s=clamp(a*.5,0.,1.),r=streak(mix(m,t,max(s-min(9./L,.6),0.)),mix(m,t,min(s+.02,1.)),d,k,u);if(k>.05&&k<dist+.2){float w=.012+.0016*k;col+=vec3(1.,.74,.36)*3.4*exp(-r*r/(w*w))*u;}}
         for(int i=0;i<2;i++){float t=a+float(i)*3.;if(t>13.||i>0&&aimed.w<2.)continue;vec3 q=m+aimed.xyz*(.10+.10*float(i))+vec3(.0,.012,.0)*t;float R=.05+.020*t;vec4 s=smoke(q,d,dist,R,kinds.z+float(i)*5.);col=mix(col,lit*.75,s.x*.34*(1.-t/13.));}
         if(aside.w>.5){                                              // brass: thrown out to the right, it falls, rings on the ground once and lies there for a moment
             vec3 c0=port.xyz-eye.xyz;float near_=passes(c0-vec3(0.,.7,0.)+aside.xyz*.5,d,k);
-            if(near_<2.1&&k>-2.){
-                float gap=kinds.y<.5?2.:5.,low=port.w-eye.y;int n=int(clamp(aimed.w,1.,14.));
+            float gap=GUNG[int(kinds.y)];int sort_=GUNE[int(kinds.y)];if(near_<2.1&&k>-2.&&gap>0.){
+                float low=port.w-eye.y;int n=int(clamp(aimed.w,1.,14.));
                 for(int i=0;i<n;i++){
-                    float T=(a+float(i)*gap);if(T>42.)break;float t=T/20.,s=kinds.z-float(i)*gap,v=1.5+.8*h1(s),up=1.0+.6*h1(s+1.);vec3 w=normalize(aside.xyz+vec3(h1(s+2.)-.5,0.,h1(s+3.)-.5)*.5);w.y=0.;
+                    float T=(a+float(i)*gap)-(sort_>0?6.:0.);if(T<0.)continue;if(T>42.)break;float t=T/20.,s=kinds.z-float(i)*gap,v=1.5+.8*h1(s),up=1.0+.6*h1(s+1.);vec3 w=normalize(aside.xyz+vec3(h1(s+2.)-.5,0.,h1(s+3.)-.5)*.5);w.y=0.;
                     float h0=c0.y-low,t1=(up+sqrt(up*up+19.6*max(h0,.02)))/9.8,y,go=t,sp=T*1.1;
                     if(t<t1)y=h0+up*t-4.9*t*t;else{float q=t-t1,v2=1.25;y=max(v2*q-4.9*q*q,0.);go=t1+min(q,.3)*.45;sp=t1*22.+min(q,.3)*30.;}
-                    vec3 c=vec3(c0.x+w.x*v*go,low+y+.004,c0.z+w.z*v*go);float g=s*1.7+sp;vec3 x=normalize(vec3(cos(g),y>.001?sin(sp*.8)*.8:0.,sin(g)))*.021;
-                    float r=streak(c-x,c+x,d,k,u),R=.0085,f=k/ScreenSize.y*1.1;if(k<.05||k>dist+.03||r>R+f)continue;
-                    float e=sqrt(max(1.-r*r/(R*R),0.));vec3 b=vec3(.86,.60,.24)*(lit*(.55+.9*e)+SUN_COL*.20*e+vec3(1.,.72,.42)*clamp((3.-a)*.6,0.,1.)*.8*e)+vec3(1.,.86,.55)*lit*pow(e,8.)*.8;col=mix(col,b,clamp((R+f-r)/(2.*f),0.,1.)*smoothstep(42.,34.,T));
+                    vec3 c=vec3(c0.x+w.x*v*go,low+y+.004,c0.z+w.z*v*go);float g=s*1.7+sp;vec3 x=normalize(vec3(cos(g),y>.001?sin(sp*.8)*.8:0.,sin(g)))*(sort_==1?.030:sort_==2?.036:.021);
+                    float r=streak(c-x,c+x,d,k,u),R=sort_==1?.0125:sort_==2?.0095:.0085,f=k/ScreenSize.y*1.1;if(k<.05||k>dist+.03||r>R+f)continue;
+                    float e=sqrt(max(1.-r*r/(R*R),0.));vec3 b=(sort_==1&&u>.28?vec3(.72,.05,.03):vec3(.86,.60,.24))*(lit*(.55+.9*e)+SUN_COL*.20*e+vec3(1.,.72,.42)*clamp((3.-a)*.6,0.,1.)*.8*e)+vec3(1.,.86,.55)*lit*pow(e,8.)*.8;col=mix(col,b,clamp((R+f-r)/(2.*f),0.,1.)*smoothstep(42.,34.,T));
                 }
             }
         }
@@ -120,6 +121,13 @@ void bangs(inout vec3 col,vec3 d,float dist,ivec2 px){
             float hot=clamp(1.35-t/(13.+7.*h1(s+5.))-v.y*.55,0.,1.),fade=1.-smoothstep(38.,70.,a+s);vec3 b=mix(lit*.16+.004,vec3(1.,.33,.055)*5.,smoothstep(.02,.45,hot));b=mix(b,vec3(1.,.74,.36)*9.,smoothstep(.45,1.,hot));col=mix(col,b,smoothstep(0.,.95,v.x)*fade);
         }
         if(a<34.)for(int i=0;i<12;i++){float s=float(i)+20.,t=a/20.,v=5.+7.*h1(s),w=s*2.4;vec3 g=vec3(sin(w)*(.5+.5*h1(s+1.)),.55+.7*h1(s+2.),cos(w)*(.5+.5*h1(s+3.)))*v,c=q+g*t-vec3(0.,4.9*t*t,0.),h=q+g*(t-.05)-vec3(0.,4.9*(t-.05)*(t-.05),0.);float z,r=streak(h,c,d,z,u);if(z<.05||z>dist)continue;float n=.030+.0012*z;col+=vec3(1.,.50,.14)*4.*exp(-r*r/(n*n))*(1.-a/34.);}
+    }else if(kind==9){                                                // a pane comes down: bits of glass that tumble and catch the light
+        float a=blow.w,t=a/20.;if(a>26.||off2>9.)return;
+        for(int i=0;i<22;i++){
+            float s=float(i)+blow.x*3.;vec3 c=q+vec3((h1(s)-.5)*1.5,(h1(s+1.)-.5)*1.7,0.)+vec3(h1(s+2.)-.5,.5*h1(s+3.)-.1,(h1(s+4.)-.5)*2.4)*1.5*t-vec3(0.,4.9*t*t,0.);
+            float g=s*2.1+a*(.5+h1(s+5.)),l=.025+.055*h1(s+6.);vec3 x=vec3(cos(g),sin(g)*.8,sin(g*.7+s))*l;float z,r=streak(c-x,c+x,d,z,u);if(z<.05||z>dist+.1)continue;
+            float w=.010+.0010*z,m=smoothstep(w,w*.35,r);if(m<=0.)continue;float sh=pow(abs(sin(g*1.3+s)),6.);col=mix(col,col*.55+lit*vec3(.55,.72,.75)*(.6+.8*h1(s+7.)),m*.75);col+=(SUN_COL*.8+lit*2.)*sh*m;
+        }
     }else if(kind==8){                                                // smoke of something that burns
         float a=blow.w;if(a>30.||off2>40.)return;
         for(int i=0;i<5;i++){float s=float(i),t=a+s*2.;vec3 c=q+vec3(h1(s)-.5,.25*s+t*.05,h1(s+1.)-.5)*1.3;vec4 v=smoke(c,d,dist,.5+t*.045,s+blow.x);col=mix(col,mix(lit*.14,vec3(1.,.4,.08)*3.,smoothstep(7.,0.,t)*step(.45,v.y)),v.x*.8*(1.-smoothstep(16.,30.,a+s)));}
@@ -138,7 +146,15 @@ void bangs(inout vec3 col,vec3 d,float dist,ivec2 px){
     }
 }
 #endif
-vec3 at(vec2 uv,float d){vec4 p=inv*vec4(uv*2.-1.,d,1.);return p.xyz/p.w;}
+vec3 at(vec2 uv,float d){vec4 p=inv*vec4(uv*2.-1.,CLIP_Z(DepthSampler,d),1.);return p.xyz/p.w;}
+// Window panes that were shot: up to 24 of them, each says where its middle and the ends of its half axes are, like the loose things. Some teeth stay in the frame.
+bool holed(vec3 p){
+    for(int i=205;i<229;i++){
+        if(propKind(i)<0)continue;vec3 o=propPoint(i,0),q=p-o;if(abs(q.z)>.35)continue;vec2 h=vec2(length(propPoint(i,1)-o),length(propPoint(i,2)-o)),e=h-abs(q.xy);if(min(e.x,e.y)<0.)continue;
+        float a=atan(q.y/h.y,q.x/h.x)*4.2+o.x,f=fract(a),n=floor(a),k=fract(sin(n*12.9898+4.1)*43758.5453);if(min(e.x,e.y)>.015+(.05+.34*k*k)*(1.-abs(2.*f-1.))*min(h.x,h.y))return true;
+    }
+    return false;
+}
 void main(){
     vec2 texCoord=gl_FragCoord.xy/ScreenSize;org=ivec2(0);
     ivec2 px=ivec2(gl_FragCoord.xy);if(eye.w<.5){fragColor=vec4(texelFetch(InSampler,px,0).rgb,0.);return;}
@@ -146,12 +162,12 @@ void main(){
     if(px.y<DATA.y){fragColor=vec4(0.,0.,0.,1.);return;}   // hidden numbers
     // The loose things come first: their loop needs many registers, so nothing else is kept through it.
     float depth=texelFetch(DepthSampler,px,0).r;vec2 pr=vec2(1.);
-    if(depth>1e-7&&texelFetch(BodySampler,px,0).a<=.5){float a=texelFetch(InSampler,px,0).a;pr=propShade(at(texCoord,depth)+misc.xyz,gridMid(feet.xyz+misc.xyz),a<.995&&a>=.036&&lum(SUN_COL)>.002);}
+    if(depth>1e-7&&texelFetch(BodySampler,px,0).a<=.5){float a=texelFetch(InSampler,px,0).a;pr=propShade(at(texCoord,depth)+misc.xyz,gridMid(feet.xyz+misc.xyz),a<.995&&a>=.036&&lum(SUN_COL)>.002&&kinds.w<.5);}
     vec4 c=texelFetch(InSampler,px,0);bool pane=c.a<.036&&depth>1e-7;float keep=pane?c.a:1.;if(c.a<.036)c.a=1.;vec3 d=normalize(at(texCoord,.5)-eye.xyz),p=at(texCoord,depth);
     bool far=depth<=1e-7;float dist=far?1e4:length(p-eye.xyz);vec3 col;vec4 b=texelFetch(BodySampler,px,0);
     if(b.a>.5){col=dec(b.rgb);dist=min(dist,distance(eye.xyz,feet.xyz+vec3(0.,.9,0.)));far=true;}
     else if(far){if(d.y<0.){d.y=.0001;d=normalize(d);}col=sky(d);}
-    else{col=dec(c.rgb);bool lit=c.a<.995&&lum(SUN_COL)>.002;float s=lit||pane?sunAt(px,dist):1.;col*=mix(c.a,1.,s*b.r*pr.x)*mix(.45,1.,b.g)*pr.y;
+    else{col=dec(c.rgb);bool lit=c.a<.995&&lum(SUN_COL)>.002;float s=(lit||pane)&&kinds.w<.5?sunAt(px,dist):1.;col*=mix(c.a,1.,s*b.r*pr.x)*mix(.45,1.,b.g)*pr.y;
         if(pane&&s>.02){ivec2 q=clamp(px,ivec2(2),ivec2(ScreenSize)-3);vec3 u=at((vec2(q+ivec2(2,0))+.5)/ScreenSize,texelFetch(DepthSampler,q+ivec2(2,0),0).r)-at((vec2(q-ivec2(2,0))+.5)/ScreenSize,texelFetch(DepthSampler,q-ivec2(2,0),0).r),v=at((vec2(q+ivec2(0,2))+.5)/ScreenSize,texelFetch(DepthSampler,q+ivec2(0,2),0).r)-at((vec2(q-ivec2(0,2))+.5)/ScreenSize,texelFetch(DepthSampler,q-ivec2(0,2),0).r),n=cross(u,v);float l=length(n);if(l>1e-12){n/=l;if(dot(n,d)>0.)n=-n;col+=SUN_COL*min(ggx(n,-d,SUN,.10)*.8,6.)*s;}}}      // the sun in a pane
     if(!far){float h=1.-exp(-max(dist-14.,0.)*.00105);vec3 fd=normalize(vec3(d.x,max(d.y,.02),d.z));col=mix(col,skyBase(fd)*.92,h);}
 #ifdef BUSY
@@ -160,5 +176,6 @@ void main(){
     if(b.a<.5&&b.b<.995){                       // through the sight of the long gun: coated glass, darker to the rim, and the red dot
         float w=min((1.-b.b)/.6,1.);col=col*mix(vec3(1.),vec3(.74,.93,.90),w)*(1.-.35*smoothstep(.5,1.,w))+skyBase(normalize(vec3(-d.x,.45,-d.z)))*vec3(.030,.018,.045)*(.6+w);if(b.b<.26)col=mix(col,vec3(3.4,.10,.05),1.-b.b/.25);
     }
+    if(pane&&holed(p+misc.xyz))keep=12./255.;
     if(b.a>.5)keep=1.;fragColor=vec4(enc(col),keep);
 }

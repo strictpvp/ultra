@@ -104,3 +104,18 @@ w('slay2',calc('dmg=34;pfx=fx;pfz=fz;pow=0;lift=0;zq2+=1'),'function ultra:npc/s
 # two players: any of the functions above for the player who has place s
 w('p2f','$scoreboard players set #slot v $(s)','function ultra:slot/to','$execute as @a[scores={u.pl=$(s)},limit=1] at @s run function $(f) $(a)')
 w('p2n','$scoreboard players set #slot v $(s)','function ultra:slot/to','$execute as @a[scores={u.pl=$(s)},limit=1] at @s run function $(f)')
+
+# witnesses and stars, every fifth tick for n lines; j7 = people pulled out of cars, wts = witnesses, clo = distance of the nearest officer or police car in metres
+w('wl','$scoreboard players set #wln v $(n)','function minecraft:wl1')
+w('wl1',calc('wln-=1;clo=9999;zst=st'),'execute store result score #wts v if entity @e[type=item_display,tag=u.npc,scores={u.wt=1..}]','execute store result score #j7 v if entity @e[type=item_display,tag=u.npc,scores={u.nj=7}]','execute store result score #ncl v if entity @e[type=item_display,tag=u.npc,scores={u.ns=19}]','execute store result score #npl v if entity @e[type=item_display,tag=u.pol]','execute as @e[type=item_display,tag=u.npc,scores={u.nj=3}] run function minecraft:wl2','execute as @e[type=item_display,tag=u.pol] run function minecraft:wl2',
+  'tellraw @a ["PB ",'+','.join('"%s=",{score:{name:"#%s",objective:"v"}}," "'%(k,k) for k in('now','heat','rph','sees','lost','wts','ncl','j7','cops','npl','clo','zst','how','msg','wdl','x','z','lkx','lkz','hp'))+']','execute if score #wln v matches 1.. run schedule function minecraft:wl1 5t')
+w('wl2',calc('zt=max(abs(s.nx-x),abs(s.nz-z))//10000;clo=min(clo,zt)'))
+w('nowalk','execute as @e[type=item_display,tag=u.npc] run function ultra:npc/gone')
+w('slayall','execute as @e[type=item_display,tag=u.npc,scores={u.wt=1..}] run function minecraft:slay2')
+w('tell1',calc('crx=x;crz=z;sees=0'),'function ultra:wit/told')
+w('eyes','execute as @e[type=item_display,tag=u.npc,scores={u.nj=3}] run function minecraft:eyes1','execute as @e[type=item_display,tag=u.pol] run function minecraft:eyes1')
+w('eyes1',calc('zq1=(s.nx-x)//1000;zq2=(s.nz-z)//1000;zq3=s.n4;zq4=s.ns;zq5=(rt-0)//1000;zq6=s.nj;zq7=s.cv;zq8=lost'),'tellraw @a ["EY ",'+','.join('"%s=",{score:{name:"#%s",objective:"v"}}," "'%(n,k) for n,k in(('dx','zq1'),('dz','zq2'),('n4','zq3'),('ns','zq4'),('nj','zq6'),('cv','zq7'),('lost','zq8')))+']')
+w('pc','$scoreboard players set #pcn v $(n)','function minecraft:pc1')
+w('pc1',calc('pcn-=1'),'execute as @e[type=item_display,tag=u.pol] run function minecraft:pc2','execute if score #pcn v matches 1.. run schedule function minecraft:pc1 5t')
+w('pc2',calc('zq1=s.nx//1000;zq2=s.nz//1000;zq3=s.n4;zq4=s.cv;zq5=s.slot;zq6=max(abs(s.nx-x),abs(s.nz-z))//10000'),'tellraw @a ["PC ",'+','.join('"%s=",{score:{name:"#%s",objective:"v"}}," "'%(n,k) for n,k in(('x','zq1'),('z','zq2'),('n4','zq3'),('cv','zq4'),('i','zq5'),('d','zq6')))+']')
+for q_,n_ in(('tosedan',48),('tosuv',50)):w(q_,when('st==1','function ultra:veh/out'),'execute as @e[type=item_display,scores={u.use=4,u.kind=%d},limit=1,sort=nearest] run function minecraft:topark1'%n_,'function minecraft:tocar2 with storage ultra:g')

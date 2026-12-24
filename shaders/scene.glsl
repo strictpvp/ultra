@@ -23,7 +23,7 @@ layout(location=29) flat out vec4 gO;
 layout(location=30) flat out vec4 gQ;
 #endif
 ivec2 at_(){return ivec2((gl_VertexIndex<<1)&2,gl_VertexIndex&2);}
-bool slim;
+bool slim,noSun=false;
 #include <ultra:pose.glsl>
 #include <ultra:waves.glsl>
 ivec2 org;
@@ -42,8 +42,9 @@ void scene(){
 #ifdef OTHER
     org=blockAt(OTHER,ScreenSize.x);if(eye.w<.5||distance(cell(16)*255.,vec3(61.,203.,117.))>=2.){eye.w=0.;feet=vec4(0.);misc=vec4(0.);return;}      // nobody there
 #endif
-    int arm=(word(5).x&255)>>3;slim=arm==2;           // what the player's profile says: 1 broad arms, 2 slim ones; without it, slim skins leave a strip beside the arm empty
+    int flags=word(5).x&255,arm=(flags>>3)&3;slim=arm==2;           // what the player's profile says: 1 broad arms, 2 slim ones; without it, slim skins leave a strip beside the arm empty
     if(arm==0){slim=true;for(int i=0;i<12;i++)slim=slim&&max(max(sk(54,20+i).r,sk(54,20+i).g),sk(54,20+i).b)+max(max(sk(55,20+i).r,sk(55,20+i).g),sk(55,20+i).b)<.004||distance(sk(54,20),vec3(1.,0.,1.))<.02;}
+    noSun=(round(texelFetch(InSampler,cellAt(63),0).g*255.)>31.5);
     int mode;vec3 pivot=trueEye(mode),move=chan(1);
     vec4 a=inv*vec4(0.,0.,.5,1.);vec3 f=normalize(a.xyz/a.w-eye.xyz);
 #ifdef OTHER
@@ -58,11 +59,11 @@ void scene(){
     float wk=max(-chan(3).z,0.);if(wk>.001){vec2 w=chan(0).xz;float q;feet.y+=wavesK(w,distance(w,pivot.xz+eye.xz),wk,q);}       // in the water, in a boat: up and down with the waves
     ivec3 b=ivec3(round(cell(59)*255.));blow=vec4(chan(4)+chan(0)-pivot,b.y>0?mod(GameTime*24000.-float(b.z)+4.,256.)-4.:-1.);
 #ifdef BLOW
-    muzzle=vec4(0.,0.,0.,gO.w<1.5&&shot<44.?shot:-1.);aimed=vec4(0.,0.,1.,float(w7.b));foe=vec4(vec3(chan(7).xy,chan(8).y)+chan(0)-pivot,b.x>0?mod(GameTime*24000.-float(b.x)+4.,256.)-4.:-1.);kinds=vec4(float(b.y),gO.w,float(w7.g),0.);port=vec4(0.);aside=vec4(0.);
+    muzzle=vec4(0.,0.,0.,gO.w<7.5&&shot<44.?shot:-1.);aimed=vec4(0.,0.,1.,float(w7.b));foe=vec4(vec3(chan(7).xy,chan(8).y)+chan(0)-pivot,b.x>0?mod(GameTime*24000.-float(b.x)+4.,256.)-4.:-1.);kinds=vec4(float(b.y),floor(gO.w),float(w7.g),noSun?1.:0.);port=vec4(0.);aside=vec4(0.);
     if(muzzle.w>-.5){
-        bool big=gO.w<.5;float c=cos(feet.w),s=sin(feet.w);mat3 W=mat3(vec3(c,0.,s),vec3(0.,1.,0.),vec3(-s,0.,c));
-        muzzle.xyz=feet.xyz+W*(gO.xyz+qrot(gQ,big?vec3(0.,1.62,10.8):vec3(0.,1.22,2.9)))*PX;aimed.xyz=W*qrot(gQ,vec3(0.,0.,1.));
-        port=vec4(feet.xyz+W*(gO.xyz+qrot(gQ,big?vec3(-.45,1.9,.6):vec3(-.3,1.35,.3)))*PX,feet.y+.012);aside=vec4(W*qrot(gQ,normalize(vec3(-1.,.75,-.12))),1.);
+        int id=int(gO.w);float c=cos(feet.w),s=sin(feet.w);mat3 W=mat3(vec3(c,0.,s),vec3(0.,1.,0.),vec3(-s,0.,c));
+        muzzle.xyz=feet.xyz+W*(gO.xyz+qrot(gQ,vec3(0.,GUNM[id])))*PX;aimed.xyz=W*qrot(gQ,vec3(0.,0.,1.));
+        port=vec4(feet.xyz+W*(gO.xyz+qrot(gQ,GUNP[id]))*PX,feet.y+.012);aside=vec4(W*qrot(gQ,normalize(vec3(-1.,.75,-.12))),1.);
     }
 #endif
 }

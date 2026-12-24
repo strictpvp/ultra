@@ -18,8 +18,8 @@ ivec2 cellAt(int c){return ivec2(c,0);}
 int blockOf(int slot,int own){return slot==own?0:slot<own?slot+1:slot;}
 ivec2 blockAt(int b,float width){if(b==0)return ivec2(0);int n=max((int(width)-512)/448,0);return b<=n?ivec2(64+448*b,0):ivec2(448*(b-n-1),DATA.y);}
 ivec2 skinOther(ivec2 t){return ivec2((t.y%7)*64+t.x,2+t.y/7);}
-// Loose things: each writes its origin, two axis ends (9 numbers) and what it is.
-ivec2 propCell(int p,int i){int k=p*10+i+512;return ivec2(k%512,k/512);}
+// Loose things: each writes its origin, two axis ends (9 numbers) and what it is. From 205 on: panes that are gone, in the last row.
+ivec2 propCell(int p,int i){int k=p*10+i+(p>204?4606:512);return ivec2(k%512,k/512);}
 ivec2 skinAt(ivec2 t){return ivec2((t.y%8)*64+t.x,5+t.y/8);}      // the skin, 64x64, eight of its rows beside each other
 const float PX=.05859375;        // one skin pixel in metres
 vec3 float24(float v){           // sign, 7 bit exponent, 16 bit mantissa
@@ -29,3 +29,5 @@ vec3 float24(float v){           // sign, 7 bit exponent, 16 bit mantissa
 }
 float real(vec3 c){c=round(c*255.);if(c.x<1.)return 0.;
     float e=mod(c.x,128.)-63.;return (c.x>=128.?-1.:1.)*exp2(e)*(1.+(c.y*256.+c.z)/65536.);}
+// macOS has no glClipControl: there the game projects to -1..1 and the depth picture holds z*.5+.5. The first data cell is drawn at z=.9999, so it tells which of the two it is. Nothing drawn is 0 in both
+#define CLIP_Z(s,d) (texelFetch(s,cellAt(0),0).r>.99992?(d)*2.-1.:(d))

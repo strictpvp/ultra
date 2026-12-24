@@ -44,25 +44,18 @@ def solve(v):
 def hand(v,s,at=10.3):
     """Centre of the fist, from the neck, in the frame of the chest."""
     g=lambda *n:[v[K[i]] for i in n];sg=1 if s=='l' else -1;R=FLIP@turn(*g(s+'ax',s+'az',s+'ay'));o=A([sg*6.,-2+v[K[s+'sy']],v[K[s+'sz']]])-R@A([0,2.,0]);p,_=centre((o,R,(0,-v[K[s+'e']]),0,0,ARM),at);return p
-E3,E4=np.eye(3),np.eye(4)
-def reach(v,s,target,twist=0.,at=10.3,start=None,only=False):
-    """Bend one arm until its fist is on target (chest frame, from the neck). twist turns the elbow outwards (degrees). start: the angles of the frame before, only: nowhere else than close to them."""
-    v=np.array(v,float);sg=1 if s=='l' else -1;ix=[K[s+n] for n in('ax','az','e')];ay=v[K[s+'ay']]=-sg*twist*D;T=A(target,float)-A([sg*6.,-2+v[K[s+'sy']],v[K[s+'sz']]]);far=float(np.linalg.norm(T));T=T*(1. if far<7.2 else (7.2+.9*np.tanh((far-7.2)/.9*1.))/far);T=(float(T[0]),-float(T[1]),-float(T[2]));cw,sw=math.cos(ay),math.sin(ay);l=at-ARM[0]-ARM[1]
-    def err(x):                                                                  # hand() written out: fist (0,y,z) of the bent arm, spun by ay, swung by (ax,az)
-        t=max(abs(x[2]),1e-5);r=ARM[1]/t;y=ARM[0]-2.+r*math.sin(t)+l*math.cos(t);z=-(r*(1-math.cos(t))+l*math.sin(t));px,pz=z*sw,z*cw
-        w=max(math.hypot(x[0],x[1]),1e-9);kx,kz=x[1]/w,-x[0]/w;c,q=math.cos(w),math.sin(w);d=(kx*px+kz*pz)*(1-c)
-        return A([px*c-kz*y*q+kx*d-T[0],y*c+(kz*px-kx*pz)*q-T[1],pz*c+kx*y*q+kz*d-T[2],.02*(x[2]-1.2)])
-    best=None
-    for q in([start] if start is not None else [])+([] if only else [(sg*.1,-1.2,1.),(-sg*.5,-1.3,1.5),(sg*.5,-.6,1.8),(-sg*.3,-2.,.8)]):
-        x=A(q,float);e=err(x);lam=.05
-        for _ in range(60):
-            J=A([(err(x+dx)-e)/1e-5 for dx in E3*1e-5]).T;y=x+np.clip(np.linalg.solve(J.T@J+E3*lam,-J.T@e),-.4,.4);y[2]=min(max(y[2],.03),2.5);y[0]=min(max(y[0],-1.6),1.9);w=err(y);g=e@e-w@w
-            if g>0:x,e=y,w;lam=max(lam*.4,1e-6)
-            else:lam*=5
-            if lam>1e6 or 0<=g<1e-9:break
-        if best is None or e@e<best[0]-1e-4:best=(e@e,x)
-        if start is not None and best[0]<.02:break
-    v[ix]=best[1];return v,float(np.linalg.norm(hand(v,s,at)-target))
+E4=np.eye(4)
+def bend(v,s,target,out=20.,at=10.3,near=None):
+    """Bend one arm until its fist is on target (chest frame, from the neck) with the elbow where it belongs: below the line from the shoulder to the fist, turned outwards by so many degrees. near: the angles of the frame before."""
+    v=np.array(v,float);sg=1 if s=='l' else -1;T=A(target,float)-A([sg*6.,-2+v[K[s+'sy']],v[K[s+'sz']]]);far=float(np.linalg.norm(T));d=T/far;far=min(far,7.2+.9*math.tanh(max(far-7.2,0)/.9));l=at-ARM[0]-ARM[1]
+    fist=lambda e:A([0,ARM[0]-2.+ARM[1]/e*math.sin(e)+l*math.cos(e),-(ARM[1]/e*(1-math.cos(e))+l*math.sin(e))])      # in the frame of the arm, see centre()
+    a,b=.03,2.5
+    for _ in range(40):e=(a+b)/2;a,b=(e,b) if np.linalg.norm(fist(e))>far else (a,e)
+    h=fist(e);h=h/np.linalg.norm(h);k=A([0,0,1.]);k=k-h*(k@h);k/=np.linalg.norm(k)                                # the elbow stands off the line towards +z of the arm
+    low=A([0,-1.,-.45+2.*min(max(d[1]+.1,0),.8)]);low=low-d*(low@d);low/=np.linalg.norm(low);side=np.cross(d,low);side*=1 if side[0]*sg>0 else -1;w=low*math.cos(out*D)+side*math.sin(out*D)
+    M=FLIP@(np.stack([d,w,np.cross(d,w)],1)@np.stack([h,k,np.cross(h,k)],1).T);y=M@A([0,1.,0]);n=math.hypot(y[0],y[2]);t=math.acos(min(max(y[1],-1),1));x=(y[0]/n*t,y[2]/n*t) if n>1e-6 else (0.,0.);q=swing(*x).T@M;ay=math.atan2(q[0,2],q[2,2])
+    if near is not None:ay+=round((near-ay)/(2*np.pi))*2*np.pi
+    v[[K[s+n] for n in('ax','az','ay','e')]]=(*x,ay,e);return v,float(np.linalg.norm(hand(v,s,at)-target))
 def feet(v):
     Qp=turn(*[v[K[i]] for i in('prx','prz','pry')]);p=A([v[K['px']],v[K['py']]+12,v[K['pz']]]);out={}
     for s,sg in(('l',1),('r',-1)):

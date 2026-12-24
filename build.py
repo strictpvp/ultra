@@ -6,6 +6,7 @@ ROOT=Path(__file__).resolve().parent;C=ROOT/'city';W=C/'work';STAMPS=W/'stamps.j
 # name: (what is shown, script, files it reads besides its own code, files it writes)
 STAGE=dict(
     motion=('플레이어와 NPC 동작','rig/clips.py',[],['rig/work/clips.npz']),
+    arms=('총 모델','gunart.py',[],['city/work/guns.npz']),
     tex=('재질과 간판 그림','city/tex.py',[],['city/work/tex.npz','city/work/icons.npy']),
     props=('소품과 차 모델','city/propdata.py',['city/rays.c','city/work/tex.npz'],['city/work/props.npz']),
     outer=('섬: 도로, 산, 호수, 나무','city/outer.py',['city/work/tex.npz'],['city/work/outer.npz']),

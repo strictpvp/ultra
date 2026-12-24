@@ -1,30 +1,65 @@
-"""Pictures of the screen display: texts, digits and weapon outlines (coverage in one channel), and the map of the whole world."""
+"""Pictures of the screen display: texts, digits, weapon outlines, the controls (coverage in one channel), and the map of the whole world."""
 import math
 from pathlib import Path
 import numpy as np,cairo
-import town
+import guns,town
 T=town.T;W=Path(__file__).parent/'city/work';FONT='Noto Sans CJK KR'
-PROMPT=['우클릭   앉기','우클릭   음료 뽑기','우클릭   계산대 열기','우클릭   차에 타기','우클릭   오토바이 타기','우클릭   내리기','이동키   일어나기','Q   재장전','우클릭   물건 집기','음료를 마셔서 체력을 회복했습니다','병원에서 깨어났습니다','우클릭   보트 타기']
+PROMPT=['우클릭으로 앉기','우클릭으로 음료 뽑기','우클릭으로 계산대 열기','우클릭으로 차에 타기','우클릭으로 오토바이 타기','우클릭으로 내리기','이동키를 누르면 일어나기','Q를 눌러 재장전','우클릭으로 물건 집기','음료를 마셔서 체력을 회복했습니다','병원에서 깨어났습니다','우클릭으로 보트 타기','우클릭으로 자전거 타기','우클릭으로 킥보드 타기','그림자를 껐습니다','그림자를 켰습니다','우클릭으로 옆자리에 타기','우클릭으로 뒤에 타기','목격자가 경찰에 신고하고 있습니다','신고가 접수되었습니다','경찰을 따돌렸습니다']
+HELP=[('걷기',[('W A S D','이동'),('Ctrl','달리기'),('Space','점프, 턱 짚고 오르기'),('Shift','웅크리기, 달리는 중에는 구르기'),('F','1인칭과 3인칭 전환')]),
+      ('싸움',[('1 2 3','주 무기, 보조 무기, 맨손'),('좌클릭','발사, 주먹질'),('우클릭','조준, 타기, 앉기, 물건 쓰기'),('Q','재장전')]),
+      ('탈것',[('W A S D','가속, 후진, 방향'),('Space','브레이크'),('Shift','내리기 (우클릭도 가능)'),('우클릭','친구가 운전하는 차에 같이 타기')]),
+      ('명령어',[('/trigger weapon','무기 바꾸기'),('/trigger shadow','그림자 켜고 끄기')])]
+def controls():
+    """The controls, 860 x 984, twice as large as on a 1080p screen, in the two other channels of the same picture: white writing in the first, keys in the second with their letters cut out, what has the accent colour in both."""
+    S=[cairo.ImageSurface(cairo.FORMAT_A8,1024,1024) for _ in 'ab'];C=[cairo.Context(s) for s in S]
+    def text(cs,t,x,y,h,bold=False,mid=False):
+        for c in cs:
+            c.select_font_face(FONT,cairo.FONT_SLANT_NORMAL,cairo.FONT_WEIGHT_BOLD if bold else cairo.FONT_WEIGHT_NORMAL);c.set_font_size(h);w=c.text_extents(t).x_advance;c.move_to(x-(w/2 if mid else 0),y);c.show_text(t)
+        return w
+    def rect(c,x,y,w,h,r):
+        c.new_path()
+        for a,b,q in((x+w-r,y+r,-.5),(x+w-r,y+h-r,0),(x+r,y+h-r,.5),(x+r,y+r,1)):c.arc(a,b,r,q*math.pi,(q+.5)*math.pi)
+        c.close_path()
+    def key(t,x,y):                           # a key cap: a light face on a dimmer edge below
+        c=C[1];c.set_font_size(24);c.select_font_face(FONT,cairo.FONT_SLANT_NORMAL,cairo.FONT_WEIGHT_BOLD);w=max(c.text_extents(t).x_advance+22,38);c.set_source_rgba(0,0,0,.45);rect(c,x,y+4,w,36,8);c.fill()
+        c.set_operator(cairo.OPERATOR_SOURCE);c.set_source_rgba(0,0,0,.92);rect(c,x,y,w,35,8);c.fill();c.set_operator(cairo.OPERATOR_CLEAR);text([c],t,x+w/2,y+26.5,24,True,True);c.set_operator(cairo.OPERATOR_OVER);c.set_source_rgba(0,0,0,1);return w+6
+    def mouse(right,x,y):                       # the button to press is filled
+        for c in C[1:]:
+            c.set_line_width(2.6);rect(c,x,y,26,38,12);c.stroke();c.move_to(x,y+16);c.line_to(x+26,y+16);c.move_to(x+13,y);c.line_to(x+13,y+16);c.stroke();c.save();rect(c,x,y,26,38,12);c.clip();c.rectangle(x+(13 if right else 0),y,13,16);c.fill();c.restore()
+        return 36
+    text(C[:1],'조작법',28,54,38,True);y=78
+    for head,rows in HELP:
+        w=text(C,head,28,y+30,23,True)
+        C[0].set_source_rgba(0,0,0,.16);C[0].rectangle(28+w+16,y+21,804-w-16,2);C[0].fill();C[0].set_source_rgba(0,0,0,1);y+=44
+        for k,t in rows:
+            x=28
+            if k[0]=='/':text(C[1:],k,x,y+27,25,True);x=0
+            else:
+                if k[1:]=='클릭':x+=mouse(k[0]=='우',x,y)
+                for q in k.split():x+=key(q,x,y)
+            text(C[:1],t,284,y+27,26);y+=48
+        y+=6
+    out=[]
+    for s in S:s.flush();out.append(np.ndarray((1024,s.get_stride()),np.uint8,s.get_data())[:,:1024].copy())
+    print('controls',y) if __name__=='__main__' else None;return out
 def atlas():
-    """1024 x 1024. Rows: prompts (two columns, 512 x 36 each), digits, weapon names, outlines. Returns the picture and the widths of the prompts."""
+    """1024 x 1024. Rows: prompts (two columns, 512 x 36 each), digits, the rest of the prompts, outlines, weapon names; the controls in the other two channels. Returns the picture and the widths of the prompts."""
     s=cairo.ImageSurface(cairo.FORMAT_A8,1024,1024);c=cairo.Context(s);wide=[]
     def text(t,x,y,h,bold=True,mid=False):
         c.select_font_face(FONT,cairo.FONT_SLANT_NORMAL,cairo.FONT_WEIGHT_BOLD if bold else cairo.FONT_WEIGHT_NORMAL);c.set_font_size(h);w=c.text_extents(t).x_advance;c.move_to(x-(w/2 if mid else 0),y);c.show_text(t);return w
-    for i,t in enumerate(PROMPT):wide.append(text(t,i%2*512+4,(i//2*36 if i<10 else 440+(i-10)//2*36)+27,24)+8)
+    for i,t in enumerate(PROMPT):wide.append(text(t,i%2*512+4,(i//2*36 if i<10 else 440+(i-10)//2*36 if i<16 else 292+(i-16)//2*36)+27,24)+8)
     for i in range(10):text(str(i),i*40+20,232,46,mid=True)                                 # digits: 40 x 50 from y 192
     text('/',420,232,40,mid=True);text('km/h',500,230,30,mid=True)
-    for i,t in enumerate(('기관단총','권총','맨손')):text(t,4+i*180,282,26)                    # names from y 254, 180 x 38
-    text('쓰러졌습니다',700,280,54)
+    text('사망',852-54,280,54)
     def shape(x,y,k,parts):
         for p in parts:
             c.new_path();[c.line_to(x+a*k,y-b*k) for a,b in p];c.close_path();c.fill()
     box=lambda x0,y0,x1,y1:[(x0,y0),(x1,y0),(x1,y1),(x0,y1)]
-    shape(20,372,1,[box(60,20,150,44),box(150,28,196,36),box(130,22,172,42),box(0,22,14,46),box(14,34,60,40),[(74,20),(92,20),(86,-22),(68,-22)],[(112,20),(132,20),(140,-34),(122,-34)],box(80,44,120,50),box(150,44,156,54)])
-    shape(260,372,1.25,[box(20,20,104,42),[(24,20),(52,20),(42,-26),(14,-26)],[(52,20),(70,20),(66,6),(52,6)],box(92,42,98,47),box(24,42,30,46)])
-    shape(470,372,1.2,[[(20,-14),(24,34),(34,40),(44,36),(54,42),(66,37),(76,40),(86,34),(90,10),(80,-14)]])
+    for i,m in enumerate(guns.MODEL):guns.outline(c,i,i%4*252+4,i//4*96+554,240,88);text(m[0],i*146+4,768,24)      # weapons from y 552, four beside each other, 252 x 96; their names from y 744, 146 x 32
+    shape(820,712,1.2,[[(20,-14),(24,34),(34,40),(44,36),(54,42),(66,37),(76,40),(86,34),(90,10),(80,-14)]])
     c.set_operator(cairo.OPERATOR_CLEAR);c.set_line_width(2.4)
-    for x in(43,64.5,82):c.move_to(470+x*1.2,372-34*1.2);c.line_to(470+x*1.2,372-14*1.2);c.stroke()
-    s.flush();a=np.ndarray((1024,s.get_stride()),np.uint8,s.get_data())[:,:1024].copy();return np.repeat(a[...,None],3,2),wide
+    for x in(43,64.5,82):c.move_to(820+x*1.2,712-34*1.2);c.line_to(820+x*1.2,712-14*1.2);c.stroke()
+    s.flush();a=np.ndarray((1024,s.get_stride()),np.uint8,s.get_data())[:,:1024].copy();ink,cap=controls();return np.stack([a,ink,cap],2),wide
 def world():
     """The map outside the town, two pixels per metre, in the colours of the town map."""
     H=T.H;x=T.X0+(np.arange(5120)+.5)/2;s=cairo.ImageSurface(cairo.FORMAT_RGB24,5120,3840);b=np.ndarray((3840,s.get_stride()//4,4),np.uint8,s.get_data())

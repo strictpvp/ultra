@@ -16,6 +16,7 @@ layout(location=11) flat out mat3 warp;     // from the picture that is shown to
 layout(location=14) flat out int stars;
 layout(location=16) flat out vec2 hit;        // which way the last shot at the player came from, ticks since then or -1
 layout(location=15) flat out float hud;      // 0 while the game hides its display (F1)
+layout(location=17) flat out ivec4 kit;      // the two weapons one carries, seconds the controls are still shown, 1 with the eye at the telescope
 vec3 cell(int i){return texelFetch(DataSampler,cellAt(i),0).rgb;}
 ivec3 word(int k){return ivec3(round(cell(43+4*k)*255.));}
 float since(int stamp){return mod(GameTime*24000.-float(stamp)+4.,256.)-4.;}
@@ -24,17 +25,17 @@ void main(){
     for(int i=0;i<16;i++)inv[i/4][i%4]=real(cell(i));
     feet=vec4(real(cell(40)),real(cell(41)),real(cell(42)),real(cell(44)));
     ivec3 w3=word(3),w4=word(4),w5=word(5),w6=word(6),w7=word(7),w8=word(8);float ag=since(w4.b),sh=w7.r>0?since(w7.g):-1.;
-    float near_=1.-smoothstep(4.,w4.g==7?55.:9.,length(vec3(real(cell(56)),real(cell(57)),real(cell(58)))));shake=vec2(0.);   // only a crash or an explosion close by shakes the picture; a shot gives it one soft push
+    float near_=1.-smoothstep(4.,w4.g==7?55.:9.,length(vec3(real(cell(56)),real(cell(57)),real(cell(58)))));shake=vec2(0.);   // only a crash or an explosion close by shakes the picture
     if((w4.g==4||w4.g==7)&&ag>=0.&&ag<16.){float k=exp(-ag*(w4.g==7?.20:.42))*near_*(w4.g==7?.0090:.0050);shake=vec2(sin(ag*2.1),cos(ag*2.7))*k;}
-    if(sh>=0.&&sh<5.)shake.y-=.0011*sh*exp(1.-sh*1.1);
     hit=w4.r>0?vec2(atan(real(cell(68)),real(cell(73))),max(since(w4.r),0.)):vec2(0.,-1.);
     gun=ivec4(w3.r&3,w6);stat=vec4(clamp(real(cell(72))/50.,0.,1.),w5.r>0?max(since(w5.r),0.):-1.,(w5.g&1)>0?max(since(w5.b),0.):-1.,clamp(real(cell(60)),0.,1.));
     more=vec4((w5.g&4)>0?real(cell(70))*4.:-1.,w3.g>0?since(w3.g):99.,sh,w8.g>0?since(w8.g):-1.);
-    stars=w8.b;
+    stars=w8.b&7;if((w8.b&8)>0&&fract(GameTime*24000./14.)>.5)stars=-stars;              // they blink while the police look for the player
+    kit=ivec4((w3.r>>4)&3,4+(w3.r>>6),w8.r,0);
     // soft turning, and the last bit of coming closer while aiming: the drawn picture is wide enough for both
     vec4 e4=inv*vec4(0.,0.,1.,0.),a0=inv*vec4(0.,0.,.5,1.),ax=inv*vec4(1.,0.,.5,1.),ay=inv*vec4(0.,1.,.5,1.);vec3 eye=e4.xyz/e4.w,F=normalize(a0.xyz/a0.w-eye),R=ax.xyz/ax.w-eye,U=ay.xyz/ay.w-eye;
     R=R/dot(R,F)-F;U=U/dot(U,F)-F;float tx=length(R),ty=length(U);R/=tx;U/=ty;
-    int mode;trueEye(mode);float am=stat.w*stat.w*(3.-2.*stat.w),z=SPARE*(mode==4?max(mix(1.,ZOOM,am)/ZOOM,.94):mode==1?mix(1.,ZOOM,am):mode==5?max(mix(1.,CLOSE,am)/CLOSE,.94):mode==2?mix(1.,CLOSE,am):1.);
+    int mode;trueEye(mode);if(mode==5&&gun.x==0&&kit.x==3&&stat.w>.72)kit.w=1;float am=stat.w*stat.w*(3.-2.*stat.w),z=SPARE*(mode==4?max(mix(1.,ZOOM,am)/ZOOM,.94):mode==1?mix(1.,ZOOM,am):mode==5?max(mix(1.,CLOSE,am)/CLOSE,.94):mode==2?mix(1.,CLOSE,am):1.);
     vec2 is=vec2(atan(-F.x,F.z),asin(clamp(F.y,-1.,1.))),lag=vec2(real(texelFetch(CamSampler,ivec2(0,0),0).rgb),real(texelFetch(CamSampler,ivec2(1,0),0).rgb))-is;lag.x=mod(lag.x+3.14159265,6.2831853)-3.14159265;if(length(lag)>.3)lag=vec2(0.);
     for(int i=0;i<9;i++){                   // it stays behind only as far as there is picture: all four corners have to lie inside, above the rows of numbers
         float yw=is.x+lag.x,pt=is.y+lag.y;vec3 Fs=vec3(-sin(yw)*cos(pt),sin(pt),cos(yw)*cos(pt)),Rs=vec3(-cos(yw),0.,-sin(yw)),Us=cross(Rs,Fs),X=Rs*tx/z,Y=Us*ty/z;

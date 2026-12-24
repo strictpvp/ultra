@@ -51,7 +51,7 @@ def inside(S,sf,floor,W,x0,x1,dash,rear,H,zl):
     for z in(-.36,.36):
         S.box((sf-.24,floor,z-.24),(sf+.24,max(floor+.03,H+.25),z+.24),'fabric',SEAT_,'XYzZ')
         with S.at((sf-.17,floor+.04,z),rot((0,0,1),13)):S.box((-.12,0,-.23),(.0,.60,.23),'fabric',SEAT_,'xXYzZ');S.box((-.09,.63,-.12),(-.01,.80,.12),'fabric',SEAT_,'xXYzZ')
-    if rear:q=x1+.42;S.box((q-.1,floor,-W+.12),(q+.46,floor+.20,W-.12),'fabric',SEAT_,'XY');S.box((q-.16,floor+.18,-W+.12),(q-.02,floor+.78,W-.12),'fabric',SEAT_,'XYzZ')
+    if rear:q=x1+.54;S.box((q-.1,floor,-W+.12),(q+.46,max(floor+.03,H+.25),W-.12),'fabric',SEAT_,'XY');S.box((q-.16,floor+.18,-W+.12),(q-.02,floor+.78,W-.12),'fabric',SEAT_,'XYzZ')
     o=A(sf+.375,H+.965,-.36);n=10;v=rot((0,0,1),24)
     for i in range(n):a,b=2*np.pi*i/n,2*np.pi*(i+1)/n;p=lambda g:o+v@A(0,.175*np.cos(g),.175*np.sin(g));S.bar(p(a),p(b),.026,tint=INK)
     S.bar(o+v@A(.16,0,0),o,.045,tint=INK);S.bar(o+v@A(0,0,-.16),o+v@A(0,0,.16),.030,.016,tint=DARK)
@@ -246,7 +246,7 @@ def truck(S,paint,load=True):
         S.box((-.95,.44,min(s*(W-.06),s*(W-.10))),(.62,.50,max(s*(W-.06),s*(W-.10))),'plain',(.55,.56,.58));S.box((-.95,.60,min(s*(W-.06),s*(W-.10))),(.62,.66,max(s*(W-.06),s*(W-.10))),'plain',(.55,.56,.58))
     S.box((xb,sill,-W+.02),(xb+.01,2.08,W-.02),'plain',paint,'x');S.box((xb+.01,sill,-W+.04),(xb+.02,2.05,W-.04),'fabric',LINE,'X');S.quad([(1.86,2.02,-W+.14),(xb,2.02,-W+.14),(xb,2.02,W-.14),(1.86,2.02,W-.14)][::-1],'fabric',(.50,.48,.45))
     fl=.70;S.box((xb,fl-.04,-W+.03),(2.40,fl,W-.03),'fabric',LINE,'Yy');[(setattr(S,'grp',DOOR if s<0 and q<2 else -1),S.quad([A(q,1.15,s*(W-.05)),A(q,fl,s*(W-.05)),A(v,fl,s*(W-.05)),A(v-.02,1.15,s*(W-.05))][::1 if s<0 else -1],'fabric',LINE)) for s in(1,-1) for q,v in((xb+.14,2.03),(2.03,2.36))];S.grp=-1
-    S.box((2.08,fl,-W+.06),(2.42,1.16,W-.06),'plain',(.075,.075,.08),'xY');sf=1.36
+    S.box((2.08,fl,-W+.06),(2.42,1.16,W-.06),'plain',(.075,.075,.08),'xY');sf=1.50
     for z in(-.38,.38):
         S.box((sf-.24,fl,z-.24),(sf+.24,fl+.075,z+.24),'fabric',SEAT_,'XYzZ')
         with S.at((sf-.17,fl+.04,z),rot((0,0,1),8)):S.box((-.12,0,-.23),(0,.60,.23),'fabric',SEAT_,'xXYzZ')

@@ -2,7 +2,7 @@
 from pathlib import Path
 import gzip,json,shutil,struct,subprocess,zipfile
 import numpy as np
-import mc,logic,sheet,shade,town,people,skins,ui,world,sight,fountain
+import guns,mc,logic,sheet,shade,town,people,skins,ui,world,sight,fountain
 from shapes import MAT
 LONG=44.                                                                        # half size of the pieces draped over the land
 ROOT=Path(__file__).parent;BUSES=10;FACES=393216;JAR=Path.home()/'.minecraft/versions/26.3/26.3.jar';NAME='ULTRA';OUT=ROOT/'dist/ULTRA';SH=ROOT/'shaders'
@@ -190,14 +190,14 @@ def street(s,u,models):
     for (i,j),(k,st,l,sh) in T.TILES.items():both[j,T.NX+i]=(town.code(k,st)+1,sh,lv.index(l))
     sheet.png(u/'textures/effect/land.png',both)
     # small pictures share one band of 7 x 4 places, 576 x 256 each: 0-9 light cells, 10-13 their share of the sky (three layers in one; the last two of them hold the roofs for the camera), 14-19 walls (same), 21-24 skins, 25 land and tiny copies, 26 small copies, 20+27 materials
-    band=np.zeros((1024,4096,3),np.uint8);place=lambda k,a,x=0,y=0:band.__setitem__((slice(k//7*256+y,k//7*256+y+a.shape[0]),slice(k%7*576+x,k%7*576+x+a.shape[1])),a);three=lambda a:np.dstack([a,np.zeros((256,576,3-a.shape[2]),np.uint8)])
+    band=np.zeros((1024,4032,3),np.uint8);place=lambda k,a,x=0,y=0:band.__setitem__((slice(k//7*256+y,k//7*256+y+a.shape[0]),slice(k%7*576+x,k%7*576+x+a.shape[1])),a);three=lambda a:np.dstack([a,np.zeros((256,576,3-a.shape[2]),np.uint8)])
     for y in range(10):place(y,p[y*256:y*256+256,:,:3])
     for g in range(4):place(10+g,three(np.stack([p[y*256:y*256+256,:,3] for y in range(g*3,min(g*3+3,10))],-1)))
     roof=roof_map();y,x=13//7*256,13%7*576;band[y:y+256,x:x+576,1:]=roof                     # two channels nothing else needs
     for g in range(6):place(14+g,wl[:,g*3:g*3+3].transpose(2,0,1))
     for g in range(4):place(21+g,np.concatenate([sk[g*64:g*64+64,512*k:512*k+512] for k in range(4)]))
     place(20,MIP[2]);place(25,both);place(25,MIP[4],361);place(25,SG[4],361,128);place(25,MIP[5],489);place(25,MIP[6],489,64);place(25,MIP[7],521,64);place(26,MIP[3]);place(26,SG[3],256)
-    bn=people.bones();sg0=SG[0].copy();assert len(bn)<27 and (X['spos'][:,1]+X['spos'][:,3]).max()<2019;sg0[2020:2020+len(bn),:2016]=bn
+    bn=people.bones();sg0=SG[0].copy();assert len(bn)<27 and (X['spos'][:,1]+X['spos'][:,3]).max()<2019;sg0[2020:2020+len(bn),:2016]=bn;sg0=sg0[:,:2046]      # the sheet is 4094 wide (sheet.py); the shader repeats the last column
     v=Q['vol'];im=np.zeros((-(-len(v)*32//64)*32,2048),np.uint8)
     for i in range(len(v)):
         for z in range(32):t=i*32+z;im[t//64*32:t//64*32+32,t%64*32:t%64*32+32]=u8(np.clip(v[i,:,:,z].T/.25,0,1))
@@ -228,8 +228,8 @@ def resources(rp):
     # --- motions
     z=np.load(ROOT/'rig/work/clips.npz');F=z['frames'].tolist();a=z['data'];assert abs(a).max()<12
     h,l=sheet.hl(a,-12,12);img=np.zeros((*a.shape,3),np.uint8);img[...,0]=h;img[...,1]=l;sheet.png(u/'textures/effect/anim.png',img)
-    clips=vec('int','FIRST',np.cumsum([0]+F[:-1]))+vec('int','FRAMES',F)+vec('float','TIME',[m[1] for m in logic.MOVES])
-    pic,wide=ui.atlas();sheet.png(u/'textures/effect/ui.png',pic);sheet.png(u/'textures/effect/town.png',town.C['map']);keep=ROOT/'city/work/world.npy'
+    clips=''.join(f'const int {k}_={z["names"].tolist().index(k.lower())};\n' for k in('BIKE','BOARD','RIDER','PILLION'))+vec('int','FIRST',np.cumsum([0]+F[:-1]))+vec('int','FRAMES',F)+vec('float','TIME',[m[1] for m in logic.MOVES])
+    gunv,gunf,gunr,gunl=guns.tables();[sheet.png(u/f'textures/effect/gun_{k}.png',guns.ART[k]) for k in('relief','colour','normal')];pic,wide=ui.atlas();sheet.png(u/'textures/effect/ui.png',pic);sheet.png(u/'textures/effect/town.png',town.C['map']);keep=ROOT/'city/work/world.npy'
     if not keep.exists() or keep.stat().st_mtime<max((ROOT/n).stat().st_mtime for n in('ui.py','city/terrain.py','city/work/outer.npz')):np.save(keep,ui.world())
     sheet.png(u/'textures/effect/world.png',np.load(keep))
     # the blocks that feel the left button are invisible and silent, the items in the hand as well
@@ -241,11 +241,11 @@ def resources(rp):
     # --- shaders
     LAKES='const vec3 LAKE[4]=vec3[4](%s);'%','.join('vec3(%.1f,%.1f,%.1f)'%(x,z,max(a,b)) for x,z,a,b,_ in town.T.LAKE);inc=u/'shaders/include';post=u/'shaders/post'
     for f in SH.glob('*.glsl'):
-        if not f.name.startswith('item_'):text(inc/f.name,f.read_text().replace('//CLIPS',clips).replace('//PROPS',PROPS).replace('//TILES',TILES).replace('//LAKES',LAKES))
-    for f in SH.glob('*.?sh'):text(post/f.name,f.read_text().replace('//WIDE',','.join(f'{w:.1f}' for w in wide)))
-    for e in('vsh','fsh'):text(post/f'busy.{e}',(SH/f'light.{e}').read_text().replace('require\n','require\n#define BUSY\n',1))
+        if not f.name.startswith('item_'):text(inc/f.name,f.read_text().replace('//CLIPS',clips).replace('//GUNSV',gunv).replace('//GUNSF',gunf).replace('//PROPS',PROPS).replace('//TILES',TILES).replace('//LAKES',LAKES))
+    for f in SH.glob('*.?sh'):text(post/f.name,f.read_text().replace('//WIDE',','.join(f'{w:.1f}' for w in wide)).replace('//GUNSL',gunl).replace('//GUNSR',gunr))
+    for e in('vsh','fsh'):text(post/f'busy.{e}',(post/f'light.{e}').read_text().replace('require\n','require\n#define BUSY\n',1))
     for k in(1,2,3):                                                             # the bodies of the other players
-        for f in('outline.vsh','trace.fsh','form.fsh','body.vsh','body.fsh','gun.vsh','gun.fsh'):text(post/f.replace('.',f'{k}.'),(SH/f).read_text().replace('require\n',f'require\n#define OTHER {k}\n',1))
+        for f in('outline.vsh','trace.fsh','form.fsh','body.vsh','body.fsh','gun.vsh','gun.fsh'):text(post/f.replace('.',f'{k}.'),(post/f).read_text().replace('require\n',f'require\n#define OTHER {k}\n',1))
     with zipfile.ZipFile(JAR) as jar:
         read=lambda n:jar.read('assets/minecraft/shaders/core/'+n).decode()
         shared='#include <minecraft:globals.glsl>\n#include <ultra:light.glsl>\n#include <ultra:frame.glsl>\n'
@@ -260,7 +260,7 @@ def resources(rp):
         v=swap(read('entity.vsh'),'void main() {','#include <minecraft:globals.glsl>\n#include <ultra:light.glsl>\n#include <ultra:frame.glsl>\nuniform sampler2D Sampler0;\nlayout(location=8) flat out int uSkin;\nlayout(location=9) flat out ivec2 uBase;\nvoid main() {\n    uSkin=UV2.x==48&&UV2.y>=128&&UV2.y<=176?1+blockOf(ownerOf(UV2),slotOf(float(CameraBlockPos.y)-CameraOffset.y)):0;uBase=uSkin>0?blockAt(uSkin-1,ScreenSize.x):ivec2(0);')
         i=v.rindex('}');v=v[:i]+'''    if(uSkin>0){
         vec2 q=round(UV0*64.);                                    // the face of the head: its corners and which way it looks (vertex numbers shift with what else is drawn)
-        if(textureSize(Sampler0,0)==ivec2(64)&&abs(Normal.z)>.9&&(q.x==8.||q.x==16.)&&(q.y==8.||q.y==16.)){
+        if(modeOf(float(CameraBlockPos.y)-CameraOffset.y)>0&&textureSize(Sampler0,0)==ivec2(64)&&abs(Normal.z)>.9&&(q.x==8.||q.x==16.)&&(q.y==8.||q.y==16.)){
             texCoord0=vec2(q.x>12.?1.:0.,q.y>12.?1.:0.);
             gl_Position=vec4((uSkin==1?vec2(0.,5.)+texCoord0*vec2(512.,8.):vec2(uBase)+vec2(0.,2.)+texCoord0*vec2(448.,10.))/ScreenSize*2.-1.,.99995,1.);
         }else gl_Position=vec4(2.,2.,2.,1.);
@@ -286,12 +286,12 @@ def resources(rp):
     t=lambda k,target,depth=False,smooth=False:dict(sampler_name=k,target=target,use_depth_buffer=depth,bilinear=smooth)
     tex=lambda k,n,w,h,smooth=False:dict(sampler_name=k,location='ultra:'+n,width=w,height=h,bilinear=smooth)
     step=lambda vert,frag,out,*i,**un:dict(vertex_shader=vert,fragment_shader=f'ultra:post/{frag}',inputs=list(i),output=out,**un)
-    rays=(tex('Near','near',2304,1280),tex('Far','far',3200,1920));around=(t('Grid','grid'),tex('Vol','vol',VOL[1],VOL[0],True),tex('Probe','probe',576,2560,True));quad='minecraft:core/screenquad';small=dict(width=320,height=180);way=lambda x,y:dict(uniforms=dict(Blur=[dict(name='Direction',type='vec2',value=[x,y])]))
+    rays=(tex('Near','near',2304,1280),tex('Far','far',3200,1920));around=(t('Grid','grid'),tex('Vol','vol',VOL[1],VOL[0],True),tex('Probe','probe',576,2560,True));arms=tuple(tex(k.capitalize(),'gun_'+k,guns.ART[k].shape[1],guns.ART[k].shape[0],True) for k in('relief','colour','normal'));quad='minecraft:core/screenquad';small=dict(width=320,height=180);way=lambda x,y:dict(uniforms=dict(Blur=[dict(name='Direction',type='vec2',value=[x,y])]))
     data(u/'post_effect/frame.json',dict(targets=dict(cam=dict(width=4,height=1,persistent=True),turn=dict(width=4,height=1),body=dict(clear_color=0xffffff),hit={},form={},grid=dict(width=64,height=64),data=dict(width=512,height=16),cone=dict(width=240,height=135),sun=dict(width=960,height=540),soft=dict(width=960,height=540),lit={},clear={},a=small,b=small),passes=[
         step(quad,'copy','data',t('In',main)),step(quad,'smooth','turn',t('Cam','cam'),t('Data','data')),step(quad,'same','cam',t('In','turn')),step(quad,'grid','grid',t('In','data')),step('ultra:post/cone','cone','cone',t('In','data'),tex('Anim','anim',40,sum(F)),tex('Land','land',town.T.NX+40,town.T.NZ)),*[step('ultra:post/'+v,n,to,t('In',main),*more,tex('Anim','anim',40,sum(F)),tex('Land','land',town.T.NX+40,town.T.NZ)) for v,n,to,more in(
-            ('outline','trace','hit',(t('Depth',main,True),t('Cone','cone'))),('outline','form','form',(t('Hit','hit'),)),('cast','cast','body',(t('Depth',main,True),t('Hit','hit'))),('body','body','body',(*rays,*around,t('Hit','hit'),t('Form','form'))),('gun','gun','body',(t('Depth',main,True),*rays,*around,t('Hit','hit'))),
-            *[p for k in(1,2,3) for p in((f'outline{k}',f'trace{k}','hit',(t('Depth',main,True),t('Body','body'))),(f'outline{k}',f'form{k}','form',(t('Hit','hit'),)),(f'body{k}',f'body{k}','body',(*rays,*around,t('Hit','hit'),t('Form','form'))),(f'gun{k}',f'gun{k}','body',(t('Depth',main,True),*rays,*around,t('Hit','hit'))))])],
-        step('ultra:post/cone','sun','sun',t('In',main),t('Depth',main,True),*rays,tex('Anim','anim',40,sum(F)),tex('Land','land',town.T.NX+40,town.T.NZ)),step(quad,'soft','soft',t('In','sun')),
+            ('outline','trace','hit',(t('Depth',main,True),t('Cone','cone'))),('outline','form','form',(t('Hit','hit'),)),('cast','cast','body',(t('Depth',main,True),t('Hit','hit'))),('body','body','body',(*rays,*around,t('Hit','hit'),t('Form','form'))),('gun','gun','body',(t('Depth',main,True),*rays,*around,t('Hit','hit'),*arms)),
+            *[p for k in(1,2,3) for p in((f'outline{k}',f'trace{k}','hit',(t('Depth',main,True),t('Body','body'))),(f'outline{k}',f'form{k}','form',(t('Hit','hit'),)),(f'body{k}',f'body{k}','body',(*rays,*around,t('Hit','hit'),t('Form','form'))),(f'gun{k}',f'gun{k}','body',(t('Depth',main,True),*rays,*around,t('Hit','hit'),*arms)))])],
+        step('ultra:post/sun','sun','sun',t('In',main),t('Depth',main,True),*rays,tex('Anim','anim',40,sum(F)),tex('Land','land',town.T.NX+40,town.T.NZ)),step(quad,'soft','soft',t('In','sun')),
         *[step(f'ultra:post/{n}',n,'lit',t('In',main),t('Sun','soft'),t('Body','body'),t('Depth',main,True),t('Grid','grid'),tex('Anim','anim',40,sum(F)),tex('Vol','vol',VOL[1],VOL[0],True),tex('Probe','probe',576,2560,True),tex('Land','land',town.T.NX+40,town.T.NZ)) for n in('light','busy')],
         step(quad,'pane','clear',t('In','lit')),step(quad,'bright','a',t('In','clear',smooth=True)),step(quad,'blur','b',t('In','a',smooth=True),**way(1.,0.)),step(quad,'blur','a',t('In','b',smooth=True),**way(0.,1.)),
         step('ultra:post/final','final',main,t('In','clear',smooth=True),t('Data','data'),t('Cam','turn'),t('Bloom','a',smooth=True),tex('Land','land',town.T.NX+40,town.T.NZ),tex('Town','town',town.C['map'].shape[1],town.C['map'].shape[0],True),tex('World','world',5120,3840,True),tex('Ui','ui',1024,1024,True))]))

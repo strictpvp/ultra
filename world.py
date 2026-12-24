@@ -46,8 +46,8 @@ def rings():
         o|=(np.fft.irfft2(np.fft.rfft2(m,f)*np.fft.rfft2(disc,f),f)[k:-k,k:-k][80:-80,80:-80]>.5).reshape(120,4,160,4).any((1,3)).T.astype(int)<<b
     o=o.ravel();o[-1]=(1<<len(ROUND))-1;return o                                        # the last one is also read out at sea, where there is no square
 def blocks(P,here,ring):
-    """The far town in blocks of 320 m, so that the game can leave out what is behind the player. Very large faces, and those that go round with the eye or need the heavier pipeline (here: sea, grass, blocks of flats), stay in models that go with the player; ring tells which of ROUND a face belongs to, or -1."""
-    m=P.mean(1);big=np.ptp(P,axis=1).max(1)>400;k=np.clip((m[:,0]-T.X0)//320,0,7).astype(int)*6+np.clip((m[:,2]-T.Z0)//320,0,5).astype(int);k[big]=-1;k[here]=-1;k[ring>=0]=-2-ring[ring>=0];FARS.clear();o=[]
+    """The far town in blocks of 320 m, the full ones (the city) of 160 m, so that the game can leave out what is behind the player. Very large faces, and those that go round with the eye or need the heavier pipeline (here: sea, grass, blocks of flats), stay in models that go with the player; ring tells which of ROUND a face belongs to, or -1."""
+    m=P.mean(1);big=np.ptp(P,axis=1).max(1)>400;k=np.clip((m[:,0]-T.X0)//320,0,7).astype(int)*6+np.clip((m[:,2]-T.Z0)//320,0,5).astype(int);n=np.bincount(k,minlength=48);k=k*4+np.where(n[k]>1500,((m[:,0]-T.X0)//160%2*2+(m[:,2]-T.Z0)//160%2).astype(int),0);k[big]=-1;k[here]=-1;k[ring>=0]=-2-ring[ring>=0];FARS.clear();o=[]
     for b in np.unique(k).tolist():
         q=np.nonzero(k==b)[0]
         if b<0:o.append(('far' if b==-1 else ROUND[-2-b][0],q));continue
@@ -60,7 +60,7 @@ def far(fn):
     for b in(0,1):
         one=lambda i,m,t:f'summon item_display ~ ~ ~ {{UUID:[I;0,0,{(7+b)<<16},{i}],Tags:["ultra","u.far{b}"],width:400f,height:900f,view_range:16f,brightness:{{block:3,sky:11}},item:{{id:"minecraft:stone",count:1,components:{{"minecraft:item_model":"ultra:{m}"{MARK if i<250 else ""}}}}}}}'
         fn(f'far/new{b}',one(255,'far',0),*[one(250+i,q[0],0) for i,q in enumerate(ROUND)],calc('rgl=-1'),*[one(i,f'far{i}',0) for i in range(n)],calc(f'fsid={b};fk=6;'+';'.join(f'fpx{t}=9999999' for t in range(8))),*[f'function ultra:far/{b}{t}' for t in range(8)])
-        for t in range(8):fn(f'far/{b}{t}',[f'execute as {u(b,250+i)} at {HERE} run tp @s ~ ~ ~' for i in(*range(len(ROUND)),5)] if t==0 else [],calc('ffx=x//100;ffz=z//100'),when(f'abs(ffx-fpx{t})+abs(ffz-fpz{t})+abs(fy-fpy{t})//20<20','return 0'),calc(f'fpx{t}=ffx;fpz{t}=ffz;fpy{t}=fy'),*[l for i in range(t,n,8) for l in(calc(f'dx={round(FARS[i][0][0]*100)}-ffx;dz={round(FARS[i][0][2]*100)}-ffz;w={round(FARS[i][1]*100)}'),f'execute as {u(b,i)} run function ultra:far/at')])
+        for t in range(8):fn(f'far/{b}{t}',[f'execute as {u(b,250+i)} at {HERE} run tp @s ~ ~ ~' for i in(*range(len(ROUND)),5)] if t==0 else [],calc('ffx=x//100;ffz=z//100'),when(f'abs(ffx-fpx{t})+abs(ffz-fpz{t})+abs(fy-fpy{t})//2<300','return 0'),calc(f'fpx{t}=ffx;fpz{t}=ffz;fpy{t}=fy'),*[l for i in range(t,n,8) for l in(calc(f'dx={round(FARS[i][0][0]*100)}-ffx;dz={round(FARS[i][0][2]*100)}-ffz;w={round(FARS[i][1]*100)}'),f'execute as {u(b,i)} run function ultra:far/at')])
         fn(f'far/show{b}',*[l for i in range(len(ROUND)) for l in(calc(f'q=rg//{1<<i}%2'),when('q==0',f'data modify entity {u(b,250+i)} view_range set value 0f'),when('q==1',f'data modify entity {u(b,250+i)} view_range set value 16f'))])
     fn('far/new',calc('fk=0'),'kill @e[type=item_display,tag=u.far0]','kill @e[type=item_display,tag=u.far1]',f'execute at {HERE} run function ultra:far/new0',calc('fk=0'))
     fn('far/last',when('fk>0','return 0'),when('fsid==0',f'return run execute at {HERE} run function ultra:far/new1'),f'execute at {HERE} run function ultra:far/new0')
@@ -94,7 +94,7 @@ def functions(fn):
         if up:fn(name+'_',up);l+=[f'execute if score #who v matches ..1 if score #by v matches 36500.. run function ultra:{name}_',f'execute if score #who v matches 2 run function ultra:{name}_']
         if l:fn(name,l)
         return len(l)
-    I=list(enumerate(town.BOXES));O=list(enumerate(town.OUTER));k=0
+    panes,PANE=town.panes();I=list(enumerate(town.BOXES));O=list(enumerate(town.OUTER));k=0
     for a in range(18):
         for b in range(8):k=max(k,zone(f'z/{a*8+b}',I,-144+16*a,-64+16*b,16,0))
     x=np.array([(b[0],b[1],b[2],b[3]) for _,b in O])
@@ -102,7 +102,12 @@ def functions(fn):
         for b in range(30):
             x0,z0=T.X0+64*a,T.Z0+64*b;q=np.nonzero((x[:,0]<x0+64+M)&(x[:,2]>x0-M)&(x[:,1]<z0+64+M)&(x[:,3]>z0-M))[0]
             if len(q):k=max(k,zone(f'o/{a*30+b}',[O[i] for i in q],x0,z0,64,len(I)))
-    for i,b in I+[(len(I)+i,b) for i,b in O]:fn(f'b/{i}',[f'scoreboard players set #k{j} v {U(v)}' for j,v in enumerate((b[0],b[2],b[1],b[3],b[4],b[5]))],'function ultra:box')
+    # those outside the city are seldom looked at: their six numbers stand in one command, that is a third of the memory
+    for i,b in O:fn(f'b/{len(I)+i}','data modify storage ultra:g bx set value [I;'+','.join(str(U(b[j])) for j in(0,2,1,3,4,5))+']','function ultra:box_')
+    fn('box_',*[f'execute store result score #k{j} v run data get storage ultra:g bx[{j}]' for j in range(6)],'function ultra:box')
+    for i,b in I:fn(f'b/{i}',[f'scoreboard players set #k{j} v {U(v)}' for j,v in enumerate((b[0],b[2],b[1],b[3],b[4],b[5]))],*([f'execute if score #who v matches 2 run return run function ultra:gl/{i}'] if i in PANE else []),'function ultra:box')
+    for i,l in PANE.items():fn(f'gl/{i}',calc(f'pzz={U(panes[l[0]][4])}'),'function ultra:ray/glass',*[when(f'bx_i>={U(x0)} and bx_i<={U(x1)} and by_i>={U(y0)} and by_i<={U(y1)}',calc(f'pn={j}')) for j in l for x0,x1,y0,y1,_ in[panes[j]]],'function ultra:ray/pane')
+    for j,(x0,x1,y0,y1,z) in enumerate(panes):fn(f'glass/p{j}',calc(f'pcx={U((x0+x1)/2)};pcy={U((y0+y1)/2)};pcz={U(z)};phw={U((x1-x0)/2)};phh={U((y1-y0)/2)}'))
     fn('box','execute if score #who v matches 0 run return run function ultra:push','execute if score #who v matches 2 run return run function ultra:ray/box','function ultra:phys/near')
     print('solids',len(I)+len(O),'most in a zone',k)
     # a walker: stands on what is low enough, is pushed out of the rest by the shortest way

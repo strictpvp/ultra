@@ -32,5 +32,6 @@ GTA 느낌의 바닐라 마인크래프트 26.3 맵(데이터팩 + 리소스팩,
 - 운전자의 반응은 `car/temper`가 한 번만 뽑아 `u.md`에 둔다. 들이받는 차(`u.mad`)는 차선에서 벗어나 `car/mad`로 움직이고 `car/calm`으로 차선에 돌아간다.
 - 도시 형상을 바꾸면 `python3 build.py`가 필요한 단계(`city/prep.py` → `city/light.py` → 보이는 조각 목록)를 알아서 다시 돌린다(약 6분). 따로 돌려서 `city/work/light.npz`, `probe.npz`, `solid.npz`가 형상과 안 맞으면 조명이 틀린다.
 - `calc('t=clamp(x,-t,t)')`처럼 결과 이름을 한계값으로도 쓰면 먼저 덮어써서 틀린다. 한계는 다른 이름으로 둔다.
-- 새로 만든 것에는 `solid()`도 붙인다. `tools/roofs.py`(옥상의 충돌), `tools/leaks.py`(안에서 보이는 틈), `tools/slits.py`(밖에서 보이는 틈), `tools/cartest.py`(차가 벽을 뚫는지)로 확인한다.
+- 새로 만든 것에는 `solid()`도 붙인다. `tools/roofs.py`(옥상의 충돌), `tools/leaks.py`(안에서 보이는 틈), `tools/slits.py`(밖에서 보이는 틈), `tools/cartest.py`(차가 벽을 뚫는지), `tools/wallsim.py`(사람이 벽을 뚫는지)로 확인한다.
+- 깊이 그림을 위치로 바꿀 때는 `CLIP_Z`를 거친다(맥은 깊이 범위가 다르다). 새 변수는 `rest`에서 값을 넣고 `tools/unset.py`로 확인한다.
 - 카메라가 벽을 피하는 거리는 9 m까지는 입체 지도, 그 위는 `roof_map()`(pack.py)에서 나온다.
