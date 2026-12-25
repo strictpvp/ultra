@@ -42,5 +42,9 @@ void main(){
     if(nl>0.&&lum(SUN_COL)>.002)s=pr.x*f.w*sunHere(rel-feet.xyz);
     float low=smoothstep(0.,14.,(rel.y-feet.y)/PX),fr=p5(1.-max(dot(N,v),0.));
     vec3 c=a*L*mix(N.y>0.?1.08:.5,.86,1.-abs(N.y))*ao*mix(.72,1.,low)*1.08+skyBase(reflect(d,N))*(.018+.16*fr)*ao*clamp(lum(L)*2.2,0.,1.);
-    fragColor=vec4(enc(c+(a*nl+ggx(N,v,SUN,.62)*.55)*SUN_COL*s),bodyFar(t*PX));
+    c+=(a*nl+ggx(N,v,SUN,.62)*.55)*SUN_COL*s;
+#ifdef OTHER
+    if((int(texelFetch(InSampler,blockAt(OTHER,ScreenSize.x)+cellAt(63),0).g*255.+.5)&2)>0){float e=1.-max(dot(N,v),0.),k=.85+.15*sin(GameTime*24000.*.16);c=c*mix(vec3(1.),vec3(1.25,1.02,.55),.55)+vec3(1.,.62,.13)*(.05+1.5*e*e*e)*k;}      // nobody can hurt this one (/trigger god): a golden shine
+#endif
+    fragColor=vec4(enc(c),bodyFar(t*PX));
 }

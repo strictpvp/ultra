@@ -2,7 +2,7 @@
 from pathlib import Path
 import gzip,json,shutil,struct,subprocess,zipfile
 import numpy as np
-import guns,mc,logic,sheet,shade,town,people,skins,ui,world,sight,fountain
+import guns,mc,logic,sounds,sheet,shade,town,people,skins,ui,world,sight,fountain
 from shapes import MAT
 LONG=44.                                                                        # half size of the pieces draped over the land
 ROOT=Path(__file__).parent;BUSES=10;FACES=393216;JAR=Path.home()/'.minecraft/versions/26.3/26.3.jar';NAME='ULTRA';OUT=ROOT/'dist/ULTRA';SH=ROOT/'shaders'
@@ -233,11 +233,10 @@ def resources(rp):
     if not keep.exists() or keep.stat().st_mtime<max((ROOT/n).stat().st_mtime for n in('ui.py','city/terrain.py','city/work/outer.npz')):np.save(keep,ui.world())
     sheet.png(u/'textures/effect/world.png',np.load(keep))
     # the blocks that feel the left button are invisible and silent, the items in the hand as well
-    data(u/'items/none.json',dict(model=dict(type='minecraft:select',property='minecraft:display_context',cases=[dict(when=['firstperson_righthand','firstperson_lefthand'],model=dict(type='minecraft:model',model='ultra:item/hand'))],fallback=dict(type='minecraft:empty'))));B_='waxed_oxidized_copper_grate';sheet.png(u/'textures/block/none.png',np.zeros((16,16,4),np.uint8))
+    data(u/'items/none.json',dict(model=dict(type='minecraft:select',property='minecraft:display_context',cases=[dict(when=['firstperson_righthand','firstperson_lefthand'],model=dict(type='minecraft:model',model='ultra:item/hand'))],fallback=dict(type='minecraft:empty'))));B_='cobweb';sheet.png(u/'textures/block/none.png',np.zeros((16,16,4),np.uint8))
     data(mc/f'blockstates/{B_}.json',dict(variants={'':dict(model='ultra:block/none')}));data(u/'models/block/none.json',dict(textures=dict(particle='ultra:block/none'),elements=[]))
-    data(mc/'sounds.json',{k:dict(replace=True,sounds=[]) for k in('ambient.cave',*(f'block.copper_grate.{i}' for i in('break','step','place','hit','fall')))});s1=lambda n,v=1.,far=0,**k:dict(sounds=[dict(name='minecraft:'+n,volume=v,**({'attenuation_distance':far} if far else {}),**k)])
-    # engine and wind are recorded in stereo: the game does not place them, so they stay with the driver however fast the car is. The others carry as far as they would outside
-    data(u/'sounds.json',dict(none=dict(sounds=[]),engine=s1('minecart/inside'),purr=s1('mob/bee/loop5',1.,400),wind=s1('item/elytra/elytra_loop'),siren=s1('note/trumpet',.055,130),rotor=s1('note/bd',.10,190),wash=s1('minecart/base',.030,150),bang=s1('fireworks/blast1',.12,150),tail=s1('fireworks/largeblast_far1',.10,170)))
+    data(mc/'sounds.json',{k:dict(replace=True,sounds=[]) for k in('ambient.cave',*(f'block.cobweb.{i}' for i in('break','step','place','hit','fall')))})
+    data(u/'sounds.json',sounds.table())
     # --- shaders
     LAKES='const vec3 LAKE[4]=vec3[4](%s);'%','.join('vec3(%.1f,%.1f,%.1f)'%(x,z,max(a,b)) for x,z,a,b,_ in town.T.LAKE);inc=u/'shaders/include';post=u/'shaders/post'
     for f in SH.glob('*.glsl'):

@@ -55,11 +55,11 @@ float number(vec2 p,vec2 at,float k,int n){    // right aligned
     float a=0.;for(int i=0;i<4;i++){at.x-=k*30.;a=max(a,label(p,at,k,vec4(float(n%10)*40.+5.,192.,30.,50.)));n/=10;if(n==0)break;}return a;
 }
 float boxAt(vec2 p,vec2 a,vec2 b,float r){vec2 q=abs(p-(a+b)*.5)-(b-a)*.5+r;return clamp(.5-(length(max(q,0.))+min(max(q.x,q.y),0.)-r),0.,1.);}
-const float WIDE[21]=float[21](//WIDE
+const float WIDE[26]=float[26](//WIDE
 );
 void over(inout vec3 c,vec3 k,float a){c=mix(c,k,clamp(a,0.,1.));}
 float seg(vec2 p,vec2 a,vec2 b){p-=a;b-=a;return length(p-b*clamp(dot(p,b)/dot(b,b),0.,1.));}
-vec4 row(int i){return vec4(float(i%2)*512.,(i<10?float(i/2)*36.:i<16?440.+float((i-10)/2)*36.:292.+float((i-16)/2)*36.),WIDE[i],36.);}
+vec4 row(int i){return vec4(float(i%2)*512.,(i<10?float(i/2)*36.:i<16?440.+float((i-10)/2)*36.:i<24?292.+float((i-16)/2)*36.:788.+float((i-24)/2)*36.),WIDE[i],36.);}
 void ink(inout vec3 c,vec2 p,vec2 at,float k,vec4 src,vec3 col,float a,float U){        // with a soft shadow, so that it reads on snow and at night
     vec2 q=(p-at)/k;if(any(lessThan(q,vec2(-4.)))||any(greaterThan(q,src.zw+8.)))return;
     over(c,vec3(0.),max(label(p,at+vec2(1.6)*U,k,src),label(p,at+vec2(.4,1.)*U,k,src)*.7)*.55*a);over(c,col,label(p,at,k,src)*a);

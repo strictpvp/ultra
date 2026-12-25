@@ -30,8 +30,8 @@ mat4 view(int mode,vec3 eye){       // eye: the pivot in the town
     mat3 V=mat3(ModelViewMat);vec3 c=vec3(0.);
     if(mode==1||mode==3||mode==4){
         vec3 back=transpose(V)*vec3(0.,0.,1.),right=transpose(V)*vec3(1.,0.,0.);bool car=mode==3;
-        vec3 o=eye+vec3(0.,car?.55:.06,0.),q_=o;roofs_=source(q_)&&q_.y>9.4;float far=car?5.4:2.05-.25*back.y*back.y,s=car?0.:sweep(o,right,.76,.26,6);         // it keeps further from the wall beside it than from the one behind: along a wall the way back is free
-        o+=right*s;float t=sweep(o,back,far,roofs_?.10:car?.24:.20,14),up=car?smoothstep(3.4,1.2,t):0.;if(up>0.)o.y+=min(up,sweep(o+back*t,vec3(0.,1.,0.),1.,.25,6));      // with a wall behind it looks over the roof, never from inside the car. The distances are half a metre apart, so with less room than this it gets into walls
+        vec3 o=eye+vec3(0.,car?.55:.06,0.),q_=o;roofs_=source(q_)&&q_.y>9.4;float far=car?5.4:2.05-.25*back.y*back.y,s=car?0.:sweep(o,right,.76,.26,14);         // it keeps further from the wall beside it than from the one behind: along a wall the way back is free
+        o+=right*s;float t=sweep(o,back,far,roofs_?.10:car?.24:.20,28),up=car?smoothstep(3.4,1.2,t):0.;if(up>0.)o.y+=min(up,sweep(o+back*t,vec3(0.,1.,0.),1.,.25,6));      // with a wall behind it looks over the roof, never from inside the car. The distances are half a metre apart, so with less room than this it gets into walls
         if(back.y<0.)t=min(t,max(0.,(o.y-landAt(o.xz)-.22)/-back.y));
         c=o+back*t-eye;
     }

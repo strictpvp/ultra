@@ -1,5 +1,5 @@
 TOOLS=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
-T=$TOOLS/mc; cd $T; rm -f display; [ "$KEEP" ] || { rm -rf saves/U; cp -r $TOOLS/../dist/ULTRA saves/U
+T=$TOOLS/mc; cd $T; rm -f display; [ "$KEEP" ] || { rm -rf saves/U; mkdir -p saves; cp -r $TOOLS/../dist/ULTRA saves/U
 python3 - <<'P'
 import gzip,os,pathlib
 p=pathlib.Path('saves/U/level.dat');d=gzip.decompress(p.read_bytes()).replace(b'allowCommands\0',b'allowCommands\1');i=d.index(b'\4\0\4Time')+7

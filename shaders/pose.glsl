@@ -76,7 +76,7 @@ void pose(vec3 move,vec3 lean,vec3 fly,ivec2 act,ivec2 land,vec2 view,ivec3 what
             P[GP+2]-=kick*.8;P[GR+1]-=kick*.10;P[LA+1]-=kick*.05;P[RA+1]-=kick*.05;P[CH+1]-=kick*.03;
         }else if(sw<14.){float k=ease((sw-6.)/8.);clip(was==0?30:34,0.,false);for(int j=LS;j<LL;j++)P[j]=mix(Q[j],P[j],was<2?k:1.);}
     }
-    P[PR+1]+=lean.x*.55*(1.-air);P[CH+1]+=lean.x*.35;P[PR]-=lean.y*.6;P[CH]-=lean.y*.25;P[HE]+=lean.y*.45;
+    P[PR+1]+=lean.x*.55*(1.-air)+max(lean.x-.3,0.)*1.5*air;P[CH+1]+=lean.x*.35;P[PR]-=lean.y*.6;P[CH]-=lean.y*.25;P[HE]+=lean.y*.45;
     // The head follows the view as far as a neck goes, the chest helps a little.
     float y=clamp(view.x,-1.35,1.35)*smoothstep(3.1,2.2,abs(view.x))*(1.-aim*free_)*(gunKind<8?.55:1.);
     P[CH+2]+=y*.18;if(gunKind<8)P[HE+2]+=y*.5;else P[HE+2]=mix(P[HE+2],y*.62-P[PR+2]*.5-P[CH+2]*.5,.75);P[HE+1]+=clamp(view.y,-.7,.8)*mix(.42,.30,aim);P[CH+1]+=clamp(view.y,-.9,.9)*aim*free_*.72;

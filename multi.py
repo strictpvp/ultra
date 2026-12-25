@@ -1,7 +1,7 @@
 """Up to four players in one town. Everybody has a place (score u.pl, 0 to 3), and the whole game runs once a tick for each of them with their own numbers: the
 variables of the place whose turn it is stand in the objective v, those of the others wait in p0 to p3. With one player nothing is ever moved. What belongs to the
 town (cars, people, loose things) exists once: u.own says in whose turn it moves. Names that end in __k are the same for everybody and say what place k is doing."""
-import re
+import re,sounds
 from mc import *
 SLOTS=4;K=range(SLOTS)
 SHARED={'now','slot','cur','live','world','dst','dage','dcl','ocn','hour','zero'}      # one of each for the whole town
@@ -61,11 +61,11 @@ def functions(fn,S):
     fn('slot/inbox',*each(lambda k:when(f'slot=={k}',calc(f'ih=hd__{k};ivx=hvx__{k};ivy=hvy__{k};ivz=hvz__{k};ik=hk__{k};ib=bp__{k};ibx=bpx__{k};ibz=bpz__{k};iev=ev__{k};evx=evx__{k};evy=evy__{k};evz=evz__{k};iq=hq__{k};hd__{k}=0;bp__{k}=0;ev__{k}=0;hq__{k}=0'))),
         when('iq>0',calc('t=max(heat,135);heat=min(heat+iq,t)')),when('ib==1 and st==1',calc('mvx+=ibx;mvz+=ibz;vv+=(ibx*hx+ibz*hz)//10000;mute=max(mute,6)')),when('iev>0','function ultra:slot/heard'),
         when('ih<=0 or dead==1','return 0'),when('ik==1','execute if score #safe v matches 1.. run return 0',calc('safe=60')),calc('hurt=ih;hut_=st'),when('ivy>0',calc('pvx=ivx;pvz=ivz;pvy=ivy')),'function ultra:game/hurt',when('ivy<=0 and st==0',calc('vx+=ivx;vz+=ivz')),when('ivy>0 and st!=1','execute unless score #st v matches 2 run function ultra:fall/go'))
-    say=lambda s,v,p:f'execute at {props.EAR} run playsound {s} neutral @s ~ ~ ~ {v} {p}'
-    fn('slot/heard',calc('ex=evx;ey=evy;ez=evz'),'function ultra:ear',when('iev==1',say('ultra:bang',8,1.),say('ultra:tail',8,1.4)),when('iev==2',say('ultra:bang',8,.8),say('ultra:tail',8,1.2)),when('iev==4',say('minecraft:entity.iron_golem.damage',2,.75),say('minecraft:block.glass.break',1.5,.8)),
-        when('iev==3',calc('sx=evx;sy=evy;sz=evz;fxk=7;bmt=40;alarm=60'),'function ultra:spark',*[say('minecraft:'+n,v,q) for n,v,q in(('entity.generic.explode',6,.55),('entity.lightning_bolt.thunder',3,1.3),('entity.generic.explode',5,.8),('entity.dragon_fireball.explode',4,.6))]),
+    say=lambda s,v=1.,p=1.:sounds.play(s,props.EAR,v,p,'neutral').replace('@a[tag=u.hear]','@s')
+    fn('slot/heard',calc('ex=evx;ey=evy;ez=evz'),'function ultra:ear',when('iev==1',say('bang',1.,1.17),say('crack'),say('tail',1.,1.4)),when('iev==2',say('bang',1.,.94),say('crack',1.,.8),say('tail',1.,1.2)),when('iev==4',say('crash'),say('shards')),
+        when('iev==3',calc('sx=evx;sy=evy;sz=evz;fxk=7;bmt=40;alarm=60'),'function ultra:spark',calc('fxk=0'),*[say(k,v) for k,v in sounds.BOOM]),
         # a shot: the flash and the way of the bullet are seen by whoever it was meant for
-        when('iev==5 or iev==6',calc('sx=evx;sy=evy;sz=evz'),'function ultra:foe',say('ultra:bang',8,.9),say('ultra:tail',8,1.3)))
+        when('iev==5 or iev==6',calc('sx=evx;sy=evy;sz=evz'),'function ultra:foe',say('bang'),say('crack'),say('tail',1.,1.3)))
     fn('slot/loud',*others(lambda k:calc(f'ev__{k}=evk;evx__{k}=sx;evy__{k}=sy;evz__{k}=sz')))      # evk at sx sy sz, for everybody else
     # ------- one player against the other. hurting somebody who is not wanted counts like hurting anybody else, see game/crime
     def give(k,h,x,z,y,car=0):return [calc(f'hd__{k}+={h};hvx__{k}={x};hvz__{k}={z};hvy__{k}={y};hk__{k}={car};regen=max(regen,130)'),when(f'ht__{k}<=0',calc('rph=max(rph,min(rph+4,45));rpc=max(rpc,45);wcr=1'))]
@@ -78,10 +78,10 @@ def functions(fn,S):
         hit(),calc(f'sx=px__{k}-hx*20//100;sz=pz__{k}-hz*20//100;sy=py__{k}+13000'),'function ultra:spark',S('entity.player.attack.strong',.8,.95),give(k,'dmg','hx*pow//10000','hz*pow//10000','lift')))))
     fn('pvp/boom',calc('evk=3'),'function ultra:slot/loud',*others(lambda k:when(f'dd__{k}==0 and st__{k}<4',calc(f'ax=px__{k}-sx;az=pz__{k}-sz;d=max(abs(ax),abs(az))+min(abs(ax),abs(az))*4//10;dy=abs(py__{k}-sy)'),when('d<85000 and dy<50000',calc('d=max(d,1);t=85000-d;q=8+t//1100;ox_=ax*(t//30)//d;oz_=az*(t//30)//d;p=1200+t//45'),give(k,'q','ox_','oz_','p')))))
     # at the wheel: over whoever stands in the way, and against the cars of the others
-    fn('pvp/drive',*others(lambda k:[when(f'dd__{k}==0 and st__{k}!=1 and st__{k}<4',calc(f'px=px__{k}-mx;pz=pz__{k}-mz;dy=abs(py__{k}-my);f=abs(px*hx+pz*hz)//10000-hl-2000;t=abs(px*hz-pz*hx)//10000-hw-2000;av=abs(vv)'),when('f<0 and t<0 and dy<16000 and av>900',calc('q=min(10+av//160,60);vv=vv*94//100;fxk=3'),when('mute<=0',calc(f'mute=10;sx=px__{k};sy=py__{k}+8000;sz=pz__{k}'),'function ultra:spark',S('entity.iron_golem.damage',.9,.6)),calc('p=1400+av//6;ox_=mvx*105//100;oz_=mvz*105//100'),give(k,'q','ox_','oz_','p',1))),
+    fn('pvp/drive',*others(lambda k:[when(f'dd__{k}==0 and st__{k}!=1 and st__{k}<4',calc(f'px=px__{k}-mx;pz=pz__{k}-mz;dy=abs(py__{k}-my);f=abs(px*hx+pz*hz)//10000-hl-2000;t=abs(px*hz-pz*hx)//10000-hw-2000;av=abs(vv)'),when('f<0 and t<0 and dy<16000 and av>900',calc('q=min(10+av//160,60);vv=vv*94//100;fxk=3'),when('mute<=0',calc(f'mute=10;sx=px__{k};sy=py__{k}+8000;sz=pz__{k}'),'function ultra:spark',S('ultra:crash',.9)),calc('p=1400+av//6;ox_=mvx*105//100;oz_=mvz*105//100'),give(k,'q','ox_','oz_','p',1))),
         when(f'st__{k}==1 and pa__{k}==0',calc(f'ax=abs(mx__{k}-mx);az=abs(mz__{k}-mz);dy=abs(my__{k}-my)'),when('ax<90000 and az<90000 and dy<25000',calc(f'qx_=mx__{k};qz_=mz__{k};ux_=hx__{k};uz_=hz__{k};bl_=hl__{k};bw_=hw__{k}'),'function ultra:veh/box','execute unless score #gox v matches 0 run scoreboard players set #gsum v 1','execute unless score #goz v matches 0 run scoreboard players set #gsum v 1',
             when('gsum==1',calc(f'gsum=0;t=(ux_*nx_+uz_*nz_)//10000*vv__{k}//10000;rel=max(t-vn,0);q=rel*50//100'),'function ultra:veh/push',calc(f'mvx+=nx_*q//10000;mvz+=nz_*q//10000;vv+=hn*q//10000;bp__{k}=1;bpx__{k}=-nx_*q//10000;bpz__{k}=-nz_*q//10000'),
-                when('rel>1800 and mute<=0',calc('mute=10;fxk=4;sx=mx-nx_*hw//10000;sz=mz-nz_*hw//10000;sy=y+7000;evk=4'),'function ultra:spark','function ultra:slot/loud',S('entity.iron_golem.damage',1.,.75),S('block.glass.break',.6,.8),when('rel>7000',calc('hurt=(rel-5000)//320;q=hurt'),give(k,'q',0,0,0),'function ultra:game/hurt')))))]))
+                when('rel>1800 and mute<=0',calc('mute=10;fxk=4;sx=mx-nx_*hw//10000;sz=mz-nz_*hw//10000;sy=y+7000;evk=4'),'function ultra:spark','function ultra:slot/loud',S('ultra:crash',1.),S('ultra:shards',.6),when('rel>7000',calc('hurt=(rel-5000)//320;q=hurt'),give(k,'q',0,0,0),'function ultra:game/hurt')))))]))
     # ------- cars and people of the others, as far as they concern this player
     fn('car/other_',calc('ax=x-s.nx;az=z-s.nz;d=max(abs(ax),abs(az));dy=abs(y-s.ny)'),'execute if score #d v matches 130000.. run return 0',when('dy<25000',calc('ux_=(s.bx-s.ax)//4;uz_=(s.bz-s.az)//4;f=(ax*(ux_//10)+az*(uz_//10))//1000;sd=abs((ax*(uz_//10)-az*(ux_//10))//1000)'),'function ultra:car/near'))
     fn('car/others',*others(lambda k:when(f'st__{k}<4',calc(f'ex=px__{k}-s.nx;ez=pz__{k}-s.nz;sd=abs((ex*(uz_//10)-ez*(ux_//10))//1000);dy_=abs(py__{k}-s.ny);l=(ex*(ux_//10)+ez*(uz_//10))//1000'),when('l>0 and l<look_ and sd<w_ and dy_<25000',calc('goal=0;wall_=1')))))

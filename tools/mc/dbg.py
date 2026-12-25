@@ -119,3 +119,6 @@ w('pc','$scoreboard players set #pcn v $(n)','function minecraft:pc1')
 w('pc1',calc('pcn-=1'),'execute as @e[type=item_display,tag=u.pol] run function minecraft:pc2','execute if score #pcn v matches 1.. run schedule function minecraft:pc1 5t')
 w('pc2',calc('zq1=s.nx//1000;zq2=s.nz//1000;zq3=s.n4;zq4=s.cv;zq5=s.slot;zq6=max(abs(s.nx-x),abs(s.nz-z))//10000'),'tellraw @a ["PC ",'+','.join('"%s=",{score:{name:"#%s",objective:"v"}}," "'%(n,k) for n,k in(('x','zq1'),('z','zq2'),('n4','zq3'),('cv','zq4'),('i','zq5'),('d','zq6')))+']')
 for q_,n_ in(('tosedan',48),('tosuv',50)):w(q_,when('st==1','function ultra:veh/out'),'execute as @e[type=item_display,scores={u.use=4,u.kind=%d},limit=1,sort=nearest] run function minecraft:topark1'%n_,'function minecraft:tocar2 with storage ultra:g')
+# the camera, tick by tick: n lines
+w('cam','$scoreboard players set #cmn v $(n)','function minecraft:cam1')
+w('cam1',calc('cmn-=1'),'tellraw @a ["CAM ",'+',",",'.join('{score:{name:"#%s",objective:"v"}}'%k for k in('now','aim','rc','held','mode','ama','x','z','cx','cz','cy','y','head','speed','pend','yaw','fire','wpn'))+']','execute if score #cmn v matches 1.. run schedule function minecraft:cam1 1t')
