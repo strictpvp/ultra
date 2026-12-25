@@ -33,7 +33,7 @@ def functions():
     F={};mc.CONST.clear()
     def fn(n,*l):assert n not in F or n=='phys/ground',n;F[n]=flat(*l)
     at=lambda u,l:f'execute at {u} run {l}'
-    fn('load','scoreboard objectives add v dummy','scoreboard objectives add u.left minecraft.custom:minecraft.leave_game','scoreboard objectives add u.hi dummy','scoreboard objectives add u.dc deathCount',*[f'scoreboard objectives add {k} trigger' for k in('weapon','shadow','god','wanted','clear','fly','heal')],'scoreboard players reset * u.hi','#CONST',props.objectives(),game.objectives(),world.arrays(),'function ultra:views',*multi.setup(),
+    fn('load','scoreboard objectives add v dummy','scoreboard objectives add u.left minecraft.custom:minecraft.leave_game','scoreboard objectives add u.hi dummy','scoreboard objectives add u.dc deathCount',*[f'scoreboard objectives add {k} trigger' for k in('weapon','shadow','god','wanted','clear','fly','heal')],'scoreboard players reset * u.hi','#CONST',props.objectives(),game.objectives(),*multi.setup(),
        'gamerule minecraft:advance_time true','gamerule minecraft:advance_weather false','gamerule minecraft:spawn_mobs false','gamerule minecraft:fall_damage false','gamerule minecraft:block_drops false','gamerule minecraft:show_advancement_messages false','gamerule minecraft:random_tick_speed 0','gamerule minecraft:immediate_respawn true','gamerule minecraft:keep_inventory true','gamerule minecraft:show_death_messages false','gamerule minecraft:natural_health_regeneration false','execute store result score #hour v run time query gametime',calc('hour=(hour+1500)%24000'),'execute store result storage ultra:g t int 1 run scoreboard players get #hour v','function ultra:clock with storage ultra:g','weather clear',calc('ready=0'))
     fn('clock','$time set $(t)')                                                 # the game's own clock, for creative mode; the picture itself counts from the age of the world (DAWN in light.glsl)
     fn('tick','execute store result score #now v run time query gametime',calc('now=now%24000'),
@@ -184,6 +184,7 @@ def functions():
     fn('words',calc('quiet=40;w0=combo*256+acts;w1=pw*256+lands'),word(0),word(1));fn('quiet',calc('pw=0;w0=0;w1=0;quiet=0'),word(0),word(1))
     fn('ear',calc('ea_=ex-cx;s_=ez-cz;u_=ey-cy'),*[f'execute store result storage ultra:g {k} double 0.0001 run scoreboard players get #{n} v' for k,n in(('x','ea_'),('y','u_'),('z','s_'))],'function ultra:ear2 with storage ultra:g')
     fn('ear2',f'$execute at {SEAT} positioned ~$(x) ~$(y) ~$(z) run tp {props.EAR} ~ ~ ~')
+    fn('setup',world.arrays(),'function ultra:views','function ultra:ways')      # what the town keeps in storage, once when the world is opened
     world.functions(fn);world.far(fn);game.functions(fn,word);multi.functions(fn,game.sound);multi.split(F);multi.swap(F)
     F['load']=[x for l in F['load'] for x in([l] if l!='#CONST' else [])]+[f'scoreboard players set #c{k} {o} {k}' for o in('v','w') for k in sorted(mc.CONST)]+['scoreboard players set #zero v 0']
     return F

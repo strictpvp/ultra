@@ -2,13 +2,13 @@
 import sys,math
 from pathlib import Path
 import numpy as np
-D=Path(sys.argv[1] if len(sys.argv)>1 else Path(__file__).resolve().parents[1]/'dist/ULTRA/datapacks/ultra')/'data/ultra/function'      # python3 tools/cartest.py [datapack]
+D=Path(sys.argv[1] if len(sys.argv)>1 else Path(__file__).resolve().parents[1]/'dist/ULTRA/datapacks');D=dict(ultra=D/'ultra/data/ultra/function',map=D/'ultra_map/data/map/function')      # python3 tools/cartest.py [folder with both packs]
 class Files(dict):
-    def __missing__(s,n):s[n]=(D/(n[6:]+'.mcfunction')).read_text().splitlines();return s[n]
+    def __missing__(s,n):k,f=n.split(':');s[n]=(D[k]/(f+'.mcfunction')).read_text().splitlines();return s[n]
 F=Files()
 IDLE=('data','tp','$','playsound','stopsound','tag','title','item','summon','ride','kill','particle','tellraw','rotate','effect','advancement','schedule','fill')
 class Sim:
-    def __init__(s,boxes):s.v={(k[3],k[4]):int(k[5]) for k in(l.split() for l in F['ultra:load']) if k[:3]==['scoreboard','players','set'] and k[3][:2]=='#c'};s.boxes=boxes;s.tags=set();s.own={'ultra:facing':s.facing,'ultra:walls':s.walls,**{'ultra:'+k:lambda:None for k in('spark','game/hurt','veh/hum','car/put','door/open','veh/out','veh/turn','own/find')}}
+    def __init__(s,boxes):s.v={(k[3],k[4]):int(k[5]) for k in(l.split() for l in F['ultra:load']) if k[:3]==['scoreboard','players','set'] and k[3][:2]=='#c'};s.boxes=boxes;s.tags=set();s.own={'ultra:facing':s.facing,'map:walls':s.walls,**{'ultra:'+k:lambda:None for k in('spark','game/hurt','veh/hum','car/put','door/open','veh/out','veh/turn','own/find')}}
     def g(s,n):return s.v.get(('#'+n,'v'),0)
     def set(s,**k):
         for n,a in k.items():s.v['#'+n,'v']=int(a)
@@ -16,7 +16,7 @@ class Sim:
     def walls(s):
         s.set(by=s.g('gy'),hits=0,who=0,gh=0,gl=0,bx=s.g('gx'),bz=s.g('gz'),ox=0,oy=0,oz=0)
         for b in s.boxes:
-            s.set(**{f'k{j}':round(v*1e4) for j,v in enumerate((b[0],b[2],b[1],b[3],b[4],b[5]))});s.run('ultra:push')
+            s.set(**{f'k{j}':round(v*1e4) for j,v in enumerate((b[0],b[2],b[1],b[3],b[4],b[5]))});s.run('map:push')
         s.set(gx=s.g('bx'),gz=s.g('bz'))
     def key(s,a,b):return (a,b)
     def cond(s,t):

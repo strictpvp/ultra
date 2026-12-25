@@ -10,7 +10,7 @@ if 'full' in a:
     build.street=f;src=(R/"pack.py").read_text();exec(compile(src[src.index("if __name__=='__main__':"):].replace("if __name__=='__main__':","if 1:"),'b','exec'),{**vars(build),'sys':sys})
 t=time.time()
 if 'd' in a:
-    c,F=pickle.load(open(K,'rb'));world.FARS[:]=F;dp=W/'datapacks/ultra';shutil.rmtree(dp,ignore_errors=True);build.datapack(dp)
+    c,F=pickle.load(open(K,'rb'));world.FARS[:]=F;shutil.rmtree(W/'datapacks',ignore_errors=True);build.datapack(W/'datapacks')
     import os;os.chdir(S/'mc');exec(open('dbg.py').read(),{'__file__':str(S/'mc/dbg.py')})
 if 's' in a:
     c,F=pickle.load(open(K,'rb'))

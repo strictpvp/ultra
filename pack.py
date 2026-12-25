@@ -1,6 +1,6 @@
 """Build the world: python3 build.py. Needs the 26.3 client jar and NumPy."""
 from pathlib import Path
-import gzip,json,shutil,struct,subprocess,zipfile
+import gzip,json,re,shutil,struct,subprocess,zipfile
 import numpy as np
 import guns,mc,logic,sounds,sheet,shade,town,people,skins,ui,world,sight,fountain
 from shapes import MAT
@@ -294,16 +294,33 @@ def resources(rp):
         *[step(f'ultra:post/{n}',n,'lit',t('In',main),t('Sun','soft'),t('Body','body'),t('Depth',main,True),t('Grid','grid'),tex('Anim','anim',40,sum(F)),tex('Vol','vol',VOL[1],VOL[0],True),tex('Probe','probe',576,2560,True),tex('Land','land',town.T.NX+40,town.T.NZ)) for n in('light','busy')],
         step(quad,'pane','clear',t('In','lit')),step(quad,'bright','a',t('In','clear',smooth=True)),step(quad,'blur','b',t('In','a',smooth=True),**way(1.,0.)),step(quad,'blur','a',t('In','b',smooth=True),**way(0.,1.)),
         step('ultra:post/final','final',main,t('In','clear',smooth=True),t('Data','data'),t('Cam','turn'),t('Bloom','a',smooth=True),tex('Land','land',town.T.NX+40,town.T.NZ),tex('Town','town',town.C['map'].shape[1],town.C['map'].shape[0],True),tex('World','world',5120,3840,True),tex('Ui','ui',1024,1024,True))]))
-def datapack(dp):
-    data(dp/'pack.mcmeta',dict(pack=dict(min_format=[121,0],max_format=[121,0],description=NAME)))
+# what belongs to the town and not to the game: heights, tiles, solids, panes, seats, lanes, and the pieces that are put round a player and taken away. Names as in the code; they go to a pack of their own and are called map:...
+MAP=re.compile(r'(b|z|o|gl|tile|tcode|sq|pp|lo|ld|cell|see|far|seat|new|spawn|\$\(n\))/|glass/p[\d$]|(setup|ways|views|ground_?|frame|open|tile_|zone_|outer_|solids|walls|push|stand|over|box_?|cell_?|look(_\w+)?|put_|puts__?|del[pw]?_)$')
+CALL=re.compile(r'(?<=function )ultra:(\S+)')
+def split(F):
+    """The functions of the game and those of the town, with every call written out as map: or ultra:."""
+    M={n for n in F if MAP.match(n)};by={}
+    for n,l in F.items():
+        for c in l:
+            for g in CALL.findall(c):by.setdefault(g,set()).add(n)
+    M|={n for n in F if n[:2]=='f/' and n in by and all(k in M or k[:2]=='f/' and by.get(k,{0})<=M for k in by[n])}      # what mc.fold has taken out of them alone
+    name=lambda m:('map:' if m[1] in M or '$' in m[1] and MAP.match(m[1]) else 'ultra:')+m[1];o=({},{})
+    for n,l in F.items():o[n in M][n]=[CALL.sub(name,c) if 'function ' in c else c for c in l]
+    return o
+def datapack(to):
+    """Two packs: ultra is the game, ultra_map the town. The town is loaded first."""
+    dp=to/'ultra';mp=to/'ultra_map'
+    for d,t in((dp,NAME),(mp,NAME+' map')):data(d/'pack.mcmeta',dict(pack=dict(min_format=[121,0],max_format=[121,0],description=t)))
     for n in('load','tick'):data(dp/f'data/minecraft/tags/function/{n}.json',dict(values=['ultra:'+n]))
-    F=mc.fold(logic.functions())
-    for n,l in F.items():text(dp/f'data/ultra/function/{n}.mcfunction','\n'.join(l)+'\n')
+    data(mp/'data/minecraft/tags/function/load.json',dict(values=['map:setup']))
+    F=mc.fold(logic.functions());G,M=split(F)
+    for d,H in((dp/'data/ultra',G),(mp/'data/map',M)):
+        for n,l in H.items():text(d/f'function/{n}.mcfunction','\n'.join(l)+'\n')
     p=logic.predicates()
     for n,o in logic.ADVANCE.items():data(dp/f'data/ultra/advancement/{n}.json',o)
     for n,o in p.items():data(dp/f'data/ultra/predicate/{n}.json',o)
     data(dp/'data/ultra/item_modifier/skin.json',dict(type='minecraft:fill_player_head',entity='this'))
-    print('functions',len(F),'commands',sum(map(len,F.values())))
+    print('functions',len(G),'+',len(M),'commands',sum(map(len,F.values())))
 def pack(base,file):
     with zipfile.ZipFile(file,'w',zipfile.ZIP_DEFLATED) as z:
         for f in sorted(base.rglob('*')):
@@ -311,7 +328,7 @@ def pack(base,file):
 def dataversion(d):i=d.index(b'\3\0\x0bDataVersion')+14;return struct.unpack('>i',d[i:i+4])[0]
 def level():
     p=OUT/'level.dat';d=gzip.decompress(p.read_bytes());st=lambda s:struct.pack('>H',len(s.encode()))+s.encode()
-    d=swap(d,st('SONDE  /  ESCAPE'),st(NAME));d=swap(d,st('file/sonde'),st('file/ultra'));d=swap(d,struct.pack('>4i',3,0,100,-19),struct.pack('>4i',3,0,0,0));p.write_bytes(gzip.compress(d))
+    d=swap(d,st('SONDE  /  ESCAPE'),st(NAME));d=swap(d,b'\0\0\0\2'+st('vanilla')+st('file/sonde'),b'\0\0\0\3'+st('vanilla')+st('file/ultra_map')+st('file/ultra'));d=swap(d,struct.pack('>4i',3,0,100,-19),struct.pack('>4i',3,0,0,0));p.write_bytes(gzip.compress(d))
     # whoever opens the world for the first time holds the third slot (empty hands): the player's file is there already, under the number the world gives to its owner
     n=b'\0\4Data';i=d.index(b'\x0a'+n)+7;own=(0x756c7472,0x614d8000,-0x7fffffff,1);d=d[:i]+b'\x0b'+st('singleplayer_uuid')+struct.pack('>5i',4,*own)+d[i:];p.write_bytes(gzip.compress(d))
     tag=lambda t,k,v:bytes([t])+st(k)+v;x,y,z=(.5,65.,.5);me=tag(3,'DataVersion',struct.pack('>i',dataversion(d)))+tag(9,'Pos',b'\6'+struct.pack('>i3d',3,x,y,z))+tag(9,'Rotation',b'\5'+struct.pack('>i2f',2,0.,0.))+tag(8,'Dimension',st('minecraft:overworld'))+tag(3,'playerGameType',struct.pack('>i',2))+tag(3,'SelectedItemSlot',struct.pack('>i',2))+tag(5,'Health',struct.pack('>f',20.))+tag(3,'foodLevel',struct.pack('>i',20))
@@ -324,8 +341,8 @@ if __name__=='__main__':
     for d in(work,OUT):
         if d.exists():shutil.rmtree(d)
     say=lambda s:print('--',s,flush=True)
-    work.mkdir();say('모델과 셰이더');resources(work/'resourcepack');say('데이터팩: 명령과 점수판');datapack(work/'datapack');say('월드 폴더')
-    shutil.copytree(ROOT/'template',OUT);level();shutil.copytree(work/'datapack',OUT/'datapacks/ultra');(OUT/'resourcepacks').mkdir()
+    work.mkdir();say('모델과 셰이더');resources(work/'resourcepack');say('데이터팩: 명령과 점수판');datapack(work/'datapacks');say('월드 폴더')
+    shutil.copytree(ROOT/'template',OUT);level();shutil.copytree(work/'datapacks',OUT/'datapacks');(OUT/'resourcepacks').mkdir()
     pack(work/'resourcepack',OUT/'resourcepacks/resources.zip')
     shutil.rmtree(work)
     say('dist/ULTRA.zip');pack(OUT,ROOT/'dist/ULTRA.zip')

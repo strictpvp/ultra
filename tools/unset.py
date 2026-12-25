@@ -1,7 +1,7 @@
 # values that are only ever written when they already have a value (conditions of the callers count too)
 import re,glob,collections
 W=collections.defaultdict(list);C=collections.defaultdict(list)
-for f in glob.glob('dist/ULTRA/datapacks/ultra/data/*/function/**/*.mcfunction',recursive=True):
+for f in glob.glob('dist/ULTRA/datapacks/*/data/*/function/**/*.mcfunction',recursive=True):
     me='ultra:'+f.split('function/')[-1][:-11] if '/data/ultra/' in f else f.split('/data/')[1].split('/')[0]+':'+f.split('function/')[-1][:-11]
     if me.startswith('ultra:slot/'):continue
     fl={}

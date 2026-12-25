@@ -1,4 +1,4 @@
-"""People who run at thin walls, and police cars at a building and at thin walls: runs the generated commands of a built datapack (npc/step, car/roll) with the walls of cartest.py. Nobody may come out behind a wall, and the corners of a car may not stand deep in it. python3 tools/wallsim.py [datapack]"""
+"""People who run at thin walls, and police cars at a building and at thin walls: runs the generated commands of a built datapack (npc/step, car/roll) with the walls of cartest.py. Nobody may come out behind a wall, and the corners of a car may not stand deep in it. python3 tools/wallsim.py [folder with both packs]"""
 import sys,math,random
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).parent))

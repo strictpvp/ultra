@@ -43,7 +43,7 @@ def functions(fn,word):
     S=sound
     near=lambda s,v,p='1':f'function ultra:say {{s:"{s}",v:{v},p:{p}}}'                           # heard from where the person or car of @s is
     w,d,net=traffic.ways();WL=[len(a) for a in w];DL=[len(a) for a in d]
-    fn('game/data',DATA(w,d,net))
+    fn('ways',DATA(w,d,net))
     low=lambda v:[calc(f'dp_={v}-{DEEP*10000}'),g('y','#dp_ v',.0001,'double')]
     g=lambda k,n,s=1,t='int':f'execute store result storage ultra:g {k} {t} {s} run scoreboard players get {n}'
     # sound at a place: x,y,z in #hx1.. seen from the player's ear
@@ -670,7 +670,7 @@ def DATA(w,d,net):
     x,step,cell=net;o+=[f'data modify storage ultra:way rx set value {ints(x[:,0]*1e4)}',f'data modify storage ultra:way rz set value {ints(x[:,1]*1e4)}',f'data modify storage ultra:way rc set value {ints(cell.ravel())}','data modify storage ultra:way rs set value {}']+[f'data modify storage ultra:way rs.r{i} set value {ints(a)}' for i,a in enumerate(step)]
     order=list(skins.STREET);r.shuffle(order)
     return o+['data modify storage ultra:s skin set value ['+','.join(map(str,order))+']','data modify storage ultra:s mans set value ['+','.join(map(str,range(151+multi.SLOTS,183)))+']','data modify storage ultra:s vehs set value ['+','.join(map(str,range(183,200)))+']']
-def begin():return ['function ultra:game/data','scoreboard players reset * u.gl',calc('glq__=0;dst=0;dage=0;dcl=0;ocn=0')]      # once for the town
+def begin():return ['scoreboard players reset * u.gl',calc('glq__=0;dst=0;dage=0;dcl=0;ocn=0')]      # once for the town
 def start():return [calc('kk_=-1;ama=0;aimc=0;swm=0;pn_=0;fxx=0;fxy=0;fxz=0;fxt=0;omy=0;msgt=0;cop=0')]
 def crowd():
     """Staff behind the counters and guests: (place x y z, heading, job, skin or -1) in the world."""
