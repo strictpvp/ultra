@@ -1,6 +1,6 @@
 """Up to four players and one set of commands: how the numbers of one player stay apart from those of the others (see multi.py).
 Copying everything a player has to and fro in every turn costs more than the game itself. So the functions of the game are written once for each place, and what has to last
-from one turn to the next stands in p0 to p3 for good. What is worked out afresh in every turn stays in v and is shared. Only the few numbers that the functions of the
+from one turn to the next stands in p0 to p7 for good. What is worked out afresh in every turn stays in v and is shared. Only the few numbers that the functions of the
 town (map:, far too many to be written four times) hand over and that have to last are still copied when the turn passes on (slot/load, slot/save)."""
 import re,collections
 from multi import K,SHARED,at,gate
@@ -115,7 +115,7 @@ def nearby(F):
         for c in l:
             d=THING.sub(thing,MOB.sub(mob,c));count+=d!=c
             if d!=c and re.fullmatch(r's\d/(game/after|prop/all|prop/moving)',n) and c.startswith('execute as @e'):
-                o+=[f'execute store success score #all v if score #every v matches {8+2*int(n[1])}..{9+2*int(n[1])}','execute if score #all v matches 1 '+c[8:],'execute if score #all v matches 0 '+d[8:]]
+                o+=[f'execute store success score #all v if score #every v matches {(8+2*int(n[1]))%20}..{(8+2*int(n[1]))%20+1}','execute if score #all v matches 1 '+c[8:],'execute if score #all v matches 0 '+d[8:]]
             else:o.append(d)
         F[n]=o
     print('searches with a limit',count)

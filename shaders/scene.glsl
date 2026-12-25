@@ -40,7 +40,7 @@ void scene(){
     for(int i=0;i<16;i++)inv[i/4][i%4]=real(cell(i));
     vec4 e=inv*vec4(0.,0.,1.,0.);eye=vec4(e.xyz/e.w,distance(cell(16)*255.,vec3(61.,203.,117.))<2.?1.:0.);
 #ifdef OTHER
-    org=blockAt(OTHER,ScreenSize.x);if(eye.w<.5||distance(cell(16)*255.,vec3(61.,203.,117.))>=2.){eye.w=0.;feet=vec4(0.);misc=vec4(0.);return;}      // nobody there
+    org=blockAt(OTHER,ScreenSize);if(eye.w<.5||distance(cell(16)*255.,vec3(61.,203.,117.))>=2.){eye.w=0.;feet=vec4(0.);misc=vec4(0.);return;}      // nobody there
 #endif
     int flags=word(5).x&255,arm=(flags>>3)&3;slim=arm==2;           // what the player's profile says: 1 broad arms, 2 slim ones; without it, slim skins leave a strip beside the arm empty
     if(arm==0){slim=true;for(int i=0;i<12;i++)slim=slim&&max(max(sk(54,20+i).r,sk(54,20+i).g),sk(54,20+i).b)+max(max(sk(55,20+i).r,sk(55,20+i).g),sk(55,20+i).b)<.004||distance(sk(54,20),vec3(1.,0.,1.))<.02;}

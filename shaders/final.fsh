@@ -21,9 +21,10 @@ layout(location=11) flat in mat3 warp;
 layout(location=14) flat in int stars;
 layout(location=15) flat in float hud;
 layout(location=17) flat in ivec4 kit;
+layout(location=18) flat in vec2 rows;
 layout(location=16) flat in vec2 hit;
 vec2 mid_;                                  // set once for all samples: the place
-vec3 S(vec2 o){return textureLod(InSampler,clamp(mid_+o,vec2(.5,float(DATA.y)+.5),ScreenSize-.5)/ScreenSize,0.).rgb;}
+vec3 S(vec2 o){return textureLod(InSampler,clamp(mid_+o,vec2(.5,rows.x),vec2(ScreenSize.x-.5,rows.y))/ScreenSize,0.).rgb;}
 vec3 fxaa(){
     vec3 m=S(vec2(0.));vec3 k=vec3(.3,.59,.11);
     float a=dot(S(vec2(-1,-1)),k),b=dot(S(vec2(1,-1)),k),c=dot(S(vec2(-1,1)),k),d=dot(S(vec2(1,1)),k),e=dot(m,k);

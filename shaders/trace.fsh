@@ -55,7 +55,7 @@ void main(){
 #endif
     int kindOf=int(misc.w+.5);slim=(kindOf&1)>0;org=ivec2(0);
 #ifdef OTHER
-    org=blockAt(OTHER,ScreenSize.x);
+    org=blockAt(OTHER,ScreenSize);
 #endif
     ivec2 px=ivec2(gl_FragCoord.xy);fragColor=vec4(0.);
     float depth=texelFetch(DepthSampler,px,0).r;vec2 uv=gl_FragCoord.xy/ScreenSize;vec3 d=normalize(at(uv,.5)-eye.xyz);float dist=depth<=1e-7?1e4:length(at(uv,depth)-eye.xyz);

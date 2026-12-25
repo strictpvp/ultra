@@ -21,7 +21,7 @@ layout(location=31) flat in vec4 heart;
 layout(location=0) out vec4 fragColor;
 ivec2 org;
 #ifdef OTHER
-ivec2 skinHere(ivec2 t){return blockAt(OTHER,ScreenSize.x)+skinOther(t);}
+ivec2 skinHere(ivec2 t){return blockAt(OTHER,ScreenSize)+skinOther(t);}
 #else
 ivec2 skinHere(ivec2 t){return skinAt(t);}
 #endif
@@ -44,7 +44,7 @@ void main(){
     vec3 c=a*L*mix(N.y>0.?1.08:.5,.86,1.-abs(N.y))*ao*mix(.72,1.,low)*1.08+skyBase(reflect(d,N))*(.018+.16*fr)*ao*clamp(lum(L)*2.2,0.,1.);
     c+=(a*nl+ggx(N,v,SUN,.62)*.55)*SUN_COL*s;
 #ifdef OTHER
-    ivec2 god_=blockAt(OTHER,ScreenSize.x);
+    ivec2 god_=blockAt(OTHER,ScreenSize);
 #else
     ivec2 god_=ivec2(0);
 #endif

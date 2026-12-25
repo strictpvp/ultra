@@ -75,7 +75,7 @@ bool ultra(){
         else if(cell==17)c=vec3(1.);        // held in the hand: the game leaves it out while its display is hidden (F1)
         else if(cell<40)c=vec3(0.);
         else{int k=(cell-40)%4;float v=here[k%3];if(cell>=44)v-=round(v/128.)*128.;c=k<3?float24(v):Color.rgb;}
-        px+=vec2(blockAt(block,ScreenSize.x));uData=vec4(c,1.);gl_Position=vec4(px/ScreenSize*2.-1.,z,1.);return true;
+        px+=vec2(blockAt(block,ScreenSize));uData=vec4(c,1.);gl_Position=vec4(px/ScreenSize*2.-1.,z,1.);return true;
     }
     vec3 v=(tx(0)*256.+tx(1))/65535.*2.-1.,p;
     int co=(int(id.z)>>2)|((int(b.y)>>5)<<6);uTint=vec4(texelFetch(Sampler0,sheet+PALETTE+ivec2(co%64,co/64),0).rgb*2.,0.);

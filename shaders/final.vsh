@@ -16,6 +16,7 @@ layout(location=11) flat out mat3 warp;     // from the picture that is shown to
 layout(location=14) flat out int stars;
 layout(location=16) flat out vec2 hit;        // which way the last shot at the player came from, ticks since then or -1
 layout(location=15) flat out float hud;      // 0 while the game hides its display (F1)
+layout(location=18) flat out vec2 rows;      // the rows without numbers: from, to
 layout(location=17) flat out ivec4 kit;      // the two weapons one carries, seconds the controls are still shown, 1 with the eye at the telescope
 vec3 cell(int i){return texelFetch(DataSampler,cellAt(i),0).rgb;}
 ivec3 word(int k){return ivec3(round(cell(43+4*k)*255.));}
@@ -45,4 +46,6 @@ void main(){
     }
     hud=mod(GameTime*24000.+1.-real(texelFetch(CamSampler,ivec2(3,0),0).rgb)+240.,240.)<2.5?1.:0.;
     ok=distance(cell(16)*255.,vec3(61.,203.,117.))<2.?1.:0.;
+    rows=vec2(float(DATA.y)+.5,ScreenSize.y-.5);
+    for(int b=1;b<8;b++){ivec2 o=blockAt(b,ScreenSize);if(distance(texelFetch(DataSampler,o+cellAt(16),0).rgb*255.,vec3(61.,203.,117.))>=2.)continue;if(o.y<int(ScreenSize.y)/2)rows.x=max(rows.x,float(o.y+DATA.y)+.5);else rows.y=min(rows.y,float(o.y)-.5);}
 }

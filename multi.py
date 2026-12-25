@@ -1,9 +1,9 @@
-"""Up to four players in one town. Everybody has a place (score u.pl, 0 to 3), and the whole game runs once a tick for each of them with their own numbers: the
-numbers that have to last stand in p0 to p3, see places.py. What belongs to the
+"""Up to eight players in one town. Everybody has a place (score u.pl, 0 to 7), and the whole game runs once a tick for each of them with their own numbers: the
+numbers that have to last stand in p0 to p7, see places.py. What belongs to the
 town (cars, people, loose things) exists once: u.own says in whose turn it moves. Names that end in __k are the same for everybody and say what place k is doing."""
 import re,sounds
 from mc import *
-SLOTS=4;K=range(SLOTS)
+SLOTS=8;K=range(SLOTS)
 SHARED={'now','every','stir','slot','cur','live','world','dst','dage','dcl','ocn','hour','zero'}      # one of each for the whole town
 MINE_=('mine','goal','vend','can','use','going','aimed','far0','far1','w','near','close')                  # marks of which every place has its own
 UID=re.compile(r'\b0-0-0-0-(1|4|6|7|1[0-9])\b(?![0-9a-f-])');FARU=re.compile(r'\b0-0-0-([78])-');NBT=re.compile(r'UUID:\[I;0,0,(0,(?:1|4|6|7|1[6-9]|2[0-5])|458752,\d+|524288,\d+)\]');LIGHT=re.compile(r'brightness:\{block:3,sky:11\}')
@@ -31,7 +31,7 @@ def functions(fn,S):
         'execute as @a[gamemode=adventure,tag=!u.in] run function ultra:slot/enter',calc('live='+'+'.join(f'on__{k}' for k in K)),
         *each(lambda k:when(f'on__{k}==1',f'execute as @a[tag=u.in,scores={{u.pl={k}}},limit=1] at @s run function ultra:slot/turn{k}')))
     fn('slot/enter',calc('q__=-1'),*[l for k in reversed(K) for l in when(f'on__{k}==0',calc(f'q__={k}'))],*each(lambda k:when(f'on__{k}==0',f'execute if score @s u.pl matches {k} run scoreboard players set #q__ v {k}')),
-        when('q__<0','title @s actionbar "자리가 없습니다 (최대 4명)"','return 0'),calc('slot=q__'),'scoreboard players operation @s u.pl = #slot v','tag @s add u.in',*each(lambda k:when(f'slot=={k}',calc(f'on__{k}=1;hd__{k}=0;ev__{k}=0;hq__{k}=0;bp__{k}=0;ck__{k}=-9'))),'function ultra:slot/to','tag @a[tag=u.hear] remove u.hear','tag @s add u.hear','function ultra:join')
+        when('q__<0','title @s actionbar "자리가 없습니다 (최대 '+str(SLOTS)+'명)"','return 0'),calc('slot=q__'),'scoreboard players operation @s u.pl = #slot v','tag @s add u.in',*each(lambda k:when(f'slot=={k}',calc(f'on__{k}=1;hd__{k}=0;ev__{k}=0;hq__{k}=0;bp__{k}=0;ck__{k}=-9'))),'function ultra:slot/to','tag @a[tag=u.hear] remove u.hear','tag @s add u.hear','function ultra:join')
     for k in K:
         fn(f'slot/turn{k}',calc(f'slot={k}'),'function ultra:slot/to',f'execute if score @s u.dc matches 1.. if entity @e[type=player,scores={{u.pl={k},u.dc=1..}}] run function ultra:died','execute if entity @s[tag=u.play,gamemode=!adventure] run function ultra:plain','execute if entity @s[tag=u.free] run function ultra:roam',
             'execute if entity @s[tag=!u.play,tag=!u.free,gamemode=adventure] run function ultra:join','execute if entity @s[tag=u.play] run function ultra:play',calc(';'.join(f'{a}__{k}={b}' for a,b in FIELDS.items())),when('ready!=1',calc(f'st__{k}=9;ck__{k}=-9')))

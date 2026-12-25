@@ -3,7 +3,7 @@ Units 0.1 mm. A place is first moved into the frame of the baked town (ox, oy, o
 import re
 import numpy as np
 from mc import *
-import mc,phys,town,fountain
+import mc,phys,town,fountain,multi
 T=town.T;U=lambda v:round(v*10000);X0,Z0=-12800000,-9600000;TILE=640000;SQ=160000
 PN=town.PN;HULL=town.HULL;KIND=town.KIND;Y=-90                                       # displays stand this deep, with boxes that reach up to the real eye
 BIG='{width:22f,height:130f'
@@ -161,8 +161,8 @@ def functions(fn):
     fn('cell',when('celr>0',calc('celr-=1'),when('celr==0',calc('celk=-2;cela+=1'))),calc(f'k_=(x-({X0}))//{SQ}*120+(z-({Z0}))//{SQ};b_=0;t=y-floor'),when('k_!=celx',calc('celx=k_;gx=x;gz=z'),'function ultra:frame',calc('cely=oy'),when('town==0',calc('cely=-900000000')),when('tn==-1',calc('cely=-1000000000'))),when('cely==-1000000000',calc('k_=-1')),when('cely>-900000000',calc('t=y-cely'),when('t>26000',calc('b_=1'))),when('k_>=0 and t>90000',calc('b_=2')),when('k_>=0 and t>260000',calc('b_=3')),when('k_==celk and b_==celb','return 0'),when('celk!=-2',calc('cela=0;celr=0')),calc('celk=k_;celb=b_;celm=0'),
        'function ultra:cell/off','execute store result storage ultra:g k int 1 run scoreboard players get #k_ v','function ultra:cell/rings with storage ultra:g','data modify storage ultra:g b set value "c"',*[when(f'b_=={i+1}',f'data modify storage ultra:g b set value "{c}"') for i,c in enumerate('uvw')],'data modify storage ultra:g a set value [I;]','function ultra:cell_ with storage ultra:g','function ultra:cell/next',
        'function ultra:cell/sweep',when('celm==1 and cela<8',calc('celr=10')),'function ultra:far/last')
-    # what this player can see carries their mark (u.w0 to u.w3); what nobody has marked goes
-    none=''.join(f',tag=!u.w{k}' for k in range(4));fn('cell/off','tag @e[type=item_display,tag=u.w] remove u.w');fn('cell/sweep',f'kill @e[type=item_display,tag=u.tw{none}]',f'execute as @e[type=item_display,tag=u.prop,tag=!u.own{none}] run function ultra:cell/left')
+    # what this player can see carries their mark (u.w0 to u.w7); what nobody has marked goes
+    none=''.join(f',tag=!u.w{k}' for k in range(multi.SLOTS));fn('cell/off','tag @e[type=item_display,tag=u.w] remove u.w');fn('cell/sweep',f'kill @e[type=item_display,tag=u.tw{none}]',f'execute as @e[type=item_display,tag=u.prop,tag=!u.own{none}] run function ultra:cell/left')
     fn('cell/rings','$execute store result score #rg v run data get storage ultra:land e[$(k)]');fn('cell_','$data modify storage ultra:g a set from storage ultra:see p.$(b)$(k)')
     num=lambda k,v:f'execute store result storage ultra:g {k} int 1 run scoreboard players get #{v} v'
     fn('cell/next','execute unless data storage ultra:g a[0] run return 0','execute store result score #i_ v run data get storage ultra:g a[0]','data remove storage ultra:g a[0]','data modify storage ultra:g l set value "i"',when('i_>=100000',calc('i_-=100000'),'data modify storage ultra:g l set value "h"'),

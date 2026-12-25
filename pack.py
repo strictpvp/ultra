@@ -2,7 +2,7 @@
 from pathlib import Path
 import gzip,json,re,shutil,struct,subprocess,zipfile
 import numpy as np
-import guns,mc,logic,sounds,sheet,shade,town,people,skins,ui,world,sight,fountain
+import guns,mc,logic,multi,sounds,sheet,shade,town,people,skins,ui,world,sight,fountain
 from shapes import MAT
 LONG=44.                                                                        # half size of the pieces draped over the land
 ROOT=Path(__file__).parent;BUSES=10;FACES=393216;JAR=Path.home()/'.minecraft/versions/26.3/26.3.jar';NAME='ULTRA';OUT=ROOT/'dist/ULTRA';SH=ROOT/'shaders'
@@ -243,7 +243,7 @@ def resources(rp):
         if not f.name.startswith('item_'):text(inc/f.name,f.read_text().replace('//CLIPS',clips).replace('//GUNSV',gunv).replace('//GUNSF',gunf).replace('//PROPS',PROPS).replace('//TILES',TILES).replace('//LAKES',LAKES))
     for f in SH.glob('*.?sh'):text(post/f.name,f.read_text().replace('//WIDE',','.join(f'{w:.1f}' for w in wide)).replace('//GUNSL',gunl).replace('//GUNSR',gunr))
     for e in('vsh','fsh'):text(post/f'busy.{e}',(post/f'light.{e}').read_text().replace('require\n','require\n#define BUSY\n',1))
-    for k in(1,2,3):                                                             # the bodies of the other players
+    for k in range(1,multi.SLOTS):                                                             # the bodies of the other players
         for f in('outline.vsh','trace.fsh','form.fsh','body.vsh','body.fsh','gun.vsh','gun.fsh'):text(post/f.replace('.',f'{k}.'),(post/f).read_text().replace('require\n',f'require\n#define OTHER {k}\n',1))
     with zipfile.ZipFile(JAR) as jar:
         read=lambda n:jar.read('assets/minecraft/shaders/core/'+n).decode()
@@ -256,7 +256,7 @@ def resources(rp):
         f=swap(f,'void main() {',(SH/'item_f.glsl').read_text().replace('//TEX',TEX)+'\nvoid main() {\n#ifndef OIT_ALPHA_ONLY\n    if(uFlat.x==0){      // vanilla items first: what comes last keeps its inputs in registers all the way\n#endif');i=f.rindex('}')
         text(mc/'shaders/core/item.fsh',f[:i]+'#ifndef OIT_ALPHA_ONLY\n    return;}\n    fragColor=ultraColour();\n#endif\n}\n')
         # the skin of whoever plays: one face of a player head is unfolded into the data area with the whole skin picture on it
-        v=swap(read('entity.vsh'),'void main() {','#include <minecraft:globals.glsl>\n#include <ultra:light.glsl>\n#include <ultra:frame.glsl>\nuniform sampler2D Sampler0;\nlayout(location=8) flat out int uSkin;\nlayout(location=9) flat out ivec2 uBase;\nvoid main() {\n    uSkin=UV2.x==48&&UV2.y>=128&&UV2.y<=176?1+blockOf(ownerOf(UV2),slotOf(float(CameraBlockPos.y)-CameraOffset.y)):0;uBase=uSkin>0?blockAt(uSkin-1,ScreenSize.x):ivec2(0);')
+        v=swap(read('entity.vsh'),'void main() {','#include <minecraft:globals.glsl>\n#include <ultra:light.glsl>\n#include <ultra:frame.glsl>\nuniform sampler2D Sampler0;\nlayout(location=8) flat out int uSkin;\nlayout(location=9) flat out ivec2 uBase;\nvoid main() {\n    uSkin=UV2.x==48&&UV2.y>=64&&UV2.y<=176?1+blockOf(ownerOf(UV2),slotOf(float(CameraBlockPos.y)-CameraOffset.y)):0;uBase=uSkin>0?blockAt(uSkin-1,ScreenSize):ivec2(0);')
         i=v.rindex('}');v=v[:i]+'''    if(uSkin>0){
         vec2 q=round(UV0*64.);                                    // the face of the head: its corners and which way it looks (vertex numbers shift with what else is drawn)
         if(modeOf(float(CameraBlockPos.y)-CameraOffset.y)>0&&textureSize(Sampler0,0)==ivec2(64)&&abs(Normal.z)>.9&&(q.x==8.||q.x==16.)&&(q.y==8.||q.y==16.)){
@@ -289,7 +289,7 @@ def resources(rp):
     data(u/'post_effect/frame.json',dict(targets=dict(cam=dict(width=4,height=1,persistent=True),turn=dict(width=4,height=1),body=dict(clear_color=0xffffff),hit={},form={},grid=dict(width=64,height=64),data=dict(width=512,height=16),cone=dict(width=240,height=135),sun=dict(width=960,height=540),soft=dict(width=960,height=540),lit={},clear={},a=small,b=small,brass=dict(width=8,height=32,persistent=True),fresh=dict(width=8,height=32)),passes=[
         step(quad,'copy','data',t('In',main)),step(quad,'smooth','turn',t('Cam','cam'),t('Data','data')),step(quad,'same','cam',t('In','turn')),step(quad,'grid','grid',t('In','data')),step('ultra:post/case','case','fresh',t('In',main),t('Case','brass'),tex('Anim','anim',40,sum(F)),tex('Land','land',town.T.NX+40,town.T.NZ)),step(quad,'same','brass',t('In','fresh')),step('ultra:post/cone','cone','cone',t('In','data'),tex('Anim','anim',40,sum(F)),tex('Land','land',town.T.NX+40,town.T.NZ)),*[step('ultra:post/'+v,n,to,t('In',main),*more,tex('Anim','anim',40,sum(F)),tex('Land','land',town.T.NX+40,town.T.NZ)) for v,n,to,more in(
             ('outline','trace','hit',(t('Depth',main,True),t('Cone','cone'))),('outline','form','form',(t('Hit','hit'),)),('cast','cast','body',(t('Depth',main,True),t('Hit','hit'))),('body','body','body',(*rays,*around,t('Hit','hit'),t('Form','form'))),('gun','gun','body',(t('Depth',main,True),*rays,*around,t('Hit','hit'),*arms)),
-            *[p for k in(1,2,3) for p in((f'outline{k}',f'trace{k}','hit',(t('Depth',main,True),t('Body','body'))),(f'outline{k}',f'form{k}','form',(t('Hit','hit'),)),(f'body{k}',f'body{k}','body',(*rays,*around,t('Hit','hit'),t('Form','form'))),(f'gun{k}',f'gun{k}','body',(t('Depth',main,True),*rays,*around,t('Hit','hit'),*arms)))])],
+            *[p for k in range(1,multi.SLOTS) for p in((f'outline{k}',f'trace{k}','hit',(t('Depth',main,True),t('Body','body'))),(f'outline{k}',f'form{k}','form',(t('Hit','hit'),)),(f'body{k}',f'body{k}','body',(*rays,*around,t('Hit','hit'),t('Form','form'))),(f'gun{k}',f'gun{k}','body',(t('Depth',main,True),*rays,*around,t('Hit','hit'),*arms)))])],
         step('ultra:post/sun','sun','sun',t('In',main),t('Depth',main,True),*rays,tex('Anim','anim',40,sum(F)),tex('Land','land',town.T.NX+40,town.T.NZ)),step(quad,'soft','soft',t('In','sun')),
         *[step(f'ultra:post/{n}',n,'lit',t('In',main),t('Sun','soft'),t('Body','body'),t('Depth',main,True),t('Grid','grid'),tex('Anim','anim',40,sum(F)),tex('Vol','vol',VOL[1],VOL[0],True),tex('Probe','probe',576,2560,True),tex('Land','land',town.T.NX+40,town.T.NZ),*([t('Case','fresh')] if n=='busy' else [])) for n in('light','busy')],
         step(quad,'pane','clear',t('In','lit')),step(quad,'bright','a',t('In','clear',smooth=True)),step(quad,'blur','b',t('In','a',smooth=True),**way(1.,0.)),step(quad,'blur','a',t('In','b',smooth=True),**way(0.,1.)),
