@@ -12,7 +12,6 @@ void clip(int c,float u,bool loops){
 }
 void add(float w){for(int k=0;k<40;k++)P[k]+=w*Q[k];}
 void blend(float w){for(int k=0;k<40;k++)P[k]=mix(P[k],Q[k],w);}
-#include <ultra:joint.glsl>
 vec3 three(int i){return vec3(P[i],P[i+1],P[i+2]);}
 const vec4 FLIP=vec4(1.,0.,0.,0.);
 vec4 look(vec4 q){return q.w<0.?-q:q;}

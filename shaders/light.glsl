@@ -26,6 +26,20 @@ vec3 indoor(vec4 l){              // light of a place from the lamps (rgb) and t
     return l.rgb*mix(1.45,4.6*(1.-DAY),smoothstep(.12,.45,l.a))+SKYLIT*l.a;
 }
 vec3 ambient(vec3 n){return SKYLIT*mix(vec3(.80,.74,.72),n.y>0.?vec3(1.):vec3(.55,.46,.38),abs(n.y));}
+vec3 SKY_[4];                    // the sky at this hour: low down (away from the sun, towards it), above that, on top
+void skies(){                     // after daylight()
+    float k=smoothstep(-.20,.06,DISC.y);
+    vec3 n=vec3(.040,.054,.100);SKY_[0]=mix(mix(n,vec3(.66,.74,.88),DAY),mix(n,vec3(.46,.36,.50),k),DUSK);SKY_[1]=mix(mix(n,vec3(.90,.88,.86),DAY),mix(n,vec3(1.34,.70,.36),k),DUSK);
+    n=vec3(.020,.032,.074);SKY_[2]=mix(mix(n,vec3(.36,.50,.80),DAY),mix(n,vec3(.40,.38,.56),k),DUSK);
+    n=vec3(.006,.012,.036);SKY_[3]=mix(mix(n,vec3(.10,.23,.56),DAY),mix(n,vec3(.10,.17,.40),k),DUSK);
+}
+#ifdef SKYFLAT                    // the same with skies() done once for all pixels
+vec3 skyBase(vec3 d){
+    float y=max(d.y,0.),s=max(dot(d,DISC),0.),side=pow(clamp(dot(normalize(d.xz+1e-5),normalize(DISC.xz+1e-5))*.5+.5,0.,1.),1.6),s8=s*s,s64;s8*=s8;s8*=s8;s64=s8*s8;s64*=s64;s64*=s64;
+    vec3 c=mix(mix(mix(SKY_[0],SKY_[1],side),SKY_[2],smoothstep(.0,.24,y)),SKY_[3],smoothstep(.10,.85,y));
+    return c+vec3(1.,.55,.25)*((.55*s8+.9*s64)*DUSK*smoothstep(-.12,.03,DISC.y))+vec3(1.,.9,.7)*((.12*s8+.5*s64)*DAY*(1.-DUSK));
+}
+#else
 vec3 skyBase(vec3 d){
     float y=max(d.y,0.),s=max(dot(d,DISC),0.),side=pow(clamp(dot(normalize(d.xz+1e-5),normalize(DISC.xz+1e-5))*.5+.5,0.,1.),1.6),s8=s*s,low=smoothstep(.0,.24,y),up=smoothstep(.10,.85,y),s64;s8*=s8;s8*=s8;s64=s8*s8;s64*=s64;s64*=s64;
     vec3 c=mix(mix(mix(vec3(.66,.74,.88),vec3(.90,.88,.86),side),vec3(.36,.50,.80),low),vec3(.10,.23,.56),up);                      // day
@@ -34,6 +48,7 @@ vec3 skyBase(vec3 d){
     c=mix(n,c,DAY);c=mix(c,mix(n,k,smoothstep(-.20,.06,DISC.y)),DUSK);
     return c+vec3(1.,.55,.25)*(.55*s8+.9*s64)*DUSK*smoothstep(-.12,.03,DISC.y)+vec3(1.,.9,.7)*(.12*s8+.5*s64)*DAY*(1.-DUSK);
 }
+#endif
 float ggx(vec3 n,vec3 v,vec3 l,float r){
     vec3 h=normalize(v+l);float a=r*r,a2=a*a;
     float nh=max(dot(n,h),0.),nv=max(dot(n,v),.001),nl=max(dot(n,l),0.),vh=max(dot(v,h),0.);

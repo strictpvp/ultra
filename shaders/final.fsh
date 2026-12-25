@@ -26,6 +26,21 @@ layout(location=17) flat in ivec4 kit;
 layout(location=18) flat in vec2 rows;
 layout(location=16) flat in vec2 hit;
 vec2 mid_;                                  // set once for all samples: the place
+#ifdef LITE
+// No pass of its own for the glass (pane.fsh) here: only where the four pixels round the place are not all ordinary ones it is worked out.
+int four;                                   // 4, but the driver must not know: with the loops written out it works on 8 pixels at a time instead of 16
+vec4 lit_(ivec2 p){return texelFetch(InSampler,clamp(p,ivec2(0,int(rows.x)),ivec2(ScreenSize)-1),0);}
+vec3 whole(ivec2 p){
+    vec4 c=lit_(p),g=vec4(0.),b=vec4(0.);float T=0.;
+    for(int i=0;i<four;i++){vec4 q=lit_(p+ivec2(i<2?1-2*i:0,i<2?0:5-2*i));if(q.a<.036){g+=vec4(q.rgb*q.rgb,1.);T+=q.a*31.875;}else if(q.a>.08)b+=vec4(q.rgb*q.rgb,1.);}
+    if(c.a>.036&&c.a<.08){if(b.w>0.)c.rgb=sqrt(b.rgb/b.w);}else if(c.a<.036){if(b.w>0.)c.rgb=sqrt(c.rgb*c.rgb+b.rgb/b.w*c.a*31.875);}else if(g.w>2.5)c.rgb=sqrt(c.rgb*c.rgb*T/g.w+g.rgb/g.w);
+    return c.rgb;
+}
+vec3 clean(){
+    vec2 q=clamp(mid_,vec2(.5,rows.x),vec2(ScreenSize.x-.5,rows.y));vec4 c=textureLod(InSampler,q/ScreenSize,0.);if(c.a>.998)return c.rgb;
+    q-=.5;ivec2 i=ivec2(floor(q));q-=vec2(i);vec3 r=vec3(0.);for(int k=0;k<four;k++){ivec2 o=ivec2(k&1,k>>1);vec2 w=mix(1.-q,q,vec2(o));r+=whole(i+o)*w.x*w.y;}return r;
+}
+#endif
 vec3 S(vec2 o){return textureLod(InSampler,clamp(mid_+o,vec2(.5,rows.x),vec2(ScreenSize.x-.5,rows.y))/ScreenSize,0.).rgb;}
 vec3 fxaa(){
     vec3 m=S(vec2(0.));vec3 k=vec3(.3,.59,.11);
@@ -78,7 +93,7 @@ void main(){
     vec4 r=mapRect(ScreenSize);vec3 wp=warp*vec3(texCoord*2.-1.,1.);vec2 uv=wp.xy/wp.z*.5+.5;uv=(uv-.5)*(1.-2.*max(abs(shake.x),abs(shake.y)))+.5+shake;uv=clamp(uv,0.,1.);mid_=uv*ScreenSize;
     vec2 q=(texCoord*ScreenSize-r.xy)/r.z;
 #ifdef LITE
-    vec3 c=grade(dec(S(vec2(0.))));
+    four=ok<9.?4:5;vec3 c=grade(dec(clean()));
 #else
     vec3 c=grade(dec(fxaa())+dec(textureLod(BloomSampler,uv,0.).rgb)*.42);
 #endif

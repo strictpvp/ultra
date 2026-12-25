@@ -20,9 +20,6 @@ void main(){
     load(i);vec4 Q=back(i);vec3 q=qrot(Q,hp-bA[i].xyz);
     for(int k=min(int(eye.w),0);k<4;k++){vec3 e=.06*(vec3((k+3>>1)&1,k>>1&1,k&1)*2.-1.);n+=e*near(q+e);}n=qrot(vec4(-Q.xyz,Q.w),normalize(n));
     vec3 l=toBody(SUN);
-#ifdef LITE
-    fragColor=vec4(oct(toWorld(n)),1.,dot(n,l)>0.?1.:0.);return;
-#endif
     float ao=1.-max(0.,3.2-body(hp+n*3.2,3.2))*.17;
     fragColor=vec4(oct(toWorld(n)),clamp(ao,.28,1.),dot(n,l)>0.&&lum(SUN_COL)>.002?bodySoft(hp+n*1.1,l,9.):0.);
 }
