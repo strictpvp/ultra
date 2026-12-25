@@ -8,4 +8,5 @@ shot(){ local n m; rm -f $T/screenshots/*.png; xdotool key F2; for i in $(seq 30
 sheet(){ local out n; out=$1; tile=$2; shift 2; ffmpeg -v error -y $(for i in "$@"; do echo -i $T/$i.png; done) -filter_complex "$(n=0; for i in "$@"; do echo -n "[$n:v]scale=${SC:-640}:-1[s$n];"; n=$((n+1)); done; n=0; for i in "$@"; do echo -n "[s$n]"; n=$((n+1)); done)concat=n=$#:v=1,tile=$tile" -frames:v 1 $T/$out.jpg; }
 fps(){ xdotool key F3; sleep 3.5; shot f_$1; xdotool key F3; ffmpeg -v error -y -i $T/f_$1.png -vf crop=700:50:0:0 $T/c_$1.png; }
 pos(){ cmd "/function at {x:$1,z:$2,y:${5:-0},w:$3,p:$4}"; sleep ${W:-3}; }
-get(){ for k in "$@"; do cmd "/scoreboard players get #$k v"; done; sleep .3; grep "CHAT.*has " client.log | tail -$# | sed 's/.*CHAT\] //' | tr '\n' ' '; echo; }
+home(){ grep -rqs "#$1 p0 " $T/saves/U/datapacks/ultra/data/ultra/function/s0 && echo p0 || echo v; }      # where a number of the first player stands, see places.py
+get(){ for k in "$@"; do cmd "/scoreboard players get #$k $(home $k)"; done; sleep .3; grep "CHAT.*has " client.log | tail -$# | sed 's/.*CHAT\] //' | tr '\n' ' '; echo; }

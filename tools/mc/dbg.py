@@ -122,3 +122,8 @@ for q_,n_ in(('tosedan',48),('tosuv',50)):w(q_,when('st==1','function ultra:veh/
 # the camera, tick by tick: n lines
 w('cam','$scoreboard players set #cmn v $(n)','function minecraft:cam1')
 w('cam1',calc('cmn-=1'),'tellraw @a ["CAM ",'+',",",'.join('{score:{name:"#%s",objective:"v"}}'%k for k in('now','aim','rc','held','mode','ama','x','z','cx','cz','cy','y','head','speed','pend','yaw','fire','wpn'))+']','execute if score #cmn v matches 1.. run schedule function minecraft:cam1 1t')
+# the numbers and functions of the first player, where they stand now (places.py)
+import re
+G=pathlib.Path('saves/U/datapacks/ultra/data/ultra/function');own={v for f in(G/'s0').rglob('*.mcfunction') for v in re.findall(r'#(\w+) p0\b',f.read_text())}
+for f in d.glob('*.mcfunction'):
+    t=re.sub(r'#(\w+) v\b',lambda m:f'#{m[1]} p0' if m[1] in own else m[0],f.read_text());t=re.sub(r'function ultra:([\w/]+)',lambda m:f'function ultra:s0/{m[1]}' if (G/'s0'/(m[1]+'.mcfunction')).exists() else m[0],t);f.write_text(t)

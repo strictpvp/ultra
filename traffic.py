@@ -123,6 +123,7 @@ def blocked(x,z,h,K,room=.45,half=.97):
         a,b=px-x[k],pz-z[k];al=a*fx[k]+b*fz[k];sd=-a*fz[k]+b*fx[k];c=np.abs(sx*fx[k]+sz*fz[k]);s=np.sqrt(np.maximum(1-c*c,0));d=half+room-(sd-l*s-w*c)
         k,d=k[(np.abs(al)<l*c+w*s+2.6)&(sd>-w*c-l*s-half)&(d>0)],d[(np.abs(al)<l*c+w*s+2.6)&(sd>-w*c-l*s-half)&(d>0)];need[k]=np.maximum(need[k],d)
     return need
+MAIN=1.72                                                                              # the main streets have room for parked cars on both sides, 3.25 m from the middle on
 def drives():
     R=T.RING.p[:-1];L=dict((n,P.p) for n,P in T.ROAD);o=[];MID.clear();K=parked()
     def ring(a,b,sign):
@@ -142,11 +143,11 @@ def drives():
             m=(np.roll(d,1,0)+d)/2;h=yaw(*m.T);b=blocked(x,z,h,K);q=b.copy()
             for k in(-2,-1,1,2):q=np.maximum(q,np.roll(b,k)*(1-.22*abs(k)))
             q=np.minimum(soften(q[:,None],.6)[:,0],3.3);g=np.radians(h);x,z=x+np.cos(g)*q,z+np.sin(g)*q;vv=np.where(q>.5,np.minimum(vv,6.),vv);d=np.stack([np.roll(x,-1)-x,np.roll(z,-1)-z],1);m=(np.roll(d,1,0)+d)/2;h=yaw(*m.T);o.append(np.stack([x,z,T.height(x,z),h,vv],1))
-    def block(x0,z0,x1,z1,v=9.):l=lambda z:2.8 if z%64==0 else 1.8;add([([(x0,z0),(x1,z0)],l(z0),v),([(x1,z0),(x1,z1)],3.,v*.8),([(x1,z1),(x0,z1)],l(z1),v),([(x0,z1),(x0,z0)],3.,v*.8)])        # main streets 11 m wide, the crossing ones 12, back streets 7
+    def block(x0,z0,x1,z1,v=9.):l=lambda z:MAIN if z%64==0 else 1.8;add([([(x0,z0),(x1,z0)],l(z0),v),([(x1,z0),(x1,z1)],3.,v*.8),([(x1,z1),(x0,z1)],l(z1),v),([(x0,z1),(x0,z0)],3.,v*.8)])        # main streets 11 m wide, the crossing ones 12, back streets 7
     for a in((-192,-128,192,0),(-256,0,128,128),(-128,-128,256,128),(-192,-41.5,64,41.5),(0,86.5,256,169.5),(-256,-169.5,0,-86.5),(64,-41.5,192,128),(-128,41.5,0,169.5),(448,448,704,489.5),(512,406.5,640,448),(-832,-448,-576,-406.5),(-768,-489.5,-640,-448)):block(*a)
-    E,W=(986.4,0),(-986.4,0);main=[(-304,0),(304,0)]
+    E,W=(986.4,0),(-986.4,0);main=[([(-304,0),(-200,0)],2.8,10.),([(-200,0),(200,0)],MAIN,10.),([(200,0),(304,0)],2.8,10.)]
     # the motorway has three lanes each way, their middles 2.7, 6.3 and 9.8 m from the middle of the road; the rounds run in the middle one, car/way moves the cars to the others
-    for s,u in((1,6.28),(-1,6.28)):add([(main,2.8,10.),(L['east'],2.8,14.),(ring(E,W,-s),u,19.5),(L['west'][::-1],2.8,14.)])   # over the ring road, south or north of the town
+    for s,u in((1,6.28),(-1,6.28)):add([*main,(L['east'],2.8,14.),(ring(E,W,-s),u,19.5),(L['west'][::-1],2.8,14.)])   # over the ring road, south or north of the town
     add([([(192,192),(192,0)],2.8,8.),([(192,0),(304,0)],2.8,10.),(L['east'],2.8,14.),(ring(E,(986.4,380),-1),6.28,18.5),(L['harbour east'][::-1],2.8,13.),([(752,448),(400,448)],2.8,10.),(L['harbour west'],2.8,13.)])
     add([([(-192,-192),(-192,0)],2.8,8.),([(-192,0),(-304,0)],2.8,10.),(L['west'],2.8,14.),(ring(W,(-986.4,-380),-1),6.28,21.),(L['hill west'][::-1],2.8,13.),([(-880,-448),(-528,-448)],2.8,10.),(L['hill east'],2.8,13.)])
     return o

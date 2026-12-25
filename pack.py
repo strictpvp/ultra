@@ -286,25 +286,24 @@ def resources(rp):
     tex=lambda k,n,w,h,smooth=False:dict(sampler_name=k,location='ultra:'+n,width=w,height=h,bilinear=smooth)
     step=lambda vert,frag,out,*i,**un:dict(vertex_shader=vert,fragment_shader=f'ultra:post/{frag}',inputs=list(i),output=out,**un)
     rays=(tex('Near','near',2304,1280),tex('Far','far',3200,1920));around=(t('Grid','grid'),tex('Vol','vol',VOL[1],VOL[0],True),tex('Probe','probe',576,2560,True));arms=tuple(tex(k.capitalize(),'gun_'+k,guns.ART[k].shape[1],guns.ART[k].shape[0],True) for k in('relief','colour','normal'));quad='minecraft:core/screenquad';small=dict(width=320,height=180);way=lambda x,y:dict(uniforms=dict(Blur=[dict(name='Direction',type='vec2',value=[x,y])]))
-    data(u/'post_effect/frame.json',dict(targets=dict(cam=dict(width=4,height=1,persistent=True),turn=dict(width=4,height=1),body=dict(clear_color=0xffffff),hit={},form={},grid=dict(width=64,height=64),data=dict(width=512,height=16),cone=dict(width=240,height=135),sun=dict(width=960,height=540),soft=dict(width=960,height=540),lit={},clear={},a=small,b=small),passes=[
-        step(quad,'copy','data',t('In',main)),step(quad,'smooth','turn',t('Cam','cam'),t('Data','data')),step(quad,'same','cam',t('In','turn')),step(quad,'grid','grid',t('In','data')),step('ultra:post/cone','cone','cone',t('In','data'),tex('Anim','anim',40,sum(F)),tex('Land','land',town.T.NX+40,town.T.NZ)),*[step('ultra:post/'+v,n,to,t('In',main),*more,tex('Anim','anim',40,sum(F)),tex('Land','land',town.T.NX+40,town.T.NZ)) for v,n,to,more in(
+    data(u/'post_effect/frame.json',dict(targets=dict(cam=dict(width=4,height=1,persistent=True),turn=dict(width=4,height=1),body=dict(clear_color=0xffffff),hit={},form={},grid=dict(width=64,height=64),data=dict(width=512,height=16),cone=dict(width=240,height=135),sun=dict(width=960,height=540),soft=dict(width=960,height=540),lit={},clear={},a=small,b=small,brass=dict(width=8,height=32,persistent=True),fresh=dict(width=8,height=32)),passes=[
+        step(quad,'copy','data',t('In',main)),step(quad,'smooth','turn',t('Cam','cam'),t('Data','data')),step(quad,'same','cam',t('In','turn')),step(quad,'grid','grid',t('In','data')),step('ultra:post/case','case','fresh',t('In',main),t('Case','brass'),tex('Anim','anim',40,sum(F)),tex('Land','land',town.T.NX+40,town.T.NZ)),step(quad,'same','brass',t('In','fresh')),step('ultra:post/cone','cone','cone',t('In','data'),tex('Anim','anim',40,sum(F)),tex('Land','land',town.T.NX+40,town.T.NZ)),*[step('ultra:post/'+v,n,to,t('In',main),*more,tex('Anim','anim',40,sum(F)),tex('Land','land',town.T.NX+40,town.T.NZ)) for v,n,to,more in(
             ('outline','trace','hit',(t('Depth',main,True),t('Cone','cone'))),('outline','form','form',(t('Hit','hit'),)),('cast','cast','body',(t('Depth',main,True),t('Hit','hit'))),('body','body','body',(*rays,*around,t('Hit','hit'),t('Form','form'))),('gun','gun','body',(t('Depth',main,True),*rays,*around,t('Hit','hit'),*arms)),
             *[p for k in(1,2,3) for p in((f'outline{k}',f'trace{k}','hit',(t('Depth',main,True),t('Body','body'))),(f'outline{k}',f'form{k}','form',(t('Hit','hit'),)),(f'body{k}',f'body{k}','body',(*rays,*around,t('Hit','hit'),t('Form','form'))),(f'gun{k}',f'gun{k}','body',(t('Depth',main,True),*rays,*around,t('Hit','hit'),*arms)))])],
         step('ultra:post/sun','sun','sun',t('In',main),t('Depth',main,True),*rays,tex('Anim','anim',40,sum(F)),tex('Land','land',town.T.NX+40,town.T.NZ)),step(quad,'soft','soft',t('In','sun')),
-        *[step(f'ultra:post/{n}',n,'lit',t('In',main),t('Sun','soft'),t('Body','body'),t('Depth',main,True),t('Grid','grid'),tex('Anim','anim',40,sum(F)),tex('Vol','vol',VOL[1],VOL[0],True),tex('Probe','probe',576,2560,True),tex('Land','land',town.T.NX+40,town.T.NZ)) for n in('light','busy')],
+        *[step(f'ultra:post/{n}',n,'lit',t('In',main),t('Sun','soft'),t('Body','body'),t('Depth',main,True),t('Grid','grid'),tex('Anim','anim',40,sum(F)),tex('Vol','vol',VOL[1],VOL[0],True),tex('Probe','probe',576,2560,True),tex('Land','land',town.T.NX+40,town.T.NZ),*([t('Case','fresh')] if n=='busy' else [])) for n in('light','busy')],
         step(quad,'pane','clear',t('In','lit')),step(quad,'bright','a',t('In','clear',smooth=True)),step(quad,'blur','b',t('In','a',smooth=True),**way(1.,0.)),step(quad,'blur','a',t('In','b',smooth=True),**way(0.,1.)),
         step('ultra:post/final','final',main,t('In','clear',smooth=True),t('Data','data'),t('Cam','turn'),t('Bloom','a',smooth=True),tex('Land','land',town.T.NX+40,town.T.NZ),tex('Town','town',town.C['map'].shape[1],town.C['map'].shape[0],True),tex('World','world',5120,3840,True),tex('Ui','ui',1024,1024,True))]))
 # what belongs to the town and not to the game: heights, tiles, solids, panes, seats, lanes, and the pieces that are put round a player and taken away. Names as in the code; they go to a pack of their own and are called map:...
-MAP=re.compile(r'(b|z|o|gl|tile|tcode|sq|pp|lo|ld|cell|see|far|seat|new|spawn|\$\(n\))/|glass/p[\d$]|(setup|ways|views|ground_?|frame|open|tile_|zone_|outer_|solids|walls|push|stand|over|box_?|cell_?|look(_\w+)?|put_|puts__?|del[pw]?_)$')
 CALL=re.compile(r'(?<=function )ultra:(\S+)')
 def split(F):
     """The functions of the game and those of the town, with every call written out as map: or ultra:."""
-    M={n for n in F if MAP.match(n)};by={}
+    M={n for n in F if mc.MAP.match(n)};by={}
     for n,l in F.items():
         for c in l:
             for g in CALL.findall(c):by.setdefault(g,set()).add(n)
     M|={n for n in F if n[:2]=='f/' and n in by and all(k in M or k[:2]=='f/' and by.get(k,{0})<=M for k in by[n])}      # what mc.fold has taken out of them alone
-    name=lambda m:('map:' if m[1] in M or '$' in m[1] and MAP.match(m[1]) else 'ultra:')+m[1];o=({},{})
+    name=lambda m:('map:' if m[1] in M or '$' in m[1] and mc.MAP.match(m[1]) else 'ultra:')+m[1];o=({},{})
     for n,l in F.items():o[n in M][n]=[CALL.sub(name,c) if 'function ' in c else c for c in l]
     return o
 def datapack(to):

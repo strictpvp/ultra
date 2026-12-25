@@ -3,8 +3,9 @@ import sys,math
 from pathlib import Path
 import numpy as np
 D=Path(sys.argv[1] if len(sys.argv)>1 else Path(__file__).resolve().parents[1]/'dist/ULTRA/datapacks');D=dict(ultra=D/'ultra/data/ultra/function',map=D/'ultra_map/data/map/function')      # python3 tools/cartest.py [folder with both packs]
+from one import plain
 class Files(dict):
-    def __missing__(s,n):k,f=n.split(':');s[n]=(D[k]/(f+'.mcfunction')).read_text().splitlines();return s[n]
+    def __missing__(s,n):k,f=n.split(':');p=D[k]/'s0'/(f+'.mcfunction');s[n]=[plain(c) for c in(p if p.exists() else D[k]/(f+'.mcfunction')).read_text().splitlines()];return s[n]
 F=Files()
 IDLE=('data','tp','$','playsound','stopsound','tag','title','item','summon','ride','kill','particle','tellraw','rotate','effect','advancement','schedule','fill')
 class Sim:

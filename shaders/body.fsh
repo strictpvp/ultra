@@ -44,7 +44,10 @@ void main(){
     vec3 c=a*L*mix(N.y>0.?1.08:.5,.86,1.-abs(N.y))*ao*mix(.72,1.,low)*1.08+skyBase(reflect(d,N))*(.018+.16*fr)*ao*clamp(lum(L)*2.2,0.,1.);
     c+=(a*nl+ggx(N,v,SUN,.62)*.55)*SUN_COL*s;
 #ifdef OTHER
-    if((int(texelFetch(InSampler,blockAt(OTHER,ScreenSize.x)+cellAt(63),0).g*255.+.5)&2)>0){float e=1.-max(dot(N,v),0.),k=.85+.15*sin(GameTime*24000.*.16);c=c*mix(vec3(1.),vec3(1.25,1.02,.55),.55)+vec3(1.,.62,.13)*(.05+1.5*e*e*e)*k;}      // nobody can hurt this one (/trigger god): a golden shine
+    ivec2 god_=blockAt(OTHER,ScreenSize.x);
+#else
+    ivec2 god_=ivec2(0);
 #endif
+    if((int(texelFetch(InSampler,god_+cellAt(63),0).g*255.+.5)&2)>0){float e=1.-max(dot(N,v),0.),k=.85+.15*sin(GameTime*24000.*.16);c=mix(c*vec3(1.35,1.05,.45),vec3(1.,.66,.16)*(.12+lum(c)*1.1),.38)+vec3(1.,.60,.10)*(.07+2.4*e*e*e)*k;}      // nobody can hurt this one (/trigger god): a golden shine, on oneself as well
     fragColor=vec4(enc(c),bodyFar(t*PX));
 }

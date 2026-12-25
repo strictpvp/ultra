@@ -75,6 +75,12 @@ vec4 smoke(vec3 q,vec3 d,float dist,float R,float seed){                       /
     float k,r=passes(q,d,k);if(r>R||k<-R)return vec4(0.);float h=sqrt(R*R-r*r),a=max(k-h,0.),b=min(k+h,dist);if(b<=a)return vec4(0.);
     vec3 p=(d*k-q)/R;float n=noise(p.xy*2.6+seed*7.1+p.z*1.7)*.62+noise(p.yz*5.3-seed*3.7)*.38;return vec4(clamp((b-a)/(2.*R)*1.9-(1.-n)*.95,0.,1.),n,k,1.);
 }
+#ifdef BUSY
+uniform sampler2D CaseSampler;                // see case.fsh
+layout(location=21) flat in uint cases;      // which of its rows hold a cartridge, and a ball round all of them
+layout(location=22) flat in vec4 brass;
+vec3 brassAt(int k,int i){return texelFetch(CaseSampler,ivec2(k,i),0).rgb;}
+#endif
 //GUNSL
 void bangs(inout vec3 col,vec3 d,float dist,ivec2 px){
     vec3 lit=indoor(probe(feet.xyz+vec3(0.,1.2,0.)+misc.xyz))+SUN_COL*.10,here=d*dist;float k,u;
@@ -84,21 +90,22 @@ void bangs(inout vec3 col,vec3 d,float dist,ivec2 px){
         if(a<3.&&blow.w>=0.&&blow.w<3.&&(kinds.x<4.||kinds.x>8.5)){                // the way of the bullet, for an instant
             vec3 t=blow.xyz-eye.xyz;float L=length(t-m),s=clamp(a*.5,0.,1.),r=streak(mix(m,t,max(s-min(9./L,.6),0.)),mix(m,t,min(s+.02,1.)),d,k,u);if(k>.05&&k<dist+.2){float w=.012+.0016*k;col+=vec3(1.,.74,.36)*3.4*exp(-r*r/(w*w))*u;}}
         for(int i=0;i<2;i++){float t=a+float(i)*3.;if(t>13.||i>0&&aimed.w<2.)continue;vec3 q=m+aimed.xyz*(.10+.10*float(i))+vec3(.0,.012,.0)*t;float R=.05+.020*t;vec4 s=smoke(q,d,dist,R,kinds.z+float(i)*5.);col=mix(col,lit*.75,s.x*.34*(1.-t/13.));}
-        if(aside.w>.5){                                              // brass: thrown out to the right, it falls, rings on the ground once and lies there for a moment
-            vec3 c0=port.xyz-eye.xyz;float near_=passes(c0-vec3(0.,.7,0.)+aside.xyz*.5,d,k);
-            float gap=GUNG[int(kinds.y)];int sort_=GUNE[int(kinds.y)];if(near_<2.1&&k>-2.&&gap>0.){
-                float low=port.w-eye.y;int n=int(clamp(aimed.w,1.,14.));
-                for(int i=0;i<n;i++){
-                    float T=(a+float(i)*gap)-(sort_>0?6.:0.);if(T<0.)continue;if(T>42.)break;float t=T/20.,s=kinds.z-float(i)*gap,v=1.5+.8*h1(s),up=1.0+.6*h1(s+1.);vec3 w=normalize(aside.xyz+vec3(h1(s+2.)-.5,0.,h1(s+3.)-.5)*.5);w.y=0.;
-                    float h0=c0.y-low,t1=(up+sqrt(up*up+19.6*max(h0,.02)))/9.8,y,go=t,sp=T*1.1;
-                    if(t<t1)y=h0+up*t-4.9*t*t;else{float q=t-t1,v2=1.25;y=max(v2*q-4.9*q*q,0.);go=t1+min(q,.3)*.45;sp=t1*22.+min(q,.3)*30.;}
-                    vec3 c=vec3(c0.x+w.x*v*go,low+y+.004,c0.z+w.z*v*go);float g=s*1.7+sp;vec3 x=normalize(vec3(cos(g),y>.001?sin(sp*.8)*.8:0.,sin(g)))*(sort_==1?.030:sort_==2?.036:.021);
-                    float r=streak(c-x,c+x,d,k,u),R=sort_==1?.0125:sort_==2?.0095:.0085,f=k/ScreenSize.y*1.1;if(k<.05||k>dist+.03||r>R+f)continue;
-                    float e=sqrt(max(1.-r*r/(R*R),0.));vec3 b=(sort_==1&&u>.28?vec3(.72,.05,.03):vec3(.86,.60,.24))*(lit*(.55+.9*e)+SUN_COL*.20*e+vec3(1.,.72,.42)*clamp((3.-a)*.6,0.,1.)*.8*e)+vec3(1.,.86,.55)*lit*pow(e,8.)*.8;col=mix(col,b,clamp((R+f-r)/(2.*f),0.,1.)*smoothstep(42.,34.,T));
-                }
-            }
+    }
+#ifdef BUSY
+    if(brass.w>0.){                                                  // brass: thrown out to the right, it falls, rings on the ground once and lies where it fell
+        if(passes(brass.xyz-eye.xyz,d,k)<brass.w&&k>-brass.w)for(int i=0;i<32;i++){
+            if((cases>>uint(i)&1u)==0u)continue;
+            vec3 c0=vec3(real(brassAt(0,i)),real(brassAt(1,i)),real(brassAt(2,i)))-misc.xyz-eye.xyz;if(passes(c0-vec3(0.,.6,0.),d,k)>2.6||k<-2.6)continue;
+            vec3 id=round(brassAt(6,i)*255.);int sort_=int(id.b);float T=mod(GameTime*24000.-id.g+4.,256.)-4.-(sort_>0?6.:0.);if(T<0.||T>60.)continue;
+            float t=T/20.,s=id.g,v=1.5+.8*h1(s),up=1.0+.6*h1(s+1.),low=real(brassAt(3,i))-misc.y-eye.y;vec3 w=normalize(vec3(real(brassAt(4,i)),0.,real(brassAt(5,i)))+vec3(h1(s+2.)-.5,0.,h1(s+3.)-.5)*.5);
+            float h0=max(c0.y-low,0.),t1=(up+sqrt(up*up+19.6*max(h0,.02)))/9.8,y,go=t,sp=T*1.1;
+            if(t<t1)y=h0+up*t-4.9*t*t;else{float q=t-t1,v2=1.25;y=max(v2*q-4.9*q*q,0.);go=t1+min(q,.3)*.45;sp=t1*22.+min(q,.3)*30.;}
+            vec3 c=vec3(c0.x+w.x*v*go,low+y+.004,c0.z+w.z*v*go);float g=s*1.7+sp;vec3 x=normalize(vec3(cos(g),y>.001?sin(sp*.8)*.8:0.,sin(g)))*(sort_==1?.030:sort_==2?.036:.021);
+            float r=streak(c-x,c+x,d,k,u),R=sort_==1?.0125:sort_==2?.0095:.0085,f=k/ScreenSize.y*1.1;if(k<.05||k>dist+.03||r>R+f)continue;
+            float e=sqrt(max(1.-r*r/(R*R),0.));vec3 b=(sort_==1&&u>.28?vec3(.72,.05,.03):vec3(.86,.60,.24))*(lit*(.55+.9*e)+SUN_COL*.20*e+vec3(1.,.72,.42)*clamp((3.-muzzle.w)*.6,0.,1.)*step(0.,muzzle.w)*.8*e)+vec3(1.,.86,.55)*lit*pow(e,8.)*.8;col=mix(col,b,clamp((R+f-r)/(2.*f),0.,1.)*smoothstep(60.,50.,T));
         }
     }
+#endif
     if(foe.w>=0.&&foe.w<9.){                                          // whoever shoots at the player: a flash there, and the bullets are seen coming
         vec3 s=foe.xyz-eye.xyz,t=feet.xyz+vec3(0.,1.15,0.)-eye.xyz,e=t-s;float L=length(e),z=float(int(GameTime*24000.-foe.w+.5)&255);e/=max(L,.1);vec3 side=normalize(cross(e,vec3(0.,1.,0.)));t+=side*(h1(z)-.5)*1.3+vec3(0.,(h1(z+1.)-.4)*.9,0.);s+=e*.55;
         flash(col,d,dist,s,e,foe.w,.42+.006*L,z);float hd=foe.w*3.4/max(L*.05,1.),r=streak(mix(s,t,clamp(hd-5./L,0.,1.25)),mix(s,t,clamp(hd,0.,1.25)),d,k,u);

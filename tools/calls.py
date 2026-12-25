@@ -3,7 +3,8 @@ import sys,re
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 import logic
-F=logic.functions();names=set(sys.argv[1:] or 't q l f k p d s u v w a b e m n i j r'.split())
+from one import one
+F=one(logic.functions());names=set(sys.argv[1:] or 't q l f k p d s u v w a b e m n i j r'.split())
 SKIP=('b/','z/','o/','sq/','pp/','lo/','ld/','new/','tile','tcode','slot/load','slot/save','seat/')
 F={n:l for n,l in F.items() if not n.startswith(SKIP)}
 VAR=re.compile(r'#([\w]+) v\b');CALL=re.compile(r'function ultra:([\w/]+)')

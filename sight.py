@@ -37,7 +37,7 @@ def setup():
     order=np.argsort(pc,kind='stable').astype(np.int32);first=np.searchsorted(pc[order],np.arange(inst.shape[1])).astype(np.int32);cnt=np.bincount(pc,minlength=inst.shape[1]).astype(np.int32)
     A=np.array([(town.CEN[p][0]+dx,town.CEN[p][2]+dz,p*G+g,dx,dy,dz,145<=p<len(town.C['cen'])) for t,p,g,dx,dy,dz in L],float)
     K.update(H=loose(),l=l,w=w,keep=keep,order=order,first=first,cnt=cnt,A=A,sq=((A[:,0]-T.X0)//16).astype(int)*120+((A[:,1]-T.Z0)//16).astype(int),L=L)
-BANDS=((.25,4.6),(3.6,11.5));MOST=420;BUDGET=32000
+BANDS=((.25,4.6),(3.6,11.5),(10.,29.),(27.,97.));MOST=420;BUDGET=32000
 Q=np.load(town.W/'props.npz');NF=np.array([len(Q[t[1]+'_c'])+10 for t in town.THINGS])
 def level(cx,cz):
     t=T.TILES.get((int((cx-T.X0)//64),int((cz-T.Z0)//64)));return None if t is None else t[2]
@@ -55,7 +55,7 @@ def one(a):
     if lv is None:lv=float(T.height(cx,cz))
     y0,y1=BANDS[band];p=A[C,2].astype(int);seen=np.zeros(len(A)+8,np.uint8);f0,fn,sh=K['first'][p],K['cnt'][p],A[C,3:6].astype(np.float32).copy(order='C');v=lambda x:x.ctypes.data_as(c.c_void_p)
     H=K['H'];d=np.hypot((H[:,1]+H[:,4])/2-cx,(H[:,3]+H[:,6])/2-cz);h=np.nonzero(d<H[:,7]+10)[0];B=H[h,1:8].astype(np.float32).copy(order='C');sb=np.zeros(len(h)+1,np.uint8)
-    n=K['l'].cell(c.byref(K['w']),c.c_float(cx),c.c_float(cz),c.c_float(13.),c.c_float(lv+y0),c.c_float(lv+y1),200,300,len(C),v(C),v(f0),v(fn),v(sh),v(p.astype(np.int32)),v(K["order"]),600,c.c_float(town.FAR+14.),v(seen),k*2+band+1,len(h),v(B),v(sb))
+    n=K['l'].cell(c.byref(K['w']),c.c_float(cx),c.c_float(cz),c.c_float(13.),c.c_float(lv+y0),c.c_float(lv+y1),200,300,len(C),v(C),v(f0),v(fn),v(sh),v(p.astype(np.int32)),v(K["order"]),600,c.c_float(town.FAR+14.),v(seen),k*4+band+1,len(h),v(B),v(sb))
     big=H[h,7]>60;h=h[(sb[:len(h)]>0)|big&(d[h]<40)];h=h[np.argsort(d[h]*np.where(H[h,7]>60,.2,1.))][:MOST];h=h[np.cumsum(NF[H[h,0].astype(int)])<BUDGET];C=C[seen[C]>0] if n else C;C=C[np.argsort(np.hypot(A[C,0]-cx,A[C,1]-cz),kind='stable')];return k,band,C,H[h,0].astype(np.int32)   # near ones first: they hide the others
 def cells():
     s=set()
@@ -95,7 +95,7 @@ def state(J):
     return a,b,mix(c[k//120,k%120].view(np.int64),k,[b_ for _,b_ in J],np.round(lv*1000),np.full(len(k),rule))
 def lists():
     """{(square, band): (pieces, loose things)}. Kept in work/sight.npz; only views with something new round them are worked out again (all of them: about four minutes)."""
-    f=town.W/'sight.npz';inside={(i*4+a)*120+j*4+b for i,j in T.TILES for a in range(4) for b in range(4)};J=[(k,b) for k in cells() for b in(0,1) if b==0 or k in inside];a,b,now=state(J);keep={}
+    f=town.W/'sight.npz';inside={(i*4+a)*120+j*4+b for i,j in T.TILES for a in range(4) for b in range(4)};J=[(k,b) for k in cells() for b in range(4) if b!=1 or k in inside];a,b,now=state(J);keep={}
     if f.exists():
         z=np.load(f)
         if 'now' in z.files:

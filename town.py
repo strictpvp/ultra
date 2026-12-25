@@ -64,7 +64,7 @@ def things():
     for n,p,(x0,y,z0,t) in places:
         for w in WHERE.get(intile(x0,z0),()):
             d=shift(w);x,z=x0+d[0],z0+d[2]
-            if n in CARS+('moto','bike','scooter') and r.random()<.25 or n in CARS+('moto','scooter') and (inway(x,z) or not bay(x0,z0)):continue
+            if n in CARS+('moto','bike','scooter') and r.random()<.25 or n in CARS+('moto','scooter') and (inway(x,z) or not bay(x0,z0)) and not(n in CARS and abs(abs(z0)-4.3)<.05 and r.random()<.55):continue      # some along the main streets, between the line and the kerb
             o.append((w,n,int(p) if n not in CARS or n in('taxi','police') else int(r.integers(12)),x,y+d[1],z,t))
     y=float(T.height(*U['rest']))
     a=T.PADS[0]

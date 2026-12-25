@@ -2,12 +2,12 @@
 // The player sits below the town: eye minus 20 m = seen over the shoulder, 35 = first person, 49 = aiming, 63 = aiming in first person, 78 = in a vehicle (below the world, where the left button is not needed). Above the floor = ordinary Minecraft.
 const float OFF[6]=float[6](0.,20.,35.,78.,49.,63.);
 // Up to four players (places 0 to 3). Place 0 has the heights above; the others have the same ones 100 + 64 x place higher, between the blocks 100 and 292, and in a vehicle 40 m each from 320 on.
-// Flying high above the ground: 24 m for each place, from -126 (place 0) and 425, 449, 473 on, the lower half through the eyes, the upper one over the shoulder; there a metre stands for eight.
-int highOf(float y){return y<-101.?0:y>424.?clamp(int((y-425.)/24.)+1,1,3):-1;}
-float baseOf(int s){return s==0?-126.:401.+24.*float(s);}
+// Flying high above the ground: 6 m for each place, from 293 on, in four parts of 1.5 m: through the eyes, over the shoulder, and both while aiming; there a metre stands for 64.
+int highOf(float y){return y>292.9&&y<317.?clamp(int((y-293.)/6.),0,3):-1;}
+int partOf(float y,int h){return clamp(int((y-293.-6.*float(h))/1.5),0,3);}
 int slotOf(float y){int h=highOf(y);if(h>=0)return h;return y>320.?min(int((y-320.)/40.)+1,3):y>100.?min(int(ceil((y-100.)/64.)),3):0;}
-int modeOf(float y){int h=highOf(y);if(h>=0)return y<baseOf(h)+11.96?2:1;int s=slotOf(y);if(s>0){if(y>320.)return 3;y-=100.+64.*float(s);}return y>-1.?0:y>-20.?1:y>-35.?2:y>-49.?4:y>-63.?5:3;}
-float liftOf(float y,int mode){int h=highOf(y);if(h>=0)return(y-baseOf(h)-(mode==1?12.:0.))*8.-y;int s=slotOf(y);return mode==0?0.:OFF[mode]-(s==0?0.:y>320.?368.+40.*float(s):100.+64.*float(s));}      // from the height of the real eye to the height above the road
+int modeOf(float y){int h=highOf(y);if(h>=0)return ivec4(2,1,5,4)[partOf(y,h)];int s=slotOf(y);if(s>0){if(y>320.)return 3;y-=100.+64.*float(s);}return y>-1.?0:y>-20.?1:y>-35.?2:y>-49.?4:y>-63.?5:3;}
+float liftOf(float y,int mode){int h=highOf(y);if(h>=0)return(y-293.-6.*float(h)-1.5*float(partOf(y,h)))*64.-y;int s=slotOf(y);return mode==0?0.:OFF[mode]-(s==0?0.:y>320.?368.+40.*float(s):100.+64.*float(s));}      // from the height of the real eye to the height above the road
 int ownerOf(ivec2 light){return light.x==48?clamp(11-light.y/16,0,3):0;}      // whose numbers a carrier brings: said by its brightness
 const float SPARE=1.08,ZOOM=1.42,CLOSE=1.5;  // the picture is drawn a little wider than it is shown: room for the soft turning of the camera (final.vsh); aiming brings everything closer
 vec4 mapRect(vec2 screen){       // the map on the finished picture: x, y, size

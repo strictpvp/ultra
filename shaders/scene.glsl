@@ -59,7 +59,7 @@ void scene(){
     float wk=max(-chan(3).z,0.);if(wk>.001){vec2 w=chan(0).xz;float q;feet.y+=wavesK(w,distance(w,pivot.xz+eye.xz),wk,q);}       // in the water, in a boat: up and down with the waves
     ivec3 b=ivec3(round(cell(59)*255.));blow=vec4(chan(4)+chan(0)-pivot,b.y>0?mod(GameTime*24000.-float(b.z)+4.,256.)-4.:-1.);
 #ifdef BLOW
-    muzzle=vec4(0.,0.,0.,gO.w<7.5&&shot<44.?shot:-1.);aimed=vec4(0.,0.,1.,float(w7.b));foe=vec4(vec3(chan(7).xy,chan(8).y)+chan(0)-pivot,b.x>0?mod(GameTime*24000.-float(b.x)+4.,256.)-4.:-1.);kinds=vec4(float(b.y),floor(gO.w),float(w7.g),noSun?1.:0.);port=vec4(0.);aside=vec4(0.);
+    muzzle=vec4(0.,0.,0.,gO.w<7.5&&shot<66.?shot:-1.);aimed=vec4(0.,0.,1.,float(w7.b));foe=vec4(vec3(chan(7).xy,chan(8).y)+chan(0)-pivot,b.x>0?mod(GameTime*24000.-float(b.x)+4.,256.)-4.:-1.);kinds=vec4(float(b.y),floor(gO.w),float(w7.g),noSun?1.:0.);port=vec4(0.);aside=vec4(0.);
     if(muzzle.w>-.5){
         int id=int(gO.w);float c=cos(feet.w),s=sin(feet.w);mat3 W=mat3(vec3(c,0.,s),vec3(0.,1.,0.),vec3(-s,0.,c));
         muzzle.xyz=feet.xyz+W*(gO.xyz+qrot(gQ,vec3(0.,GUNM[id])))*PX;aimed.xyz=W*qrot(gQ,vec3(0.,0.,1.));

@@ -4,12 +4,13 @@ import json
 from pathlib import Path
 import numpy as np
 # name, muzzle, where the cases come out, how high the eye is above the grip while aiming, how far the moving parts go, kick in the hands, size of the flash, ticks between cases (0 none), kind of case (0 brass, 1 red shell, 2 long brass)
-MODEL=[('기관단총',(1.615,9.2),(-.42,1.65,1.3),3.22,0,1.,.30,2,0),('돌격소총',(1.444,12.),(-.36,1.8,1.5),2.57,1.1,1.35,.36,3,0),('산탄총',(1.88,11.35),(-.42,1.8,1.15),2.44,1.7,3.,.62,16,1),('저격총',(1.596,14.55),(-.36,1.75,1.05),3.05,1.5,3.4,.62,28,2),
+MODEL=[('기관단총',(1.615,9.2),(-.42,1.65,1.3),3.22,0,1.,.30,2,0),('돌격소총',(1.444,12.),(-.36,1.8,1.5),2.57,1.1,1.35,.36,3,0),('산탄총',(1.88,11.35),(-.42,1.8,1.15),2.44,1.7,3.,.62,16,1),('저격총',(1.596,14.55),(-.36,1.75,1.05),3.05,1.5,5.2,.62,28,2),
        ('권총',(1.24,3.05),(-.28,1.4,.85),1.76,.8,1.6,.26,5,0),('리볼버',(1.64,5.3),(-.3,1.35,.3),2.37,0,2.8,.42,0,0),('기관권총',(1.25,4.05),(-.42,1.27,.95),2.26,.9,1.,.27,2,0)]
 # rounds, ticks between shots, hurt, reload ticks, how far off (1/10000 of the way) aimed and from the hip, fires as long as the button is held, reach in 0.1 mm, bullets at once, hurt for another player
-STAT=[(30,2,15,44,45,170,1,700000,1,10),(30,3,23,50,34,190,1,900000,1,13),(8,15,17,62,330,420,0,320000,7,6),(5,27,130,66,3,420,0,1500000,1,75),(12,5,26,36,60,180,0,700000,1,15),(6,8,58,54,40,220,0,800000,1,30),(25,2,12,34,95,240,1,500000,1,8)]
+STAT=[(30,2,15,44,45,170,1,700000,1,10),(30,3,23,50,34,190,1,900000,1,13),(8,15,17,62,330,420,0,320000,7,6),(5,27,130,66,3,420,0,1500000,1,50),(12,5,26,36,60,180,0,700000,1,15),(6,8,58,54,40,220,0,800000,1,30),(25,2,12,34,95,240,1,500000,1,8)]
+KICK=(38,75,420,900,130,380,45)                 # how far a shot throws the view up, 1/100 degree
 LONG=4                                          # the first ones are held with both hands along the barrel
-NOTE=['빠른 연사, 다루기 쉬움','강한 한 발, 반동 큼','가까이에서 한 방','조준경 확대, 멀리서 한 방','정확한 반자동','아주 강한 여섯 발','작고 빠른 연사']
+NOTE=['빠른 연사, 다루기 쉬움','강한 한 발, 반동 큼','가까이에서 한 방','조준경 확대. 머리 한 방, 몸통 절반, 팔다리 4분의 1','정확한 반자동','아주 강한 여섯 발','작고 빠른 연사']
 ART=np.load(Path(__file__).parent/'city/work/guns.npz');RES,WIDTH=int(ART['res']),int(ART['width']);RELIEF=ART['relief'];AT=json.loads(str(ART['at']))      # weapon, layer (1 moves), z and y of the upper left corner, height and width, place, place of the small copy
 def part(a):(h,w),(x,y)=a[4],a[5];return RELIEF[y:y+h,x:x+w]
 def box(n):

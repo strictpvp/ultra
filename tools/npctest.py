@@ -5,7 +5,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import numpy as np, logic, mc
 from simtest import Sim
 F = logic.functions()
-F = F if isinstance(F, dict) else next(x for x in F if isinstance(x, dict))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from one import one
+F = one(F)
 class G(Sim):
     """Scores of one entity; commands that are not about scores do nothing."""
     def __init__(s, stub):
@@ -61,7 +63,7 @@ def aimed(along, right, yaw, **k):
     hit = []
     w = world(lambda s: 1); w['npc/afraid'] = lambda s: hit.append(1)
     g = G(w); base(g, s_nx=(f[0] * along + r[0] * right) * 1e4, s_nz=(f[1] * along + r[1] * right) * 1e4)
-    g.set(s_nj=0, aim=1, wpn=1, fx=f[0] * 1e4, fz=f[1] * 1e4, **k)
+    g.set(s_nj=0, aim=1, wide_=1, wpn=1, fx=f[0] * 1e4, fz=f[1] * 1e4, **k)
     for n in (2, 3): g.set(now=n); g.run('ultra:npc/tick')
     return bool(hit)
 bad = 0
