@@ -4,6 +4,7 @@ from one turn to the next stands in p0 to p7 for good. What is worked out afresh
 town (map:, far too many to be written four times) hand over and that have to last are still copied when the turn passes on (slot/load, slot/save)."""
 import re,collections
 from multi import K,SHARED,at,gate
+import mc
 from mc import MAP
 V=re.compile(r'#(\w+) v\b');CALL=re.compile(r'function ultra:([\w/$().-]+)');TEMP=re.compile(r'(x|or|if|t|c)-?\d+|c-?\d+')
 TURNS=re.compile(r'(slot/(tick|count|enter|to\d?|keep|from\d|into\d|turn\d)|using|off|load|tick)$')      # the turn changes inside these
@@ -70,6 +71,7 @@ def fixed(k,c):
     for w,a,r,b in GATE.findall(h):
         if (int(a or 0)<=k<=int(b or (99 if r else a)))!=(w=='if'):return None
     h=GATE.sub('',h).strip();return m+(l if h=='execute' else f'{h} run {l}')
+ONCE={'seat_at','prop/new_','npc/at_'}      # called from very many places in the town: written once, and only here the call is written for each player
 def apart(F):
     names={n for l in F.values() for c in l for n in V.findall(c)};names={n for n in names if n not in SHARED and '__' not in n and not TEMP.fullmatch(n)}
     town={n for n in F if MAP.match(n)};keep=lasting(F,names)-FRESH
@@ -86,10 +88,10 @@ def apart(F):
             if set(t)&(town-few):few-=set(t)
     town-=few;handed={v for n in town for c in F[n] for v in V.findall(c)}&keep;own=keep-handed
     mine=lambda c:any(v in own for v in V.findall(c)) or at(0,c)!=at(1,c)
-    four=set();todo=[n for n in F if n not in town and n not in turn and any(map(mine,F[n]))]
+    four=set();todo=[n for n in F if n not in town and n not in turn and n not in ONCE and any(map(mine,F[n]))]
     while todo:
         n=todo.pop()
-        if n in four or n in town or n in turn:continue
+        if n in four or n in town or n in turn or n in ONCE:continue
         four.add(n);todo+=by[n]
         for t in wide:
             if n in t:todo+=t
@@ -117,14 +119,16 @@ def nearby(F):
     only goes through the few that are up there. For two ticks in every second (two, because people move every other tick; not in the same tick for everybody) game/after looks everywhere, for what has got further away than that."""
     limited=lambda s:re.search('distance=|dx=',s)
     mob=lambda x:x[0] if limited(x[1]) else f'@e[type=item_display,y=415,distance=..400,{x[1]}'
-    thing=lambda x:x[0] if limited(x[1]) else f"@e[type=item_display,y=-90,distance=..{dict(near=110,close=64)[x[2]]},{x[1]}"
+    thing=lambda x:x[0] if limited(x[1]) else f"@e[type=item_display,y={mc.LOW},distance=..{dict(near=110,close=64)[x[2]]},{x[1]}"
+    level=re.compile(r'execute ((?:if score \S+ \S+ (?:matches \S+|= \S+ \S+) )*)as @e\[type=item_display,(tag=u\.prop,tag=u\.(near|close)\d\b[^ ]*) ')
+    low=lambda x:mc.floor_(dict(near=110,close=64)[x[3]],x[2],x[1])+' '
     count=0
     for n,l in F.items():
         if ALL.match(n):continue
         o=[]
         if any(re.search(r'scoreboard players set @s u\.on 1$',c) for c in l):o.append('scoreboard players set #stir v 60')      # something begins to move: prop/all looks for such things only then
         for c in l:
-            d=THING.sub(thing,MOB.sub(mob,c));count+=d!=c
+            d=THING.sub(thing,level.sub(low,MOB.sub(mob,c)));count+=d!=c
             m=re.match(r'execute ((?:if score #\w+ v matches \d )?)as @e',c)
             if d!=c and m and 'u.close' not in c and re.fullmatch(r's\d/(game/after|prop/all|prop/moving)',n):
                 # one's own people are never more than 105 m away, one's own cars 190 m along either axis: whoever is, is given away or taken out of the game as soon as they are looked at

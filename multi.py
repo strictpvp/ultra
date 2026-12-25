@@ -22,7 +22,7 @@ FIELDS=dict(px='bx_',py='y',pz='bz_',st='st',dd='dead',ht='heat',ck='celk',cb='c
 WHEEL=dict(mx='mx',my='my',mz='mz',hx='hx',hz='hz',vv='vv',hl='hl',hw='hw',pa='pas',ph='ph',pn='pn',vk='vk',he='head',vw='vw_',mvx='mvx',mvz='mvz',pit='pit',ls='ls',bdp='bdp')      # only asked for while st is 1
 def setup():
     return [*(f'scoreboard objectives add p{k} dummy' for k in K),'scoreboard objectives add u.pl dummy','scoreboard objectives add u.own dummy',*(f'scoreboard objectives add r.{n} dummy' for n in('sq','pp','lo','ld','ts','tr','th')),
-        'scoreboard players add #cur v 0','scoreboard players set #slot v 0',*each(lambda k:[f'scoreboard players set #ready p{k} 0',calc(f'on__{k}=0;hd__{k}=0;ev__{k}=0;hq__{k}=0;bp__{k}=0;ck__{k}=-9;cb__{k}=0')]),calc('world=0;live=0;slot=cur;hel__=1'),'tag @a remove u.play','tag @a remove u.in','tag @a remove u.hear']
+        'scoreboard players add #cur v 0','scoreboard players set #slot v 0',*each(lambda k:[f'scoreboard players set #ready p{k} 0',calc(f'on__{k}=0;hd__{k}=0;ev__{k}=0;hq__{k}=0;bp__{k}=0;ck__{k}=-9;cb__{k}=0')]),calc('world=0;live=0;slot=cur;hel__=1;cph__=0'),'tag @a remove u.play','tag @a remove u.in','tag @a remove u.hear']
 def functions(fn,S):
     from game import NPC,CAR
     import props
