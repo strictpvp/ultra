@@ -109,7 +109,7 @@ def functions(fn):
     for i,b in O:fn(f'b/{len(I)+i}','data modify storage ultra:g bx set value [I;'+','.join(str(U(b[j])) for j in(0,2,1,3,4,5))+']','function ultra:box_')
     fn('box_',*[f'execute store result score #k{j} v run data get storage ultra:g bx[{j}]' for j in range(6)],'function ultra:box')
     for i,b in I:fn(f'b/{i}',[f'scoreboard players set #k{j} v {U(v)}' for j,v in enumerate((b[0],b[2],b[1],b[3],b[4],b[5]))],*([f'execute if score #who v matches 2 run return run function ultra:gl/{i}'] if i in PANE else []),'function ultra:box')
-    for i,l in PANE.items():fn(f'gl/{i}',calc(f'pzz={U(panes[l[0]][4])}'),'function ultra:ray/glass',*[when(f'bx_i>={U(x0)} and bx_i<={U(x1)} and by_i>={U(y0)} and by_i<={U(y1)}',calc(f'pn={j}')) for j in l for x0,x1,y0,y1,_ in[panes[j]]],'function ultra:ray/pane')
+    for i,l in PANE.items():fn(f'gl/{i}',calc(f'pzz={U(panes[l[0]][4])}'),'function ultra:ray/glass',*[when(f'bx_i>={U(x0)} and bx_i<={U(x1)} and by_i>={U(y0)} and by_i<={U(y1)}',calc(f'pno={j}')) for j in l for x0,x1,y0,y1,_ in[panes[j]]],'function ultra:ray/pane')
     for j,(x0,x1,y0,y1,z) in enumerate(panes):fn(f'glass/p{j}',calc(f'pcx={U((x0+x1)/2)};pcy={U((y0+y1)/2)};pcz={U(z)};phw={U((x1-x0)/2)};phh={U((y1-y0)/2)}'))
     fn('box','execute if score #who v matches 0 run return run function ultra:push','execute if score #who v matches 2 run return run function ultra:ray/box','function ultra:phys/near')
     print('solids',len(I)+len(O),'most in a zone',k)
@@ -120,7 +120,7 @@ def functions(fn):
     fn('over',calc('p0=bx-k0+rr;p1=k1+rr-bx;p2=bz-k2+rr;p3=k3+rr-bz;m=min(p0,p1,p2,p3)'),when('m>0',calc('t+=oy-50;ceil_=min(ceil_,t)')))
     fn('stand',calc('t=k5+oy;p0=bx-k0+1300;p1=k1+1300-bx;p2=bz-k2+1300;p3=k3+1300-bz;m=min(p0,p1,p2,p3)'),when('m>0 and t>gl',calc('gl=t')))
     # the whole step for one walker: in gx gz gy rr, out the same and gl gh
-    fn('walls',calc('ceil_=99999999;by=gy;hits=0;who=0;lt=-9999999'),'function ultra:ground',when('town==1',calc('gl=gl')),'function ultra:frame',calc('bx=gx-ox;bz=gz-oz;by=gy-oy'),when('town==1',calc(f'gl=oy;zn=(bx+1440000)//{SQ}*8+(bz+640000)//{SQ}'),'execute store result storage ultra:g z int 1 run scoreboard players get #zn v','function ultra:zone_ with storage ultra:g',calc('gx=bx+ox;gz=bz+oz')),
+    fn('walls',calc('ceil_=99999999;by=gy;hits=0;who=0;lt=-9999999'),'function ultra:frame',when('town==1','function ultra:ground/h'),when('town==0','function ultra:ground'),calc('bx=gx-ox;bz=gz-oz;by=gy-oy'),when('town==1',calc(f'gl=oy;zn=(bx+1440000)//{SQ}*8+(bz+640000)//{SQ}'),'execute store result storage ultra:g z int 1 run scoreboard players get #zn v','function ultra:zone_ with storage ultra:g',calc('gx=bx+ox;gz=bz+oz')),
        calc('bx=gx;bz=gz;by=gy;ox=0;oy=0;oz=0'),'function ultra:outer_ with storage ultra:g',calc('gx=bx;gz=bz'))
     # --- pieces of the world round the player
     sq={};pp={};lo={};ld={};ts={};tr={};th={}

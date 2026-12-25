@@ -18,23 +18,31 @@ def gate(k,c):
 each=lambda f:[l for k in K for l in flat(f(k))]
 others=lambda f:[l for k in K for l in when(f'slot!={k} and on__{k}==1',*flat(f(k)))]                 # for every other player who is there
 AREA=lambda s,m:f'positioned ~-{m} 320 ~-{m} if entity {s[:-1]},dx={2*m},dy=300,dz={2*m}]'          # near the player on the map, whatever the height
-FIELDS=dict(px='bx_',py='y',pz='bz_',mx='mx',my='my',mz='mz',hx='hx',hz='hz',vv='vv',hl='hl',hw='hw',st='st',dd='dead',ht='heat',ck='celk',cb='celb',pa='pas',ph='ph',pn='pn',vk='vk',he='head',vw='vw_',mvx='mvx',mvz='mvz',pit='pit',ls='ls',bdp='bdp')
+FIELDS=dict(px='bx_',py='y',pz='bz_',st='st',dd='dead',ht='heat',ck='celk',cb='celb')
+WHEEL=dict(mx='mx',my='my',mz='mz',hx='hx',hz='hz',vv='vv',hl='hl',hw='hw',pa='pas',ph='ph',pn='pn',vk='vk',he='head',vw='vw_',mvx='mvx',mvz='mvz',pit='pit',ls='ls',bdp='bdp')      # only asked for while st is 1
 def setup():
     return [*(f'scoreboard objectives add p{k} dummy' for k in K),'scoreboard objectives add u.pl dummy','scoreboard objectives add u.own dummy',*(f'scoreboard objectives add r.{n} dummy' for n in('sq','pp','lo','ld','ts','tr','th')),
-        'scoreboard players add #cur v 0','scoreboard players set #slot v 0',*each(lambda k:[f'scoreboard players set #ready p{k} 0',calc(f'on__{k}=0;hd__{k}=0;ev__{k}=0;hq__{k}=0;bp__{k}=0;ck__{k}=-9;cb__{k}=0')]),calc('world=0;live=0;slot=cur'),'tag @a remove u.play','tag @a remove u.in','tag @a remove u.hear']
+        'scoreboard players add #cur v 0','scoreboard players set #slot v 0',*each(lambda k:[f'scoreboard players set #ready p{k} 0',calc(f'on__{k}=0;hd__{k}=0;ev__{k}=0;hq__{k}=0;bp__{k}=0;ck__{k}=-9;cb__{k}=0')]),calc('world=0;live=0;slot=cur;hel__=1'),'tag @a remove u.play','tag @a remove u.in','tag @a remove u.hear']
 def functions(fn,S):
     from game import NPC,CAR
     import props
     # ------- places
-    fn('slot/to',when('cur==slot','return 0'),*each(lambda k:when(f'cur=={k}',f'function ultra:slot/save{k}')),*each(lambda k:when(f'slot=={k}',f'function ultra:slot/load{k}')),calc('cur=slot'),'tag @a[tag=u.hear] remove u.hear','execute as @a[tag=u.in] if score @s u.pl = #slot v run tag @s add u.hear')
-    fn('slot/tick',*each(lambda k:[f'execute store result score #q__{k} v if entity @a[tag=u.in,scores={{u.pl={k}}}]',when(f'on__{k}==1 and q__{k}==0',calc(f'on__{k}=0;slot={k}'),'function ultra:slot/to','function ultra:slot/free')]),
+    heard=['tag @a[tag=u.hear] remove u.hear','execute as @a[tag=u.in] if score @s u.pl = #slot v run tag @s add u.hear'];HALF=((0,range(SLOTS//2)),(1,range(SLOTS//2,SLOTS)))
+    for h,ks in HALF:
+        fn(f'slot/from{h}',*[when(f'cur=={k}',f'function ultra:slot/save{k}') for k in ks]);fn(f'slot/into{h}',*[when(f'slot=={k}',f'function ultra:slot/load{k}') for k in ks])
+    fn('slot/keep',when(f'cur<{SLOTS//2}','return run function ultra:slot/from0'),'function ultra:slot/from1')
+    fn('slot/to',when('cur==slot','return 0'),'function ultra:slot/keep',when(f'slot<{SLOTS//2}','function ultra:slot/into0'),when(f'slot>={SLOTS//2}','function ultra:slot/into1'),calc('cur=slot'),*heard)
+    for k in K:fn(f'slot/to{k}','function ultra:slot/keep',f'function ultra:slot/load{k}',calc(f'cur={k}'),*heard)
+    # who has left is only looked for when the number of players is another one, and once a second
+    fn('slot/tick','execute store result score #in__ v if entity @a[tag=u.in]',when('in__!=live or every==7','function ultra:slot/count'),when('hel__==1 and every==7','execute unless entity @e[type=item_display,tag=u.heli] run scoreboard players set #hel__ v 0'),
         'execute as @a[gamemode=adventure,tag=!u.in] run function ultra:slot/enter',calc('live='+'+'.join(f'on__{k}' for k in K)),
         *each(lambda k:when(f'on__{k}==1',f'execute as @a[tag=u.in,scores={{u.pl={k}}},limit=1] at @s run function ultra:slot/turn{k}')))
+    fn('slot/count',*each(lambda k:[f'execute store result score #q__{k} v if entity @a[tag=u.in,scores={{u.pl={k}}}]',when(f'on__{k}==1 and q__{k}==0',calc(f'on__{k}=0;slot={k}'),'function ultra:slot/to','function ultra:slot/free')]))
     fn('slot/enter',calc('q__=-1'),*[l for k in reversed(K) for l in when(f'on__{k}==0',calc(f'q__={k}'))],*each(lambda k:when(f'on__{k}==0',f'execute if score @s u.pl matches {k} run scoreboard players set #q__ v {k}')),
         when('q__<0','title @s actionbar "자리가 없습니다 (최대 '+str(SLOTS)+'명)"','return 0'),calc('slot=q__'),'scoreboard players operation @s u.pl = #slot v','tag @s add u.in',*each(lambda k:when(f'slot=={k}',calc(f'on__{k}=1;hd__{k}=0;ev__{k}=0;hq__{k}=0;bp__{k}=0;ck__{k}=-9'))),'function ultra:slot/to','tag @a[tag=u.hear] remove u.hear','tag @s add u.hear','function ultra:join')
     for k in K:
-        fn(f'slot/turn{k}',calc(f'slot={k}'),'function ultra:slot/to',f'execute if score @s u.dc matches 1.. if entity @e[type=player,scores={{u.pl={k},u.dc=1..}}] run function ultra:died','execute if entity @s[tag=u.play,gamemode=!adventure] run function ultra:plain','execute if entity @s[tag=u.free] run function ultra:roam',
-            'execute if entity @s[tag=!u.play,tag=!u.free,gamemode=adventure] run function ultra:join','execute if entity @s[tag=u.play] run function ultra:play',calc(';'.join(f'{a}__{k}={b}' for a,b in FIELDS.items())),when('ready!=1',calc(f'st__{k}=9;ck__{k}=-9')))
+        fn(f'slot/turn{k}',calc(f'slot={k}'),when(f'cur!={k}',f'function ultra:slot/to{k}'),f'execute if score @s u.dc matches 1.. if entity @e[type=player,scores={{u.pl={k},u.dc=1..}}] run function ultra:died','execute if entity @s[tag=u.play,gamemode=!adventure] run function ultra:plain','execute if entity @s[tag=u.free] run function ultra:roam',
+            'execute if entity @s[tag=!u.play,tag=!u.free,gamemode=adventure] run function ultra:join','execute if entity @s[tag=u.play] run function ultra:play',calc(';'.join(f'{a}__{k}={b}' for a,b in FIELDS.items())),when('st==1',calc(';'.join(f'{a}__{k}={b}' for a,b in WHEEL.items()))),when('ready!=1',calc(f'st__{k}=9;ck__{k}=-9')))
     # somebody has left: what only they needed goes, their cars and people pass to whoever is nearest
     mine='0-0-0-0-{}';own=['kill '+mine.format(x) for x in('1','4','6','7',*(f'{0x10+i:x}' for i in range(10)))]+['kill @e[type=item_display,tag=u.far0]','kill @e[type=item_display,tag=u.far1]']
     fn('slot/own',*own,'execute as @e[type=item_display,tag=u.mine] run kill @s','kill @e[type=item_display,tag=u.going]')

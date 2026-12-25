@@ -50,7 +50,7 @@ def owner(seen, ticks=3000):
     for n in range(ticks):
         g.set(now=n); g.set(x=0)
         if g.v['@s', 'u.nx'] < 60000: g.set(s_nx=200000)      # the player keeps his distance
-        g.run('ultra:npc/tick')
+        if n % 2 == 0: g.run('ultra:npc/tick')
         if g.v['@s', 'u.oc'] == 0: return n
     return None
 now = lambda s: s.v['#now', 'v']
@@ -64,7 +64,7 @@ def aimed(along, right, yaw, **k):
     w = world(lambda s: 1); w['npc/afraid'] = lambda s: hit.append(1)
     g = G(w); base(g, s_nx=(f[0] * along + r[0] * right) * 1e4, s_nz=(f[1] * along + r[1] * right) * 1e4)
     g.set(s_nj=0, aim=1, wide_=1, wpn=1, fx=f[0] * 1e4, fz=f[1] * 1e4, **k)
-    for n in (2, 3): g.set(now=n); g.run('ultra:npc/tick')
+    g.set(now=2); g.run('ultra:npc/tick')
     return bool(hit)
 bad = 0
 for yaw in range(0, 360, 15):
