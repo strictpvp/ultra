@@ -15,11 +15,11 @@ E=dict(none=([],1,1,0,C),
     # an explosion: the blow, the fire, the ground, what falls down, the echo
     blow=(n('mob/enderdragon/hit',1,2,4),1.,.55,300,B),fire=(n('random/explode',3,4),1.,.72,300,B),ground=(['item/mace/smash_ground_heavy'],1.,.7,300,C),rubble=(['mob/zombie/woodbreak',*n('random/glass',1,3)],.6,.7,120,A),rumble=(['ambient/weather/thunder3'],.8,.85,400,B),
     # cars
-    engine=(n('block/beehive/work',1,2,4),1.,1.2,-400,C),growl=(n('mob/bee/pollinate',1,2),1.,1.,-400,C),passing=(n('block/beehive/work',1,2,4),1.,1.,42,B),tyres=(n('mob/breeze/inhale',1,2),1.,.62,30,B),air=(n('mob/breeze/inhale',1,2),1.,.6,-400,A),
+    engine=(['mob/camel/ambient3'],.28,1.,-400,(.985,1.,1.015)),growl=(['mob/camel/ambient7'],.17,1.1,-400,(.985,1.,1.015)),passing=(['mob/camel/ambient3'],.35,1.,42,B),tyres=(n('mob/breeze/inhale',1,2),1.,.62,30,B),air=(n('mob/breeze/inhale',1,2),1.,.6,-400,A),
     skid=(n('mob/cat/hiss',2,3),1.,.56,60,(.92,1.,1.1)),squeal=(n('mob/fox/screech',2,3),1.,.5,60,(1.,1.12)),crash=(n('mob/zombie/metal',1,2,3),1.,.68,60,A),crumple=(n('mob/irongolem/damage',1,2),1.,.72,60,A),shards=(n('random/glass',1,2,3),1.,.85,40,A),
     latch=(n('block/iron_door/close',1,4),1.,1.25,0,B),thunk=(n('mob/zombie/wood',1,3),.5,.72,0,B),
     # helicopter and police
-    rotor=(n('mob/enderdragon/wings',1,2,3,4,5,6),.6,1.5,260,A),wash=(['mob/blaze/breathe2'],.35,.62,200,B),turbine=(n('block/beehive/work',1,2,4),.6,1.9,130,C),siren=(['note/trumpet'],.42,1.,180,C),wail=(['note/flute'],.30,1.,180,C),
+    rotor=(n('mob/enderdragon/wings',1,2,3,4,5,6),.6,1.5,260,A),wash=(['mob/blaze/breathe2'],.35,.62,200,B),siren=(['note/trumpet'],.42,1.,180,C),wail=(['note/flute'],.30,1.,180,C),
     # on foot, and the town around
     heel=(n('step/stone',1,2,3,4,5,6),1.,.92,0,A),grit=(n('step/gravel',1,2,3,4),1.,1.25,0,A),breeze=(n('mob/breeze/idle',1,2,3,4),1.,.5,0,B),road=(n('block/blastfurnace/blastfurnace',1,2,4),1.,.6,0,B))
 def times(k):return -(-max(E[k][3],0)//16) or 1      # the server only tells players within 16 m x loudness about a sound: what carries further is asked for this many times louder and made as much softer in the pack
