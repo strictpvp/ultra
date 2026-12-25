@@ -40,9 +40,11 @@ static int trace(const float*o,const float*d,float from,float*to,const uint8_t*c
 }
 static inline uint32_t rnd(uint32_t*s){*s^=*s<<13;*s^=*s>>17;*s^=*s<<5;return *s;}
 static inline float uf(uint32_t*s){return (rnd(s)>>8)*(1.f/16777216.f);}
-typedef struct{int nx,nz;float x0,z0;const int*strip;const float*shift;const int*owner;const int*piece;const float*N;const uint8_t*clear;const int*inst;int npiece;const float*lim;}Town;
+typedef struct{int nx,nz;float x0,z0;const int*strip;const float*shift;const int*owner;const int*piece;const float*N;const uint8_t*clear;const int*inst;int npiece;const float*lim;const int*tm;int nf;}Town;      // nf: how many numbers there are in seen, or faces with tm
 // lim[piece]: from how far it is worth showing
 // inst[tile*npiece+piece] = number of that piece in the world or -1; owner[face] strip; a ray in world space marks what it meets
+// with tm (number of a tile among those near by, or -1) single faces are marked in place of pieces: seen[tm*nf+face]
+static inline int here(const Town*w,int t,int f){return w->tm?w->tm[t]<0||w->owner[f]<0?-1:w->tm[t]*w->nf+f:w->inst[t*w->npiece+w->piece[f]];}
 static int ray(const Town*w,const float*o,const float*d,float len,uint8_t*seen,int want,int*back){
     float t=0;float x=o[0],z=o[2];int i=(int)floorf((x-w->x0)/64),j=(int)floorf((z-w->z0)/64);*back=0;
     float ix=1/(fabsf(d[0])<1e-9f?1e-9f:d[0]),iz=1/(fabsf(d[2])<1e-9f?1e-9f:d[2]);
@@ -52,7 +54,7 @@ static int ray(const Town*w,const float*o,const float*d,float len,uint8_t*seen,i
             int k=i*w->nz+j;float q[3]={o[0]-w->shift[3*k],o[1]-w->shift[3*k+1],o[2]-w->shift[3*k+2]};float from=t-.02f,hitT;int th[24],nt=0;float tt[24];
             for(int again=0;again<4;again++){
                 hitT=e+.02f;nt=0;int f=trace(q,d,from<1e-4f?1e-4f:from,&hitT,w->clear,th,tt,&nt);int g=-1;
-                #define WHERE(F,G) {G=-1;int s=w->owner[F],p=w->piece[F];if(s==w->strip[k]||s<0)G=w->inst[k*w->npiece+p];else for(int a=-1;a<2&&G<0;a++)for(int b=-1;b<2;b++){int m=(i+a)*w->nz+j+b;if(i+a<0||j+b<0||i+a>=w->nx||j+b>=w->nz||w->strip[m]!=s)continue;if(fabsf(w->shift[3*m]-w->shift[3*k])+fabsf(w->shift[3*m+2]-w->shift[3*k+2])<.1f){G=w->inst[m*w->npiece+p];break;}}}
+                #define WHERE(F,G) {G=-1;int s=w->owner[F];if(s==w->strip[k]||s<0)G=here(w,k,F);else for(int a=-1;a<2&&G<0;a++)for(int b=-1;b<2;b++){int m=(i+a)*w->nz+j+b;if(i+a<0||j+b<0||i+a>=w->nx||j+b>=w->nz||w->strip[m]!=s)continue;if(fabsf(w->shift[3*m]-w->shift[3*k])+fabsf(w->shift[3*m+2]-w->shift[3*k+2])<.1f){G=here(w,m,F);break;}}}
                 for(int n=0;n<nt;n++)if(tt[n]<=hitT){int u;WHERE(th[n],u);if(u>=0&&tt[n]<w->lim[w->piece[th[n]]])seen[u]=1;}
                 if(f<0)break;
                 WHERE(f,g);
@@ -64,21 +66,37 @@ static int ray(const Town*w,const float*o,const float*d,float len,uint8_t*seen,i
     }
     return -1;
 }
-// one cell: valid points of view, rays in all directions, then rays at the pieces near by; returns the number of valid points
-int cell(const Town*w,float cx,float cz,float half,float y0,float y1,int points,int rays,int nc,const int*cand,const int*cf0,const int*cfn,const float*cshift,const int*cpiece,const int*faces,int aim,float reach,uint8_t*seen,uint32_t seed,int nb,const float*box,uint8_t*seenb){
-    float*v=malloc(12*points);int nv=0;uint32_t s=seed*2654435761u+12345u;if(!s)s=1;uint8_t*tmp=malloc(1);(void)tmp;
-    int total=0;for(int c=0;c<nc;c++)if(cand[c]>total)total=cand[c];uint8_t*own=calloc(200000,1);
+// points of view in the cell that are not inside something
+static int views(const Town*w,float cx,float cz,float half,float y0,float y1,int points,float reach,float*v,uint8_t*own,uint32_t*s){
+    int nv=0;
     for(int tr=0;tr<points*6&&nv<points;tr++){
-        float o[3]={cx+(uf(&s)*2-1)*half,y0+uf(&s)*(y1-y0),cz+(uf(&s)*2-1)*half};int bad=0,b;
-        for(int k=0;k<24;k++){float a=uf(&s)*6.2831853f,y=uf(&s)*1.6f-.8f,r=sqrtf(1-y*y);float d[3]={r*cosf(a),y,r*sinf(a)};ray(w,o,d,reach,own,-1,&b);bad+=b;}
-        if(bad>5)continue;memcpy(v+3*nv,o,12);nv++;
-        for(int k=0;k<rays;k++){float a=uf(&s)*6.2831853f,y=uf(&s);y=(y*2-1);y=y*fabsf(y)*.95f;float r=sqrtf(1-y*y);float d[3]={r*cosf(a),y,r*sinf(a)};ray(w,o,d,reach,seen,-1,&b);}
+        float o[3]={cx+(uf(s)*2-1)*half,y0+uf(s)*(y1-y0),cz+(uf(s)*2-1)*half};int bad=0,b;
+        for(int k=0;k<24;k++){float a=uf(s)*6.2831853f,y=uf(s)*1.6f-.8f,r=sqrtf(1-y*y);float d[3]={r*cosf(a),y,r*sinf(a)};ray(w,o,d,reach,own,-1,&b);bad+=b;}
+        if(bad<=5)memcpy(v+3*nv++,o,12);
     }
-    if(nv)for(int c=0;c<nc;c++){if(seen[cand[c]])continue;
-        for(int k=0;k<aim&&!seen[cand[c]];k++){const float*o=v+3*(rnd(&s)%nv);int f=faces[cf0[c]+rnd(&s)%cfn[c]];const float*p=P+12*f;float a=uf(&s),b=uf(&s);float g[3],l=0;for(int i=0;i<3;i++){g[i]=(p[i]*(1-a)+p[3+i]*a)*(1-b)+(p[9+i]*(1-a)+p[6+i]*a)*b+cshift[3*c+i]-o[i];l+=g[i]*g[i];}
-            l=sqrtf(l);if(l<1e-3f||l>reach||l>w->lim[cpiece[c]])continue;const float*n=w->N+3*f;if(n[0]*g[0]+n[1]*g[1]+n[2]*g[2]>0)continue;for(int i=0;i<3;i++)g[i]/=l;int bk;ray(w,o,g,l+.05f,seen,-1,&bk);}}
+    return nv;
+}
+// a ray from one of them at a place on a face, unless the face looks away or lies too far off
+static void aimed(const Town*w,const float*o,int f,const float*sh,float reach,uint8_t*seen,uint32_t*s){
+    const float*p=P+12*f,*n=w->N+3*f;float a=uf(s),b=uf(s),g[3],l=0;for(int i=0;i<3;i++){g[i]=(p[i]*(1-a)+p[3+i]*a)*(1-b)+(p[9+i]*(1-a)+p[6+i]*a)*b+sh[i]-o[i];l+=g[i]*g[i];}
+    l=sqrtf(l);if(l<1e-3f||l>reach||l>w->lim[w->piece[f]]||n[0]*g[0]+n[1]*g[1]+n[2]*g[2]>0)return;for(int i=0;i<3;i++)g[i]/=l;int bk;ray(w,o,g,l+.05f,seen,-1,&bk);
+}
+// which of these faces (tile, face) can be seen from the cell; twice: at first few rays, then more at those whose group (numbers below ng) has shown up
+int faces(const Town*w,float cx,float cz,float half,float y0,float y1,int points,int n,const int*tile,const int*face,const int*group,int ng,int few,int more,float reach,uint8_t*seen,uint32_t seed){
+    float*v=malloc(12*points);uint32_t s=seed*2654435761u+12345u;if(!s)s=1;int most=0;for(int k=0;k<w->nx*w->nz;k++)if(w->tm[k]>=most)most=w->tm[k]+1;uint8_t*own=calloc((size_t)most*w->nf+1,1),*got=calloc(ng,1);int nv=views(w,cx,cz,half,y0,y1,points,reach,v,own,&s);
+    if(nv)for(int turn=0;turn<2;turn++)for(int c=0;c<n;c++){long id=(long)w->tm[tile[c]]*w->nf+face[c];if(turn&&!got[group[c]])continue;
+        for(int k=0;k<(turn?more:few)&&!seen[id];k++)aimed(w,v+3*(rnd(&s)%nv),face[c],w->shift+3*tile[c],reach,seen,&s);
+        if(seen[id])got[group[c]]=1;}
+    free(v);free(own);free(got);return nv;
+}
+// one cell: valid points of view, rays in all directions, then rays at the pieces near by; returns the number of valid points
+int cell(const Town*w,float cx,float cz,float half,float y0,float y1,int points,int rays,int nc,const int*cand,const int*cf0,const int*cfn,const float*cshift,const int*faces,int aim,float reach,uint8_t*seen,uint32_t seed,int nb,const float*box,uint8_t*seenb){
+    float*v=malloc(12*points);uint32_t s=seed*2654435761u+12345u;if(!s)s=1;uint8_t*own=calloc(w->nf+1,1);int nv=views(w,cx,cz,half,y0,y1,points,reach,v,own,&s),b;
+    for(int m=0;m<nv;m++)for(int k=0;k<rays;k++){float a=uf(&s)*6.2831853f,y=uf(&s);y=(y*2-1);y=y*fabsf(y)*.95f;float r=sqrtf(1-y*y);float d[3]={r*cosf(a),y,r*sinf(a)};ray(w,v+3*m,d,reach,seen,-1,&b);}
+    // most rays at what stands close by: a wall in a narrow lane is seen only from the few points in that lane
+    if(nv)for(int c=0;c<nc;c++){const float*q=P+12*faces[cf0[c]];int m=hypotf(q[0]+cshift[3*c]-cx,q[2]+cshift[3*c+2]-cz)<34.f?aim*3/2:80+8*cfn[c]<aim?80+8*cfn[c]:aim;for(int k=0;k<m&&!seen[cand[c]];k++)aimed(w,v+3*(rnd(&s)%nv),faces[cf0[c]+rnd(&s)%cfn[c]],cshift+3*c,reach,seen,&s);}
     // loose things: a box x0 y0 z0 x1 y1 z1 and how far it is shown
     for(int c=0;c<nb;c++){const float*q=box+7*c;seenb[c]=!nv;
         for(int k=0;k<60&&!seenb[c];k++){const float*o=v+3*(rnd(&s)%nv);float g[3],l=0;for(int i=0;i<3;i++){g[i]=q[i]+uf(&s)*(q[3+i]-q[i])-o[i];l+=g[i]*g[i];}l=sqrtf(l);if(l>q[6])continue;if(l<.6f){seenb[c]=1;break;}for(int i=0;i<3;i++)g[i]/=l;int bk;if(ray(w,o,g,l-.12f,own,-1,&bk)<0)seenb[c]=1;}}
-    free(v);free(own);free(tmp);return nv;
+    free(v);free(own);return nv;
 }

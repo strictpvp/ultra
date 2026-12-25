@@ -123,16 +123,16 @@ def street(s,u,models):
     P,N=grow(C['s_P'].astype(float),C['s_mat']),C['s_N'].astype(float);tag=1|(C['page']<<5)|((C['s_probe']==1)*128)
     mid,_=world.pieces()
     for k in np.unique(sight.PIECE).tolist():
-        q=np.nonzero(sight.PIECE==k)[0];q=q[outer(P[q],N[q])];i=k//sight.G;room=145<=i<len(C['cen']);models[f'c{k}']=('p',s.quads(tag[q]|(8 if room else 0),P[q]-mid[k],N[q],C['inner'][q],C['s_T'][q],C['s_mat'][q],C['col'][q]));s.pad()
+        q=np.nonzero(sight.PIECE==k)[0];q=q[outer(P[q],N[q])];room=sight.ROOM[sight.OWN[k]];models[f'c{k}']=('p',s.quads(tag[q]|(8 if room else 0),P[q]-mid[k],N[q],C['inner'][q],C['s_T'][q],C['s_mat'][q],C['col'][q]))
     # near land: one patch for every tile, road pieces, things used many times
     g=np.arange(8)*8.;a,b=[v.ravel() for v in np.meshgrid(g,g)];q=np.stack([np.stack([a+dx-32,a*0,b+dz-32],-1) for dx,dz in((0,0),(0,8),(8,8),(8,0))],1);uv=np.stack([(q[...,0]+32)-(a//2.4*2.4)[:,None],(b//2.4*2.4)[:,None]-(q[...,2]+32)],-1)
-    models['land']=('p',s.quads(1|3<<3,q,flat(64,(0,1,0)),None,uv,13,col(np.array([(1.,1.,1.)]*64)),span=LONG));s.pad()
+    models['land']=('p',s.quads(1|3<<3,q,flat(64,(0,1,0)),None,uv,13,col(np.array([(1.,1.,1.)]*64)),span=LONG))
     m=U['w_P'].mean(1);t=((m[:,0]-T.X0)//64).astype(int)*30+((m[:,2]-T.Z0)//64).astype(int)
     for k in np.unique(t):
         q=np.nonzero(t==k)[0];c=np.array((T.X0+64*(k//30)+32,0,T.Z0+64*(k%30)+32));tt=U['w_T'][q];tt=tt-np.round(tt.mean(1,keepdims=True)/12)*12
-        models[f'r{k}']=('p',s.quads(1|3<<3,U['w_P'][q]-c,U['w_N'][q],None,tt,U['w_mat'][q],col(U['w_tint'][q]),span=LONG));s.pad()
-    a,b,c,d=fountain.mesh();models['fountain']=('p',s.quads(1|2<<3,a,b,c,d,22,col(flat(len(a),(1,1,1))[:,0])));s.pad();F=np.diag((-1.,1.,-1.))
-    for n in town.NAMES:models['i_'+n]=('p',s.quads(1|2<<3,U[f'i_{n}_P'],U[f'i_{n}_N'],None,U[f'i_{n}_T'],U[f'i_{n}_mat'],col(U[f'i_{n}_tint'])));s.pad()
+        models[f'r{k}']=('p',s.quads(1|3<<3,U['w_P'][q]-c,U['w_N'][q],None,tt,U['w_mat'][q],col(U['w_tint'][q]),span=LONG))
+    a,b,c,d=fountain.mesh();models['fountain']=('p',s.quads(1|2<<3,a,b,c,d,22,col(flat(len(a),(1,1,1))[:,0])));F=np.diag((-1.,1.,-1.))
+    for n in town.NAMES:models['i_'+n]=('p',s.quads(1|2<<3,U[f'i_{n}_P'],U[f'i_{n}_N'],None,U[f'i_{n}_T'],U[f'i_{n}_mat'],col(U[f'i_{n}_tint'])))
     # what is seen from afar, in absolute places
     AB=np.array((1600.,288.,1600.));parts=[]
     def add(kind,P,N,L,T_,M,C_,span=None,l8=None):
@@ -162,17 +162,26 @@ def street(s,u,models):
     p=np.array(p);add(4|3<<3,p,np.repeat(np.array(nn)[:,None],4,1),None,np.tile(np.array([(0,1),(0,0),(1,0),(1,1)],float),(len(p),1,1)),14,col(np.array(cc)),span=AB,l8=key(tile(p.mean(1))));far=[np.concatenate(v) for v in zip(*parts)]
     label=np.full(len(far[1]),-1);label[first:first+ROUND]=ring
     for n,q in world.blocks(far[1],np.r_[first:first+ROUND,flats:flats+len(U['d_P'])],label):
-        q=q if n in('far',*[r[0] for r in world.ROUND]) else q[outer(far[1][q],far[2][q])];f=[v[q] for v in far];models[n]=('p',s.quads(f[0],f[1],f[2],None,f[3],f[4],f[5],span=AB,l8=f[6]));s.pad()
+        q=q if n in('far',*[r[0] for r in world.ROUND]) else q[outer(far[1][q],far[2][q])];f=[v[q] for v in far];models[n]=('p',s.quads(f[0],f[1],f[2],None,f[3],f[4],f[5],span=AB,l8=f[6]))
     print('far faces',len(far[0]),'in',len(world.FARS),'blocks')
     # loose things: real rectangles, half a turn round because item displays turn models
     z4=lambda n:np.zeros((n,4,3));cells=s.quads(3,z4(9),z4(9),l8=key([(i,0,0) for i in range(9)]));kinds=s.quads(3,z4(len(town.PN)),z4(len(town.PN)),l8=key([(9,i+1,0) for i in range(len(town.PN))]))
     pts=[F@np.array(p,float) for p in((0,0,0),(1,0,0),(0,1,0))];spots=[(pts[i//3 if i<9 else 0],(0,0,0),2e-4,2e-4) for i in range(10)]
-    for i_,n in enumerate(town.PN):
+    known={}                                                                    # faces of the models by colour and material: those for far away borrow them wherever nobody could tell
+    for i_,n in[*enumerate(town.PN),*((i,n+'_') for i,n in enumerate(town.PN) if n in sight.PLAIN)]:
         o=outer(Q[n+'_c'],Q[n+'_N']);g=lambda k:Q[f'{n}_{k}'][o];f=len(o);lr=g('lr');raw=np.zeros((f,4,6));raw[...,:3]=np.clip(g('tint')/2*255,0,255).round()[:,None]
         for c,k in(((0,3),(0,2)),((1,2),(1,3))):
             for e,v in enumerate(k):raw[:,c,3+e]=np.round(lr[:,v]*255)[:,None]
-        ao=np.zeros((f,4,4));ao[...,0]=np.round(np.clip(g('ao'),0,1)*255);wh=g('wheel');ao[...,1]=np.round(wh[...,1]/(2*np.pi)*256)%256;far_=np.where(wh[...,0]>2,2.,.45);ao[...,2]=np.round(wh[...,3]/far_*127+128);ao[...,3]=np.round(wh[...,2]/far_*127+128);assert ao.min()>=0 and ao.max()<256;t=g('T');t=t-np.round(t.mean(1,keepdims=True)/12)*12
-        i=s.quads(2+8*wh[:,0,0].astype(int),z4(f),g('N'),None,t,g('mat'),0,raw,l8=ao);models['p_'+n]=(np.concatenate([cells,kinds[i_:i_+1],i]),spots+[(F@c,euler(F@R),w,h) for c,R,(w,h) in zip(g('c'),g('R'),g('wh'))])
+        ao=np.zeros((f,4,4));ao[...,0]=np.round(np.clip(g('ao'),0,1)*255);wh=g('wheel');ao[...,1]=np.round(wh[...,1]/(2*np.pi)*256)%256;far_=np.where(wh[...,0]>2,2.,.45);ao[...,2]=np.round(wh[...,3]/far_*127+128);ao[...,3]=np.round(wh[...,2]/far_*127+128);ao=np.clip(ao,0,255) if n[-1]=='_' else ao;assert ao.min()>=0 and ao.max()<256;t=g('T');t=t-np.round(t.mean(1,keepdims=True)/12)*12
+        kind=2+8*wh[:,0,0].astype(int);mat=g('mat');same=[(int(a),int(b),*c) for a,b,c in zip(kind,mat,raw[:,0,:3].astype(int).tolist())];sort=np.concatenate([g('N').reshape(f,12)*127,(raw[:,:2,3:5].reshape(f,4)*1.6),ao[...,0]*.5,ao[...,1:].reshape(f,12)*np.where(kind>2,4.,0.)[:,None]],1)
+        i=np.full(f,-1)
+        if n[-1]=='_':
+            for q,k in enumerate(same):
+                if k in known and k[1] not in(MAT['sign'],MAT['glow'],MAT['rim']):d=abs(np.array([v for v,_ in known[k]])-sort[q]).max(1);i[q]=known[k][int(d.argmin())][1] if d.min()<13 else -1
+        m=i<0;i[m]=s.quads(kind[m],z4(m.sum()),g('N')[m],None,t[m],mat[m],0,raw[m],l8=ao[m])
+        for q in np.nonzero(m)[0]:known.setdefault(same[q],[]).append((sort[q],int(i[q])))
+        if n[-1]=='_':print('far away',n[:-1],f,'faces, new',int(m.sum()))
+        models['p_'+n]=(np.concatenate([cells,kinds[i_:i_+1],i]),spots+[(F@c,euler(F@R),w,h) for c,R,(w,h) in zip(g('c'),g('R'),g('wh'))])
     # people; and the bare numbers of one, for the shadow
     kd=s.quads(3,z4(1),z4(1),l8=key([(9,len(town.PN)+1,0)]));models['cells_man']=(np.concatenate([cells,kd]),spots)
     p,n,t,i,c=people.mesh();models['man']=(s.quads(6,p/36*sheet.SPAN,n,None,t/2-16,i,col(c)),None)
@@ -221,7 +230,7 @@ def resources(rp):
     for n,(ids,shape) in models.items():
         if isinstance(ids,str):
             q=shape;assert (np.diff(q)==1).all()
-            for sh in(range(8) if n[0]=='c' and int(n[1:])//sight.G<145 or n[0]=='c' and int(n[1:])//sight.G>=len(town.C['cen']) else [0]):data(u/f'items/{n}{"_%d"%sh if n[0]=="c" else ""}.json',dict(model=sheet.pieces(int(q[0])+(sh<<19),len(q))))
+            for sh in(range(8) if n[0]=='c' and not sight.ROOM[sight.OWN[int(n[1:])]] else [0]):data(u/f'items/{n}{"_%d"%sh if n[0]=="c" else ""}.json',dict(model=sheet.pieces(int(q[0])+(sh<<19),len(q))))
         else:
             data(u/f'models/item/{n}.json',s.model(ids,shape));data(u/f'items/{n}.json',dict(model=dict(type='minecraft:model',model='ultra:item/'+n,tints=[dict(type='minecraft:custom_model_data',index=0,default=0)])))
     print('quads',s.n,'of',s.room,'sheet',s.a.shape)

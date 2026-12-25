@@ -33,9 +33,6 @@ class Sheet:
     def spot(s,i,at=None):
         """Where a face lies: 255 to a pair of rows; those past MAIN in a block of their own (at: its place in the finished sheet), 64 to a pair of rows."""
         i=np.asarray(i);e=i-MAIN;b=(0,s.top) if at is None else at;k=BLOCK//16;return np.where(e<0,i%PER*16,b[0]+e%k*16),np.where(e<0,i//PER*2,b[1]+e//k*2)
-    def pad(s):
-        """Empty faces, so that the last index model of a piece finds nothing to draw."""
-        k=-s.n%4;k and s.quads(0,np.zeros((k,4,3)),np.zeros((k,4,3)))
     def image(s,a):s.tex.append(np.asarray(a));return len(s.tex)-1
     def finish(s,most=7960):
         """Places the pictures in the given order, each on the lowest free stretch. Leaves the sheet in s.a and returns the corners."""
@@ -55,10 +52,10 @@ class Sheet:
             c,a,w,h=g;o=[round(8+8*float(v),5) for v in c];w,h=max(w,4e-4)*4,max(h,4e-4)*4
             q.update({'from':[round(o[0]-w,5),round(o[1]-h,5),o[2]],'to':[round(o[0]+w,5),round(o[1]+h,5),o[2]],'rotation':dict(origin=o,**{k:round(float(v),4) for k,v in zip('xyz',a)})})
         return dict(textures=dict(m='ultra:item/sheet',particle='ultra:item/sheet'),elements=e)
-STEP=(1024,256,64,16,4)
+STEP=(1024,512,256,128,64,32,16,8,4,2,1)
 def pieces(first,n):
     """Item model showing faces first .. first+n through the shared index models."""
     o=[];i=0
     for k in STEP:
-        while n-i>=k or k==4 and n>i:o.append(dict(type='minecraft:model',model=f'ultra:item/q{k}',tints=[dict(type='minecraft:constant',value=int(first+i))]));i+=k
+        while n-i>=k:o.append(dict(type='minecraft:model',model=f'ultra:item/q{k}',tints=[dict(type='minecraft:constant',value=int(first+i))]));i+=k
     return dict(type='minecraft:composite',models=o)

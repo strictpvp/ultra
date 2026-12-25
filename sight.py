@@ -1,46 +1,114 @@
 """Works out which pieces of the town can be seen from every square of 16 m, so that the game only ever draws those. Kept in city/work/sight.npz."""
-import ctypes as c,numpy as np,subprocess,os,hashlib,tempfile,time,inspect
+import ctypes as c,numpy as np,subprocess,shutil,sys,os,hashlib,tempfile,time,inspect
 from multiprocessing import get_context
 import town
 T=town.T;G=10;NEAR=[(i,j) for i in range(-7,8) for j in range(-7,8) if i*i+j*j<=45];INNER=[(i,j) for i in range(-3,4) for j in range(-3,4) if i*i+j*j<=9]
 N=town.C['s_N'][:,0].astype(np.float32) if town.C['s_N'].ndim==3 else town.C['s_N'].astype(np.float32)
 # trees belong together: their leaves carry normals of the whole crown and say nothing about which side is seen
 TREE=(town.C['s_mat']==14)|(town.C['s_mat']==5)&(np.abs(town.C['s_tint']-town.BARK).max(1)<.02)
-# a piece: the faces of one part that look the same way (+z, -z, +x, -x, the rest); small ones go with the rest
+def first():
+    """The faces of one part that look the same way (+z, -z, +x, -x, the rest; few go with the rest), and which of them are goods on the shelves, other little things or narrow edges: those are shown only from close by."""
+    g=np.full(len(N),4);g[N[:,2]>.6]=0;g[N[:,2]<-.6]=1;g[N[:,0]>.6]=2;g[N[:,0]<-.6]=3;g[TREE]=4;p=town.PART*G+g;n=np.bincount(p,minlength=len(town.CEN)*G);p=np.where(n[p]<48,town.PART*G+4,p)
+    P=town.P0;e=(P.max(1)-P.min(1)).max(1);wide=np.linalg.norm(np.cross(P[:,2]-P[:,0],P[:,3]-P[:,1]),axis=1)/2/np.maximum(e,1e-6);thin=(wide<.065)&(e<3.2);f=np.where(ROOM[town.PART],e<.4,(e<.25)|thin&~TREE);q=np.where(f,p+5,p);n=np.bincount(q,minlength=len(town.CEN)*G);return np.where(f&(n[q]<48),p,q)
+ROOM=(np.arange(len(town.CEN))>=145)&(np.arange(len(town.CEN))<len(town.C['cen']))
+limit=lambda room,small:np.where(small,np.where(room,34.,99.),np.where(room,48.,town.FAR+14.)).astype(np.float32)              # from how far something is worth showing: shop windows let nothing through beyond 44 m
+class Tw(c.Structure):_fields_=[('nx',c.c_int),('nz',c.c_int),('x0',c.c_float),('z0',c.c_float),('strip',c.c_void_p),('shift',c.c_void_p),('owner',c.c_void_p),('piece',c.c_void_p),('N',c.c_void_p),('clear',c.c_void_p),('inst',c.c_void_p),('npiece',c.c_int),('lim',c.c_void_p),('tm',c.c_void_p),('nf',c.c_int)]
+v_=lambda a:a.ctypes.data_as(c.c_void_p)
+def rays(piece,lim,inst,nf):
+    """The town for sight.c, with these pieces."""
+    here=os.path.dirname(os.path.abspath(__file__));so=os.path.join(tempfile.gettempdir(),f'sight_{os.getpid()}.so');subprocess.run(['gcc','-O3','-march=native','-ffast-math','-shared','-fPIC','-o',so,here+'/sight.c','-lm'],check=True);l=c.CDLL(so);os.unlink(so)
+    P=town.P0.astype(np.float32).copy(order='C');l.init(len(P),v_(P));strip=np.full(1200,-1,np.int32);shift=np.zeros((1200,3),np.float32)
+    for (i,j),(k,s,lv,_) in T.TILES.items():strip[i*30+j]=town.code(k,s);shift[i*30+j]=town.shift((i,j))
+    m,t=town.C['s_mat'],town.C['s_tint'];clear=(((m==17)&(np.abs(t-[1,1,.9]).max(1)<.02))*2+(m==14)).astype(np.uint8);pc=piece.astype(np.int32);nn=N.copy(order='C');nn[TREE]=0
+    keep=[P,strip,shift,OWNER[town.PART],pc,nn,clear,inst,lim];return l,Tw(40,30,T.X0,T.Z0,*[a.ctypes.data for a in keep[1:8]],inst.shape[1],lim.ctypes.data,None,nf),keep
+OWNER=np.array([-1 if i>=len(town.C['cen']) else town.code(*town.intile(x,z)) for i,(x,_,z) in enumerate(town.CEN)],np.int32)
+# --- pieces: faces of one part that are seen from the same places. All that can be seen of a piece from a square is drawn, seen or not: the better they fit together, the less there is to draw.
+ENTITY=25;MOSTF=8                                                               # what one more piece costs, in faces; and how many faces there are at most in the grains they are put together from (more in big parts)
+def look(a):
+    """The faces that can be seen from one cell, as numbers tile*faces+face."""
+    k,band=a;i,j=divmod(k,120);cx,cz=T.X0+16*i+8,T.Z0+16*j+8;l,w,keep=K['rays'];nf=len(N);tm=np.full(1200,-1,np.int32);F=[];TI=[];n=0;lv=level(cx,cz);lv=float(T.height(cx,cz)) if lv is None else lv
+    for t in range(1200):
+        a_,b_=T.X0+t//30*64,T.Z0+t%30*64
+        if keep[1][t]<0 or np.hypot(max(a_-cx,0,cx-a_-64),max(b_-cz,0,cz-b_-64))>town.FAR+22:continue
+        f=K['strip'][keep[1][t]];m=K['mid'][f]+keep[2][t,[0,2]];f=f[np.hypot(m[:,0]-cx,m[:,1]-cz)<K['lim'][f]+8];tm[t]=n;n+=1;F.append(f);TI.append(np.full(len(f),t,np.int32))
+    if not sum(map(len,F)):return np.zeros(0,int)
+    F,TI=np.concatenate(F),np.concatenate(TI);w.tm=tm.ctypes.data;seen=np.zeros(n*nf,np.uint8);y0,y1=BANDS[band];_,g=np.unique(TI.astype(int)*len(keep[8])+keep[4][F],return_inverse=True);g=g.ravel().astype(np.int32)
+    l.faces(c.byref(w),c.c_float(cx),c.c_float(cz),c.c_float(13.),c.c_float(lv+y0),c.c_float(lv+y1),150,len(F),v_(TI),v_(F),v_(g),int(g.max())+1,4,14,c.c_float(town.FAR+14.),v_(seen),k*4+band+1);s=seen[tm[TI].astype(int)*nf+F]>0;return TI[s].astype(int)*nf+F[s]
+def fit(q,row,view,views):
+    """Puts faces q together; row and view: which of them are seen from where. Two groups become one when that costs less than drawing both where only one is seen. Returns a number for each."""
+    S=np.zeros((len(q),views),bool);S[row,view]=True;x=np.c_[town.P0[q].mean(1),N[q]*2.];st=[np.arange(len(q))];o=[]
+    while st:
+        a=st.pop();w=np.ptp(x[a],0);i=int(np.argmax(w))
+        if len(a)<=max(MOSTF,len(q)//300) and w[3:].max()<1.2:o.append(a);continue
+        r=np.argsort(x[a,i],kind='stable');st+=[a[r[:len(a)//2]],a[r[len(a)//2:]]]
+    n=np.array([len(a) for a in o],np.float32);B=np.stack([S[a].any(0) for a in o]).astype(np.float32);I=B@B.T;u=I.diagonal().copy();m=len(o);to=np.arange(m)
+    cost=lambda i:(n[i]+n+ENTITY)*(u[i]+u-I[i])-(n[i]+ENTITY)*u[i]-(n+ENTITY)*u
+    D=np.stack([cost(i) for i in range(m)]);D[np.arange(m),np.arange(m)]=np.inf
+    while True:
+        i,j=divmod(int(D.argmin()),m)
+        if not D[i,j]<=0:break
+        n[i]+=n[j];B[i]=np.maximum(B[i],B[j]);to[to==j]=i;I[i]=B@B[i];I[:,i]=I[i];u[i]=I[i,i];dead=~np.isfinite(D[i]);dead[i]=False;d=cost(i);d[dead]=np.inf;d[[i,j]]=np.inf;D[i]=d;D[:,i]=d;D[j]=np.inf;D[:,j]=np.inf
+    p=np.empty(len(q),int)
+    for a,k in zip(o,to):p[a]=k
+    return np.unique(p,return_inverse=True)[1].ravel()
+def share(f,jobs,n=7):
+    """[f(*j) for j in jobs], worked out by n processes; every one of them takes the next job and leaves its results in a file."""
+    m=get_context('fork');at=m.Value('i',0);d=tempfile.mkdtemp()
+    def work(w):
+        o={}
+        while True:
+            with at.get_lock():i=at.value;at.value+=1
+            if i>=len(jobs):break
+            o[str(i)]=f(*jobs[i])
+        np.savez(f'{d}/{w}.npz',**o)
+    P=[m.Process(target=work,args=(w,)) for w in range(n)];[p.start() for p in P];[p.join() for p in P];assert not any(p.exitcode for p in P),'a helper has failed'
+    o={}
+    for w in range(n):o.update(np.load(f'{d}/{w}.npz'))
+    shutil.rmtree(d);return [o[str(i)] for i in range(len(jobs))]
 def groups():
-    g=np.full(len(N),4);g[N[:,2]>.6]=0;g[N[:,2]<-.6]=1;g[N[:,0]>.6]=2;g[N[:,0]<-.6]=3;g[TREE]=4;p=town.PART*G+g;n=np.bincount(p,minlength=len(town.CEN)*G)
-    small=n<48;p=np.where(small[p],town.PART*G+4,p)
-    # goods on the shelves, other little things and narrow edges are pieces of their own, shown only from close by
-    P=town.P0;e=(P.max(1)-P.min(1)).max(1);wide=np.linalg.norm(np.cross(P[:,2]-P[:,0],P[:,3]-P[:,1]),axis=1)/2/np.maximum(e,1e-6);thin=(wide<.065)&(e<3.2);room=(town.PART>=145)&(town.PART<len(town.C['cen']));f=np.where(room,e<.4,(e<.25)|thin&~TREE);q=np.where(f,p+5,p);n=np.bincount(q,minlength=len(town.CEN)*G);return np.where(f&(n[q]<48),p,q)
-_n=np.arange(len(town.CEN)*G);_room=(_n//G>=145)&(_n//G<len(town.C['cen']))
-LIM=np.where(_n%G<5,np.where(_room,48.,town.FAR+14.),np.where(_room,34.,99.)).astype(np.float32)              # from how far a piece is worth showing: shop windows let nothing through beyond 44 m
-PIECE=groups()
-def world():
-    """Every piece in every place: (tile or -1, part, group, x y z added)."""
-    n=np.bincount(PIECE,minlength=len(town.CEN)*G);inst=np.full((40*30,len(n)),-1,np.int32);L=[]
-    for (i,j),(k,s,lv,sh) in T.TILES.items():
-        for p in np.nonzero(n)[0]:
-            part=p//G;x,_,z=town.CEN[part]
-            if part>=len(town.C['cen']) or part==144 or town.intile(x,z)!=(k,s):continue
-            inst[i*30+j,p]=len(L);L.append((i*30+j,part,p%G,*town.shift((i,j))))
-    return inst,L
-class Tw(c.Structure):_fields_=[('nx',c.c_int),('nz',c.c_int),('x0',c.c_float),('z0',c.c_float),('strip',c.c_void_p),('shift',c.c_void_p),('owner',c.c_void_p),('piece',c.c_void_p),('N',c.c_void_p),('clear',c.c_void_p),('inst',c.c_void_p),('npiece',c.c_int),('lim',c.c_void_p)]
-K={}
-def setup():
-    here=os.path.dirname(os.path.abspath(__file__));so=os.path.join(tempfile.gettempdir(),f'sight_{os.getuid()}.so');subprocess.run(['gcc','-O3','-march=native','-ffast-math','-shared','-fPIC','-o',so,here+'/sight.c','-lm'],check=True);l=c.CDLL(so)
-    P=town.P0.astype(np.float32).copy(order='C');l.init(len(P),P.ctypes.data_as(c.c_void_p));inst,L=world();code=lambda k,s:town.code(k,s)
-    strip=np.full(1200,-1,np.int32);shift=np.zeros((1200,3),np.float32)
-    for (i,j),(k,s,lv,_) in T.TILES.items():strip[i*30+j]=code(k,s);shift[i*30+j]=town.shift((i,j))
-    own=np.array([-1 if i>=len(town.C['cen']) else code(*town.intile(x,z)) for i,(x,_,z) in enumerate(town.CEN)],np.int32)[town.PART]
-    m,t=town.C['s_mat'],town.C['s_tint'];clear=(((m==17)&(np.abs(t-[1,1,.9]).max(1)<.02))*2+(m==14)).astype(np.uint8);pc=PIECE.astype(np.int32);nn=N.copy(order='C');nn[TREE]=0
-    keep=[P,strip,shift,own,pc,nn,clear,inst];w=Tw(40,30,T.X0,T.Z0,*[a.ctypes.data for a in(strip,shift,own,pc,nn,clear,inst)],inst.shape[1],LIM.ctypes.data)
-    order=np.argsort(pc,kind='stable').astype(np.int32);first=np.searchsorted(pc[order],np.arange(inst.shape[1])).astype(np.int32);cnt=np.bincount(pc,minlength=inst.shape[1]).astype(np.int32)
-    A=np.array([(town.CEN[p][0]+dx,town.CEN[p][2]+dz,p*G+g,dx,dy,dz,145<=p<len(town.C['cen'])) for t,p,g,dx,dy,dz in L],float)
-    K.update(H=loose(),l=l,w=w,keep=keep,order=order,first=first,cnt=cnt,A=A,sq=((A[:,0]-T.X0)//16).astype(int)*120+((A[:,1]-T.Z0)//16).astype(int),L=L)
+    """Piece of every face, part of every piece and whether it is small things. Kept in work/parts.npz as long as the town stays the same."""
+    b=first();small=b%G>4;f=town.W/'parts.npz';here=os.path.dirname(os.path.abspath(__file__));key=hashlib.sha1(b''.join(np.ascontiguousarray(a).tobytes() for a in(town.P0,N,b,town.PART,town.CEN))+repr((sorted(T.TILES.items()),ENTITY,MOSTF,town.FAR,T.X0,T.Z0)).encode()+open(os.path.join(here,'sight.c'),'rb').read().split(b'// one cell')[0]+''.join(map(inspect.getsource,(look,fit,groups,first))).encode()).hexdigest()
+    if f.exists():
+        z=np.load(f)
+        if str(z['key'])==key:return z['piece'],z['own'],z['small']
+    if __name__!='__main__':subprocess.run([sys.executable,'-W','ignore',__file__,'pieces'],check=True,env={**os.environ,'OMP_NUM_THREADS':'1'});return groups()      # helpers cannot be started in the middle of an import
+    t0=time.time();lim=limit(np.repeat(ROOM,G),np.arange(len(town.CEN)*G)%G>4);K['rays']=rays(b,lim,np.zeros((1200,1),np.int32),len(N));o=OWNER[town.PART];K.update(strip=[np.nonzero(o==k)[0].astype(np.int32) for k in range(10)],mid=town.P0.mean(1)[:,[0,2]],lim=lim[b])
+    r=np.random.default_rng(3);C=cells();inside=[(i*4+a)*120+j*4+b_ for i,j in T.TILES for a in range(4) for b_ in range(4)];out=sorted(set(C)-set(inside));V=[(int(k),b_) for l,b_,n in((inside,0,420),(out,0,20),(inside,1,90),(inside,2,40),(C,3,15)) for k in r.choice(l,min(n,len(l)),False)]
+    print(f'  pieces: looking from {len(V)} places',flush=True)
+    S=share(look,[(v,) for v in V])
+    nf=len(N);col=np.concatenate([np.full(len(s),i) for i,s in enumerate(S)])*1200+np.concatenate(S)//nf;fa=np.concatenate(S)%nf;o=np.argsort(fa,kind='stable');fa,col=fa[o],col[o];piece=np.zeros(nf,int);own=[];sm=[];k=town.PART*2+small
+    J=[]
+    for q in np.split(np.argsort(k,kind='stable'),np.cumsum(np.bincount(k))[:-1]):
+        if not len(q):continue
+        a,e=np.searchsorted(fa,q),np.searchsorted(fa,q,'right');u,i=np.unique(np.concatenate([col[x:y] for x,y in zip(a,e)]),return_inverse=True);J.append((q,np.repeat(np.arange(len(q)),e-a),i.ravel(),max(len(u),1)))
+    J.sort(key=lambda q:-len(q[0]))
+    for (q,*_),g in zip(J,share(fit,J)):piece[q]=len(own)+g;n=g.max()+1;own+=[int(k[q[0]])//2]*n;sm+=[bool(k[q[0]]%2)]*n
+    own,sm=np.array(own),np.array(sm);K.clear();print(f'  pieces: {len(own)} in {time.time()-t0:.0f} s',flush=True);np.savez_compressed(f,key=key,piece=piece,own=own,small=sm);return piece,own,sm
 BANDS=((.25,4.6),(3.6,11.5),(10.,29.),(27.,97.));MOST=420;BUDGET=32000
-Q=np.load(town.W/'props.npz');NF=np.array([len(Q[t[1]+'_c'])+10 for t in town.THINGS])
 def level(cx,cz):
     t=T.TILES.get((int((cx-T.X0)//64),int((cz-T.Z0)//64)));return None if t is None else t[2]
+def cells():
+    s=set()
+    for i,j in T.TILES:
+        for a in range(-7,11):
+            for b in range(-7,11):
+                x,z=i*4+a,j*4+b
+                if 0<=x<160 and 0<=z<120:s.add(x*120+z)
+    return sorted(s)
+K={}
+PIECE,OWN,SMALL=groups();LIM=limit(ROOM[OWN],SMALL)
+def world():
+    """Every piece in every place: (tile or -1, piece, x y z added)."""
+    inst=np.full((40*30,len(OWN)),-1,np.int32);L=[]
+    for (i,j),(k,s,lv,sh) in T.TILES.items():
+        for p in np.nonzero((OWNER[OWN]==town.code(k,s))&(OWN!=144))[0].tolist():inst[i*30+j,p]=len(L);L.append((i*30+j,p,*town.shift((i,j))))
+    return inst,L
+def setup():
+    inst,L=world();l,w,keep=rays(PIECE,LIM,inst,len(L));pc=keep[4];order=np.argsort(pc,kind='stable').astype(np.int32);first=np.searchsorted(pc[order],np.arange(len(OWN))).astype(np.int32);cnt=np.bincount(pc,minlength=len(OWN)).astype(np.int32)
+    A=np.array([(town.CEN[OWN[p]][0]+dx,town.CEN[OWN[p]][2]+dz,p,dx,dy,dz,ROOM[OWN[p]]) for t,p,dx,dy,dz in L],float)
+    K.update(H=loose(),l=l,w=w,keep=keep,order=order,first=first,cnt=cnt,A=A,sq=((A[:,0]-T.X0)//16).astype(int)*120+((A[:,1]-T.Z0)//16).astype(int),L=L)
+Q=np.load(town.W/'props.npz');NF=np.array([len(Q[t[1]+'_c'])+10 for t in town.THINGS])
+PLAIN=[n for n in town.PN if n in {*town.CARS,*(t[1] for t in town.THINGS)} and len(Q[n+'_c'])-len(Q[n+'__c'])>=48]                    # things with a simpler model (p_ and _ behind the name) for 40 m and more
 def loose():
     """Loose things that stand in the town: number, box, how far they are shown."""
     o=[];n=len(town.C['cen']);LO=np.full((len(town.CEN),3),1e9);HI=-LO;np.minimum.at(LO,town.PART,town.P0.min(1));np.maximum.at(HI,town.PART,town.P0.max(1));LO,HI=LO[145:n],HI[145:n]
@@ -53,25 +121,17 @@ def one(a):
     if not len(C):return k,band,C,C
     lv=level(cx,cz)
     if lv is None:lv=float(T.height(cx,cz))
-    y0,y1=BANDS[band];p=A[C,2].astype(int);seen=np.zeros(len(A)+8,np.uint8);f0,fn,sh=K['first'][p],K['cnt'][p],A[C,3:6].astype(np.float32).copy(order='C');v=lambda x:x.ctypes.data_as(c.c_void_p)
+    y0,y1=BANDS[band];p=A[C,2].astype(int);seen=np.zeros(len(A)+8,np.uint8);f0,fn,sh=K['first'][p],K['cnt'][p],A[C,3:6].astype(np.float32).copy(order='C');v=v_
     H=K['H'];d=np.hypot((H[:,1]+H[:,4])/2-cx,(H[:,3]+H[:,6])/2-cz);h=np.nonzero(d<H[:,7]+10)[0];B=H[h,1:8].astype(np.float32).copy(order='C');sb=np.zeros(len(h)+1,np.uint8)
-    n=K['l'].cell(c.byref(K['w']),c.c_float(cx),c.c_float(cz),c.c_float(13.),c.c_float(lv+y0),c.c_float(lv+y1),200,300,len(C),v(C),v(f0),v(fn),v(sh),v(p.astype(np.int32)),v(K["order"]),600,c.c_float(town.FAR+14.),v(seen),k*4+band+1,len(h),v(B),v(sb))
+    n=K['l'].cell(c.byref(K['w']),c.c_float(cx),c.c_float(cz),c.c_float(13.),c.c_float(lv+y0),c.c_float(lv+y1),200,300,len(C),v(C),v(f0),v(fn),v(sh),v(K["order"]),600,c.c_float(town.FAR+14.),v(seen),k*4+band+1,len(h),v(B),v(sb))
     big=H[h,7]>60;h=h[(sb[:len(h)]>0)|big&(d[h]<40)];h=h[np.argsort(d[h]*np.where(H[h,7]>60,.2,1.))][:MOST];h=h[np.cumsum(NF[H[h,0].astype(int)])<BUDGET];C=C[seen[C]>0] if n else C;C=C[np.argsort(np.hypot(A[C,0]-cx,A[C,1]-cz),kind='stable')];return k,band,C,H[h,0].astype(np.int32)   # near ones first: they hide the others
 def apart(k,s,h):
     """What one sees from a square, in two lists: what the light picture (/trigger lite) shows as well, and the rest. There the far town begins at town.NEARBY, and small things are shown only from close by."""
-    global SMALL
+    global NEARS
     i,j=divmod(k,120);cx,cz=T.X0+16*i+8,T.Z0+16*j+8
-    if SMALL is None:_,L=world();SMALL=np.array([(town.CEN[p][0]+dx,town.CEN[p][2]+dz,g>=5) for t,p,g,dx,dy,dz in L]),{int(q[0]):((q[1]+q[4])/2,(q[3]+q[6])/2,q[7]>60 and q[7]<town.FAR+4 and town.THINGS[int(q[0])][1] in town.CARS) for q in loose()}
-    A,H=SMALL;d=np.hypot(A[s,0]-cx,A[s,1]-cz);a=d<=np.where(A[s,2]>0,24.,town.NEARBY+15.);b=np.array([np.hypot(H[q][0]-cx,H[q][1]-cz)<=(town.NEARBY if H[q][2] else 30.) for q in h.tolist()],bool);return [*s[a],*(h[b]+100000)],[*s[~a],*(h[~b]+100000)]
-SMALL=None
-def cells():
-    s=set()
-    for i,j in T.TILES:
-        for a in range(-7,11):
-            for b in range(-7,11):
-                x,z=i*4+a,j*4+b
-                if 0<=x<160 and 0<=z<120:s.add(x*120+z)
-    return sorted(s)
+    if NEARS is None:_,L=world();NEARS=np.array([(town.CEN[OWN[p]][0]+dx,town.CEN[OWN[p]][2]+dz,SMALL[p]) for t,p,dx,dy,dz in L]),{int(q[0]):((q[1]+q[4])/2,(q[3]+q[6])/2,q[7]>60 and q[7]<town.FAR+4 and town.THINGS[int(q[0])][1] in town.CARS) for q in loose()}
+    A,H=NEARS;d=np.hypot(A[s,0]-cx,A[s,1]-cz);a=d<=np.where(A[s,2]>0,24.,town.NEARBY+15.);e=np.array([np.hypot(H[q][0]-cx,H[q][1]-cz) for q in h.tolist()]);b=e<=np.array([town.NEARBY if H[q][2] else 30. for q in h.tolist()]);h=h+np.where(e>AFAR+11.4,200000,100000);return [*s[a],*h[b]],[*s[~a],*h[~b]]
+NEARS=None;AFAR=40.                                                         # from here on things have their simpler model (PLAIN); 11.4: from the middle of a square to its corner
 R1,R2=[np.random.default_rng(k).integers(1,2**63,40,dtype=np.uint64)|np.uint64(1) for k in(1,2)]
 def mix(*v):
     """One 64-bit number for every row of whole numbers."""
@@ -85,9 +145,9 @@ REACH=11                                                                        
 def state(J):
     """Numbers that stay the same as long as nothing changes: of every piece in its place, of every loose thing and of everything that matters to each view."""
     bits=lambda a:np.ascontiguousarray(a,np.float32).reshape(len(a),-1).view(np.int32)
-    P=town.P0;m,t=town.C['s_mat'],town.C['s_tint'];clear=((m==17)&(np.abs(t-[1,1,.9]).max(1)<.02))*2+(m==14);f=mix(*bits(P).T,*bits(np.where(TREE[:,None],0,N)).T,clear);n=len(town.CEN)*G;w=np.zeros(n,np.uint64);np.add.at(w,PIECE,f)
-    lo=np.full((n,3),1e9);hi=-lo;np.minimum.at(lo,PIECE,P.min(1));np.maximum.at(hi,PIECE,P.max(1));_,L=world();A=np.array([(t_,p*G+g,x,y,z) for t_,p,g,x,y,z in L],float);p=A[:,1].astype(int);sh=np.round(A[:,2:]*1000)
-    a=names(mix(w[p].view(np.int64),A[:,0],*sh.T,LIM[p]*100,np.round(town.CEN[p//G]*1000)[:,0],np.round(town.CEN[p//G]*1000)[:,2]));H=loose();kind=np.array([x[1] for x in town.THINGS]);_,kn=np.unique(kind,return_inverse=True);kn=np.array([int(hashlib.sha1(x.encode()).hexdigest()[:12],16) for x in np.unique(kind)])[kn.ravel()]
+    P=town.P0;m,t=town.C['s_mat'],town.C['s_tint'];clear=((m==17)&(np.abs(t-[1,1,.9]).max(1)<.02))*2+(m==14);f=mix(*bits(P).T,*bits(np.where(TREE[:,None],0,N)).T,clear);n=len(OWN);w=np.zeros(n,np.uint64);np.add.at(w,PIECE,f)
+    lo=np.full((n,3),1e9);hi=-lo;np.minimum.at(lo,PIECE,P.min(1));np.maximum.at(hi,PIECE,P.max(1));_,L=world();A=np.array(L,float);p=A[:,1].astype(int);sh=np.round(A[:,2:]*1000)
+    a=names(mix(w[p].view(np.int64),A[:,0],*sh.T,LIM[p]*100,np.round(town.CEN[OWN[p]]*1000)[:,0],np.round(town.CEN[OWN[p]]*1000)[:,2]));H=loose();kind=np.array([x[1] for x in town.THINGS]);_,kn=np.unique(kind,return_inverse=True);kn=np.array([int(hashlib.sha1(x.encode()).hexdigest()[:12],16) for x in np.unique(kind)])[kn.ravel()]
     b=np.zeros(len(town.THINGS),np.uint64);q=H[:,0].astype(int);b[q]=mix(kn[q],NF[q],*np.round(H[:,1:]*1000).T);b[q]=names(b[q]);sq=np.zeros((160,120),np.uint64)
     def spread(h,x0,z0,x1,z1):
         c=[np.clip(np.floor((v-o)/16).astype(int),0,k) for v,o,k in((x0,T.X0,159),(z0,T.Z0,119),(x1,T.X0,159),(z1,T.Z0,119))]
@@ -98,7 +158,7 @@ def state(J):
         for j in range(-REACH,REACH+1):
             if i*i+j*j<=REACH*REACH:c+=big[REACH+i:REACH+i+160,REACH+j:REACH+j+120]
     k=np.array([k for k,_ in J]);x,z=T.X0+16*(k//120)+8,T.Z0+16*(k%120)+8;lv=np.array([float(T.height(u,v)) if level(u,v) is None else level(u,v) for u,v in zip(x.tolist(),z.tolist())])
-    here=os.path.dirname(os.path.abspath(__file__));rule=int(hashlib.sha1(open(os.path.join(here,'sight.c'),'rb').read()+''.join(map(inspect.getsource,(one,setup,loose))).encode()+repr((BANDS,MOST,BUDGET,town.FAR,T.X0,T.Z0)).encode()).hexdigest()[:12],16)
+    here=os.path.dirname(os.path.abspath(__file__));rule=int(hashlib.sha1(open(os.path.join(here,'sight.c'),'rb').read()+''.join(map(inspect.getsource,(one,setup,rays,loose))).encode()+repr((BANDS,MOST,BUDGET,town.FAR,T.X0,T.Z0)).encode()).hexdigest()[:12],16)
     return a,b,mix(c[k//120,k%120].view(np.int64),k,[b_ for _,b_ in J],np.round(lv*1000),np.full(len(k),rule))
 def lists():
     """{(square, band): (pieces, loose things)}. Kept in work/sight.npz; only views with something new round them are worked out again (all of them: about four minutes)."""
@@ -119,8 +179,7 @@ def lists():
     o={q:o[q] if q in o else keep[(*q,n)] for q,n in zip(J,now.tolist())}
     if todo or len(keep)!=len(J):np.savez_compressed(f,now=now,a=a,b=b,k=np.array([(*q,len(s),len(h)) for q,(s,h) in o.items()]),s=np.concatenate([s for s,_ in o.values()]),h=np.concatenate([h for _,h in o.values()]))
     return o
-if __name__=='__main__':
-    import sys
+if __name__=='__main__' and 'pieces' not in sys.argv:
     if 'try' in sys.argv:
         setup();A=K['A'];cnt=K['cnt'][A[:,2].astype(int)]
         for x,z in((-60,-7),(16,6),(27,-15),(0,41),(-60,41)):
