@@ -625,8 +625,8 @@ def functions(fn,word):
     fn('heli/hurt',calc('s.ne-=dmg;alarm=max(alarm,16)'),crime(4,225,True),there('sheet'),when('s.ne<=0',calc('s.nt=0'),crime(68,225,True),there('fire'),there('blow',.7)))
     # shot down: it spins, trails smoke and bursts where it comes down
     # two blades beat ten times a second, over the rush of the air
-    fn('heli/sound',calc('t=now%2;q=now%22'),when('t==0 and d<2400000',calc('t=now%4'),when('t==0',there('rotor',.8,.92)),when('t==2',there('rotor'))),when('q==0 and d<1900000',there('wash')))
-    fn('heli/falls',calc('s.nt+=1;s.na=max(s.na-95,-5200);s.nu=s.nu*985//1000;s.nb=s.nb*985//1000;s.nx+=s.nu;s.ny+=s.na;s.nz+=s.nb;s.nh+=min(s.nt*34,1500);t=min(s.nt*40,1700);s.nw=(s.nw+4100)%36000'),'function ultra:car/put',g('r','@s u.nw',.01,'double'),'function ultra:heli/spin with storage ultra:g',calc('t=now%5'),when('t==0',calc('fxk=8;sx=s.nx;sy=s.ny+16000;sz=s.nz'),'function ultra:spark',there('rotor',1.,.7),there('wash',1.,1.3)),
+    fn('heli/sound',when('d>2600000','return 0'),calc('t=now%4'),*[when(f't=={k}',*[there(n,v,p) for n in('rotor','slap','whip')]) for k,v,p in((0,1.,1.),(2,.84,1.02))],calc('t=now%6'),when('t==0 and d<1500000',there('flutter')))
+    fn('heli/falls',calc('s.nt+=1;s.na=max(s.na-95,-5200);s.nu=s.nu*985//1000;s.nb=s.nb*985//1000;s.nx+=s.nu;s.ny+=s.na;s.nz+=s.nb;s.nh+=min(s.nt*34,1500);t=min(s.nt*40,1700);s.nw=(s.nw+4100)%36000'),'function ultra:car/put',g('r','@s u.nw',.01,'double'),'function ultra:heli/spin with storage ultra:g',calc('t=now%5'),when('t==0',calc('fxk=8;sx=s.nx;sy=s.ny+16000;sz=s.nz'),'function ultra:spark',there('rotor'),there('slap'),there('crumple',.5)),
        calc('gx=s.nx;gz=s.nz;gy=s.ny'),'function ultra:ground',calc('t=max(gl,-90000)+9000'),'execute if score @s u.ny > #t v run return 0',calc('bmt=0;sx=s.nx;sy=s.ny;sz=s.nz'),'function ultra:boom','function ultra:heli/gone')
     fn('heli/spin','$execute on passengers run rotate @s $(r) 0')
     fn('heli/gone','execute on passengers run kill @s','kill @s')
