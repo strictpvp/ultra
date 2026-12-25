@@ -1,5 +1,6 @@
 #version 330
 #extension GL_ARB_separate_shader_objects : require
+#define SKYFLAT
 #include <ultra:post.glsl>
 #include <ultra:tiles_post.glsl>
 #include <ultra:city.glsl>
@@ -23,6 +24,7 @@ layout(location=12) flat in vec4 kinds;
 layout(location=13) flat in vec4 port;
 layout(location=14) flat in vec4 aside;
 layout(location=17) flat in vec4 uDay0;layout(location=18) flat in vec4 uDay1;layout(location=19) flat in vec4 uDay2;layout(location=20) flat in vec2 uDay3;      // the hour, worked out once for all pixels
+layout(location=23) flat in vec3 uSky[4];
 layout(location=0) out vec4 fragColor;
 ivec2 org;
 #include <ultra:props.glsl>
@@ -170,11 +172,11 @@ bool holed(vec3 p){
 void main(){
     vec2 texCoord=gl_FragCoord.xy/ScreenSize;org=ivec2(0);
     ivec2 px=ivec2(gl_FragCoord.xy);if(eye.w<.5){fragColor=vec4(texelFetch(InSampler,px,0).rgb,0.);return;}
-    SUN=uDay0.xyz;DAY=uDay0.w;SUN_COL=uDay1.xyz;DUSK=uDay1.w;SKYLIT=uDay2.xyz;DISC=vec3(uDay2.w,uDay3);
+    SUN=uDay0.xyz;DAY=uDay0.w;SUN_COL=uDay1.xyz;DUSK=uDay1.w;SKYLIT=uDay2.xyz;DISC=vec3(uDay2.w,uDay3);SKY_=uSky;
     if(px.y<DATA.y){fragColor=vec4(0.,0.,0.,1.);return;}   // hidden numbers
     if(min(px.y,int(ScreenSize.y)-1-px.y)<DATA.y*3)for(int b=1;b<8;b++){ivec2 q=px-blockAt(b,ScreenSize);if(q.x>=0&&q.y>=0&&q.x<448&&q.y<DATA.y&&blockThere(InSampler,b,ScreenSize)){fragColor=vec4(0.,0.,0.,1.);return;}}
     // The loose things come first: their loop needs many registers, so nothing else is kept through it.
-    float depth=texelFetch(DepthSampler,px,0).r;vec2 pr=vec2(1.);
+    float depth=texelFetch(DepthSampler,px,0).r;vec2 pr=vec2(1.);bool broken=depth>1e-7&&texelFetch(InSampler,px,0).a<.036&&holed(at(texCoord,depth)+misc.xyz);
 #ifndef LITE                 // the light picture has them in the rays to the sun already, see sun.fsh
     if(depth>1e-7&&texelFetch(BodySampler,px,0).a<=.5){float a=texelFetch(InSampler,px,0).a;pr=propShade(at(texCoord,depth)+misc.xyz,gridMid(feet.xyz+misc.xyz),a<.995&&a>=.036&&lum(SUN_COL)>.002&&kinds.w<.5);}
 #endif
@@ -187,13 +189,13 @@ void main(){
         if(pane&&s>.02){ivec2 q=clamp(px,ivec2(2),ivec2(ScreenSize)-3);vec3 u=at((vec2(q+ivec2(2,0))+.5)/ScreenSize,texelFetch(DepthSampler,q+ivec2(2,0),0).r)-at((vec2(q-ivec2(2,0))+.5)/ScreenSize,texelFetch(DepthSampler,q-ivec2(2,0),0).r),v=at((vec2(q+ivec2(0,2))+.5)/ScreenSize,texelFetch(DepthSampler,q+ivec2(0,2),0).r)-at((vec2(q-ivec2(0,2))+.5)/ScreenSize,texelFetch(DepthSampler,q-ivec2(0,2),0).r),n=cross(u,v);float l=length(n);if(l>1e-12){n/=l;if(dot(n,d)>0.)n=-n;col+=SUN_COL*min(ggx(n,-d,SUN,.10)*.8,6.)*s;}}      // the sun in a pane
 #endif
     }
-    if(!far){float h=1.-exp(-max(dist-14.,0.)*.00105);vec3 fd=normalize(vec3(d.x,max(d.y,.02),d.z));col=mix(col,skyBase(fd)*.92,h);}
+    if(!far&&dist>14.){float h=1.-exp(-(dist-14.)*.00105);vec3 fd=normalize(vec3(d.x,max(d.y,.02),d.z));col=mix(col,skyBase(fd)*.92,h);}
 #ifdef BUSY
     bangs(col,d,dist,px);
 #endif
     if(b.a<.5&&b.b<.995){                       // through the sight of the long gun: coated glass, darker to the rim, and the red dot
         float w=min((1.-b.b)/.6,1.);col=col*mix(vec3(1.),vec3(.74,.93,.90),w)*(1.-.35*smoothstep(.5,1.,w))+skyBase(normalize(vec3(-d.x,.45,-d.z)))*vec3(.030,.018,.045)*(.6+w);if(b.b<.26)col=mix(col,vec3(3.4,.10,.05),1.-b.b/.25);
     }
-    if(pane&&holed(p+misc.xyz))keep=12./255.;
+    if(broken)keep=12./255.;
     if(b.a>.5)keep=1.;fragColor=vec4(enc(col),keep);
 }

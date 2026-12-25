@@ -102,17 +102,6 @@ vec4 ultraColour(){
     }
 #endif
     if(kind==2&&(uCut.x<mix(uSide.y,uSide.x,uCut.y)-.0005||uCut.x>mix(uSide.w,uSide.z,uCut.y)+.0005))discard;
-#ifdef GLINT
-    if(uMore.z>15&&m<17&&m!=13){                // the light picture: only paint and light, no gloss and no mirrors
-        vec3 c=paint(m,uUv.xy,o),n=normalize(uNormal),l;float s;
-        if(m==14){if(c.b<(kind==4?.42:.5))discard;c.b=c.r*.42;if(dot(n,uPos-uData.xyz)>0.)n=-n;}
-        c=lin(c)*uTint.rgb;s=max(dot(n,SUN),0.);
-        if(kind==4||cls>=2){l=SKYLIT*(m==14?.62:mix(n.y>0.?1.:.42,.72,1.-abs(n.y)));if(m==14)s=.30+.6*s;}
-        else if(uCut.x<=.5){vec2 t=uUv.zw*1024.;float h=texelFetch(Sampler0,o+LSKY+ivec2(clamp(t,vec2(0.),vec2(1023.))),0)[page];l=indoor(vec4(dec(bil(o+LIND[page],ivec2(1024),t,false)),h))*mix(.94,1.,clamp(n.y*.5+.5,0.,1.));s*=smoothstep(.004,.03,h);}
-        else{l=indoor(uProbe)*mix(n.y>0.?1.:.5,.8,1.-abs(n.y));if(m==14)s=s*.65+.35;s*=smoothstep(.004,.03,uProbe.a);}
-        l*=c;c=l+c*s*SUN_COL;return vec4(enc(c),clamp(lum(l)/max(lum(c),1e-4),.05,1.));
-    }
-#endif
     vec3 base;bool people=kind==6,open_=kind==4||kind==1&&cls>=2;
     if(people&&m>=20){vec4 k=texelFetch(Sampler0,o+slot(21+(m-20)/32)+ivec2(clamp(uUv.xy,0.,63.99))+ivec2((m-20)%8,(m-20)%32/8)*64,0);if(distance(k.rgb,vec3(1.,0.,1.))<.02)discard;base=lin(k.rgb);}
     else if(m<17){base=paint(m,uUv.xy,o);if(m==14){if(base.b<(kind==4?.42:.5))discard;base.b=base.r*.42;}base=lin(base);}
@@ -160,6 +149,7 @@ vec4 ultraColour(){
     if(m==18){return result(uTint.rgb*3.4,1.);}
     sun*=smoothstep(.004,.03,share);                  // where nothing of the sky is seen neither sun nor moon colours the walls
     if(uMore.z==0)sun*=smoothstep(.12,.45,share);      // ordinary view: no rays, so rooms are kept dark this way
+    if(TOWN&&uMore.z>15&&m<17&&m!=13){vec3 l=base*ind,c=l+base*sun*SUN_COL;return vec4(enc(c),clamp(lum(l)/max(lum(c),1e-4),.05,1.));}      // the light picture: only paint and light, no gloss and no mirrors. So late because every place that paints a second time costs the 16 pixels at a time
     vec3 amb=base*ind,dir=base*sun*SUN_COL,mirror=vec3(0.),v=-d;float lightness=clamp(lum(ind)*2.6,0.,1.);int lv=0;
     if(tower){
         vec2 w=vec2(dot(uPos,normalize(cross(vec3(0.,1.,0.),n+1e-4))),uPos.y)/vec2(2.6,3.0),f=abs(fract(w)-.5);vec2 id=floor(w);float e=max(fwidth(w.x),fwidth(w.y)),g=abs(n.y)>.5||m==10?0.:smoothstep(.34+e,.34-e,max(f.x,f.y*1.12))*(m==3?step(.5,fract(id.x*.5+.25)):1.);

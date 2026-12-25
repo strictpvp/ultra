@@ -10,7 +10,9 @@ uniform sampler2D GridSampler;
 uniform sampler2D VolSampler;
 uniform sampler2D ProbeSampler;
 uniform sampler2D HitSampler;
+#ifndef LITE
 uniform sampler2D FormSampler;
+#endif
 layout(location=1) flat in mat4 inv;
 layout(location=5) flat in vec4 feet;
 layout(location=6) flat in vec4 eye;
@@ -26,6 +28,15 @@ ivec2 skinHere(ivec2 t){return blockAt(OTHER,ScreenSize)+skinOther(t);}
 ivec2 skinHere(ivec2 t){return skinAt(t);}
 #endif
 #include <ultra:props.glsl>
+#ifdef LITE                                    // the light picture has no pass for the shape (form.fsh): only the way the surface faces is needed
+bool slim;
+#include <ultra:body.glsl>
+vec3 toBody(vec3 v){float c=cos(feet.w),s=sin(feet.w);return vec3(v.x*c+v.z*s,v.y,-v.x*s+v.z*c);}
+vec3 facing(int i,vec3 hp){                    // hp: the place from the feet in the frame of the body, skin pixels
+    slim=(int(misc.w+.5)&1)>0;vec3 n=vec3(0.);load(i);vec4 Q=back(i);vec3 q=qrot(Q,hp-bA[i].xyz);for(int k=min(int(eye.w),0);k<4;k++){vec3 e=.06*(vec3((k+3>>1)&1,k>>1&1,k&1)*2.-1.);n+=e*near(q+e);}
+    n=qrot(vec4(-Q.xyz,Q.w),normalize(n));float c=cos(feet.w),s=sin(feet.w);return vec3(n.x*c-n.z*s,n.y,n.x*s+n.z*c);
+}
+#endif
 float sunHere(vec3 p){                      // p from the feet, metres
     vec3 X=normalize(vec3(SUN.z,0.,-SUN.x)),Y=cross(X,SUN);p-=heart.xyz;vec2 g=clamp(vec2(dot(p,X),dot(p,Y))/.3+vec2(1.5,3.5),vec2(0.),vec2(2.999,6.999)),f=fract(g);ivec2 i=ivec2(g);f=smoothstep(0.,1.,f);
     vec2 r;for(int k=0;k<2;k++){int y=i.y+k;uint u=y<4?sunA[y]:sunB[y-4];vec4 v=vec4(u&255u,u>>8&255u,u>>16&255u,u>>24)/255.;r[k]=mix(v[i.x],v[i.x+1],f.x);}return mix(r.x,r.y,f.y);
@@ -33,7 +44,12 @@ float sunHere(vec3 p){                      // p from the feet, metres
 vec3 at(vec2 uv,float d){vec4 p=inv*vec4(uv*2.-1.,d,1.);return p.xyz/p.w;}
 void main(){
     ivec2 px=ivec2(gl_FragCoord.xy),uv;float t;int i;if(!hitOpen(texelFetch(HitSampler,px,0),t,i,uv))discard;
-    daylight();vec3 d=normalize(at(gl_FragCoord.xy/ScreenSize,.5)-eye.xyz),rel=eye.xyz+d*t*PX,world=misc.xyz+rel,v=-d;vec4 f=texelFetch(FormSampler,px,0);vec3 N=unoct(f.xy);float ao=f.z;
+    daylight();vec3 d=normalize(at(gl_FragCoord.xy/ScreenSize,.5)-eye.xyz),rel=eye.xyz+d*t*PX,world=misc.xyz+rel,v=-d;
+#ifdef LITE
+    vec3 N=facing(i,toBody(rel-feet.xyz)/PX);vec4 f=vec4(1.);float ao=1.;
+#else
+    vec4 f=texelFetch(FormSampler,px,0);vec3 N=unoct(f.xy);float ao=f.z;
+#endif
     vec3 a=lin(texelFetch(InSampler,skinHere(uv),0).rgb),L=indoor(probe(world+N*.18));float nl=max(dot(N,SUN),0.),s=0.;vec2 pr=vec2(1.);
 #if !defined(OTHER) && !defined(LITE)
     pr=propShade(world+N*.04,gridMid(feet.xyz+misc.xyz),nl>0.);
