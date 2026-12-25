@@ -35,7 +35,7 @@ vec3 paint(int m,vec2 uv,ivec2 o){
         vec2 t=uv*128.;float l=clamp(level(t),0.,4.);int i=int(l);float f=l-float(i);
         vec3 a=sign_(i,t,o);return f<.05?a:mix(a,sign_(min(i+1,4),t,o),f);
     }
-    vec2 t=vec2(uv.x,-uv.y)/SIZE[m]*512.;float l=clamp(level(t),0.,7.);int i=int(l);float f=clamp((l-float(i)-.40)*5.,0.,1.);ivec2 c=ivec2(m%4,m/4);
+    vec2 t=vec2(uv.x,-uv.y)/SIZE[m]*512.;float l=clamp(level(t),0.,7.);int i=int(l);float f=clamp((l-float(i)-.40)*5.,0.,1.);if(uMore.z>15)f=round(f);ivec2 c=ivec2(m%4,m/4);
     if(f>=1.){i=min(i+1,7);f=0.;}                // only the smaller copy counts
     int s=512>>i;vec3 a=bil(o+MIP[i]+c*s,ivec2(s),t/exp2(float(i)),true);if(f<=0.)return a;
     int j=min(i+1,7);s=512>>j;vec3 b=bil(o+MIP[j]+c*s,ivec2(s),t/exp2(float(j)),true);return mix(a,b,f);
@@ -102,6 +102,17 @@ vec4 ultraColour(){
     }
 #endif
     if(kind==2&&(uCut.x<mix(uSide.y,uSide.x,uCut.y)-.0005||uCut.x>mix(uSide.w,uSide.z,uCut.y)+.0005))discard;
+#ifdef GLINT
+    if(uMore.z>15&&m<17&&m!=13){                // the light picture: only paint and light, no gloss and no mirrors
+        vec3 c=paint(m,uUv.xy,o),n=normalize(uNormal),l;float s;
+        if(m==14){if(c.b<(kind==4?.42:.5))discard;c.b=c.r*.42;if(dot(n,uPos-uData.xyz)>0.)n=-n;}
+        c=lin(c)*uTint.rgb;s=max(dot(n,SUN),0.);
+        if(kind==4||cls>=2){l=SKYLIT*(m==14?.62:mix(n.y>0.?1.:.42,.72,1.-abs(n.y)));if(m==14)s=.30+.6*s;}
+        else if(uCut.x<=.5){vec2 t=uUv.zw*1024.;float h=texelFetch(Sampler0,o+LSKY+ivec2(clamp(t,vec2(0.),vec2(1023.))),0)[page];l=indoor(vec4(dec(bil(o+LIND[page],ivec2(1024),t,false)),h))*mix(.94,1.,clamp(n.y*.5+.5,0.,1.));s*=smoothstep(.004,.03,h);}
+        else{l=indoor(uProbe)*mix(n.y>0.?1.:.5,.8,1.-abs(n.y));if(m==14)s=s*.65+.35;s*=smoothstep(.004,.03,uProbe.a);}
+        l*=c;c=l+c*s*SUN_COL;return vec4(enc(c),clamp(lum(l)/max(lum(c),1e-4),.05,1.));
+    }
+#endif
     vec3 base;bool people=kind==6,open_=kind==4||kind==1&&cls>=2;
     if(people&&m>=20){vec4 k=texelFetch(Sampler0,o+slot(21+(m-20)/32)+ivec2(clamp(uUv.xy,0.,63.99))+ivec2((m-20)%8,(m-20)%32/8)*64,0);if(distance(k.rgb,vec3(1.,0.,1.))<.02)discard;base=lin(k.rgb);}
     else if(m<17){base=paint(m,uUv.xy,o);if(m==14){if(base.b<(kind==4?.42:.5))discard;base.b=base.r*.42;}base=lin(base);}
@@ -140,7 +151,7 @@ vec4 ultraColour(){
         float nl=max(dot(n,SUN),0.);sun=vec3(m==14?.30+.6*nl:m==21?nl*(.86+.20*uUv.y)+.10*uUv.y:nl);ind=SKYLIT*(m==14?.62:mix(n.y>0.?1.:.42,.72,1.-abs(n.y)));
         if(kind==1&&cls==2)ind*=mix(.62,1.,clamp(uNormal.y*.5+.75,0.,1.));
     }else if(kind==1){
-        if(uCut.x<=.5){vec2 t=uUv.zw*1024.;share=bil(o+LSKY,ivec2(1024),t,false)[page];ind=indoor(vec4(dec(bil(o+LIND[page],ivec2(1024),t,false)),share))*mix(.94,1.,clamp(n.y*.5+.5,0.,1.));sun=vec3(max(dot(n,SUN),0.));}
+        if(uCut.x<=.5){vec2 t=uUv.zw*1024.;share=uMore.z>15?texelFetch(Sampler0,o+LSKY+ivec2(clamp(t,vec2(0.),vec2(1023.))),0)[page]:bil(o+LSKY,ivec2(1024),t,false)[page];ind=indoor(vec4(dec(bil(o+LIND[page],ivec2(1024),t,false)),share))*mix(.94,1.,clamp(n.y*.5+.5,0.,1.));sun=vec3(max(dot(n,SUN),0.));}
         else{share=uProbe.a;ind=indoor(uProbe)*mix(n.y>0.?1.:.5,.8,1.-abs(n.y));sun=vec3(max(dot(n,SUN),0.));if(m==14)sun=sun*.65+.35;}
     }else{
         share=uProbe.a;sun=vec3(max(dot(n,SUN),0.));float ao=people?uCut.z:uCut.z*uCut.z;ind=indoor(uProbe)*mix(n.y>0.?1.:.42,.78,1.-abs(n.y))*mix(.3,1.,ao);
@@ -155,7 +166,7 @@ vec4 ultraColour(){
         float rail=smoothstep(.06+e,.06,abs(fract(w.y)-.20))*step(.01,g);base=mix(base*.62,vec3(.45),rail*.5);g*=1.-rail;
         amb=mix(base*(ambient(n)+max(dot(n,SUN),0.)*SUN_COL),vec3(.045,.054,.0675)+step(mix(.55,.92,DAY),h21(id))*vec3(.6,.42,.22)*mix(1.6,.6,DAY),g);mirror=vec3(.33*g);dir=vec3(0.);
     }else if(m==17){
-        bool shop=uTint.r>.9&&uTint.b<.95,room=uTint.r>.9&&abs(n.y)<.05;vec3 in_=room?inside(uPos,n,d):vec3(.018,.02,.024);float fr=.05+.95*p5(1.-max(dot(n,v),0.));      // the room first, while little else is kept
+        bool shop=uTint.r>.9&&uTint.b<.95,room=uTint.r>.9&&abs(n.y)<.05&&uMore.z<16;vec3 in_=room?inside(uPos,n,d):vec3(.018,.02,.024);float fr=.05+.95*p5(1.-max(dot(n,v),0.));      // the room first, while little else is kept
         ivec2 q=ivec2(gl_FragCoord.xy);float T=kind==2?.74:shop?.86*(1.-smoothstep(36.,43.,dist)):0.;T*=1.-fr*.75;lv=int(T*8.+.5);bool post=uMore.z>0;
         if(lv>0&&((q.x+q.y)&1)==1&&(post||lv>2))discard;                  // the other half of the pixels shows what is behind; pane.fsh puts them together
         T=float(lv)/8.;
@@ -164,9 +175,9 @@ vec4 ultraColour(){
         float rough=ROUGH[min(m,16)],fr=.04+.55*(1.-rough)*p5(1.-max(dot(n,v),0.));bool car=kind==2&&uTint.a>.5&&m==0;if(car)rough=.30;if(rim>0.)rough=mix(.8,.28,rim);
         vec3 f0=METAL[min(m,16)]>0?base*.35:vec3(1.);
         mirror=(f0*(1.-rough)*(METAL[min(m,16)]>0?.6:fr*1.6)+base*rim*.55)*lightness;
-        dir+=SUN_COL*ggx(n,v,SUN,max(rough,n.y>.9&&!car?.46:.2))*.9;
+        if(uMore.z<16||car)dir+=SUN_COL*ggx(n,v,SUN,max(rough,n.y>.9&&!car?.46:.2))*.9;
     }else dir+=SUN_COL*ggx(n,v,SUN,.6)*.5;
-    if(!people)amb+=around(reflect(d,n))*mirror;
+    if(!people){if(uMore.z<16)amb+=around(reflect(d,n))*mirror;else amb+=SKYLIT*mirror;}      // more than 15: the light picture
     if(lv>0&&uMore.z>0)return vec4(enc(amb+dir),float(lv)/255.);
     vec3 c=amb+dir;
     if(uMore.z==0){float h=1.-exp(-max(dist-6.,0.)*.0016);c=mix(c,skyBase(vec3(d.x,max(d.y,.02),d.z))*.92,h);}

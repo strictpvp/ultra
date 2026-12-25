@@ -5,11 +5,11 @@ import numpy as np,cairo
 import guns,town
 T=town.T;W=Path(__file__).parent/'city/work';FONT='Noto Sans CJK KR'
 PROMPT=['우클릭으로 앉기','우클릭으로 음료 뽑기','우클릭으로 계산대 열기','우클릭으로 차에 타기','우클릭으로 오토바이 타기','우클릭으로 내리기','이동키를 누르면 일어나기','Q를 눌러 재장전','우클릭으로 물건 집기','음료를 마셔서 체력을 회복했습니다','병원에서 깨어났습니다','우클릭으로 보트 타기','우클릭으로 자전거 타기','우클릭으로 킥보드 타기','그림자를 껐습니다','그림자를 켰습니다','우클릭으로 옆자리에 타기','우클릭으로 뒤에 타기',
-    '무적을 껐습니다','무적을 켰습니다','이제 별이 생기지 않습니다','이제 별이 다시 생깁니다','별을 모두 지웠습니다','날기를 껐습니다','날기를 켰습니다: Space 위로, Shift 아래로','체력을 모두 채웠습니다']
+    '무적을 껐습니다','무적을 켰습니다','이제 별이 생기지 않습니다','이제 별이 다시 생깁니다','별을 모두 지웠습니다','날기를 껐습니다','날기를 켰습니다: Space 위로, Shift 아래로','체력을 모두 채웠습니다','가벼운 화면을 켰습니다','원래 화면으로 돌아왔습니다']
 HELP=[('걷기',[('W A S D','이동'),('Ctrl','달리기'),('Space','점프, 턱 짚고 오르기'),('Shift','웅크리기, 달리는 중에는 구르기'),('F','1인칭과 3인칭 전환')]),
       ('싸움',[('1 2 3','주 무기, 보조 무기, 맨손'),('좌클릭','발사, 주먹질'),('우클릭','조준, 타기, 앉기, 물건 쓰기'),('Q','재장전')]),
       ('탈것',[('W A S D','가속, 후진, 방향'),('Space','브레이크'),('Shift','내리기 (우클릭도 가능)'),('우클릭','친구가 운전하는 차에 같이 타기')]),
-      ('명령어: 채팅에 /trigger 다음에',[(('god','무적'),('fly','날기')),(('heal','체력 채우기'),('weapon','무기 바꾸기')),(('wanted','별 켜고 끄기'),('clear','별 지우기')),(('shadow','그림자'),)])]
+      ('명령어: 채팅에 /trigger 다음에',[(('god','무적'),('fly','날기')),(('heal','체력 채우기'),('weapon','무기 바꾸기')),(('wanted','별 켜고 끄기'),('clear','별 지우기')),(('shadow','그림자'),('lite','렉 걸리면: 가벼운 화면'))])]
 def controls():
     """The controls, 860 x 984, twice as large as on a 1080p screen, in the two other channels of the same picture: white writing in the first, keys in the second with their letters cut out, what has the accent colour in both."""
     S=[cairo.ImageSurface(cairo.FORMAT_A8,1024,1024) for _ in 'ab'];C=[cairo.Context(s) for s in S]

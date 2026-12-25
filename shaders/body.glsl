@@ -57,12 +57,17 @@ float body(vec3 p,float lim){               // nearest piece; far pieces are ski
     }
     return d;
 }
+#ifdef LITE
+const int SOFT=5;
+#else
+const int SOFT=9;
+#endif
 float bodySoft(vec3 p,vec3 l,float k){      // light that gets past the body, p in pixels
     float r=1.;
     for(int i=0;i<8;i++){
         if(!on_(i))continue;vec2 e=ballAt(i,p,l,1.5,0.);float t=max(1.2,e.x-1.);if(t>e.y||t>46.)continue;
         load(i);vec4 Q=back(i);vec3 o=qrot(Q,p-bA[i].xyz),d=qrot(Q,l);
-        for(int j=0;j<9;j++){float v=near(o+d*t);r=min(r,k*v/t);if(r<.01)return 0.;t+=clamp(v,.9,7.);if(t>e.y)break;}
+        for(int j=0;j<SOFT;j++){float v=near(o+d*t);r=min(r,k*v/t);if(r<.01)return 0.;t+=clamp(v,.9,7.);if(t>e.y)break;}
     }
     return smoothstep(0.,1.,r);
 }

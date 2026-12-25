@@ -22,6 +22,8 @@ ivec2 cellAt(int c){return ivec2(c,0);}
 // The numbers of the other players stand to the right of one's own, then in the highest rows, then beside those in both places: 448 wide each, with the skin seven rows beside each other.
 int blockOf(int slot,int own){return slot==own?0:slot<own?slot+1:slot;}
 ivec2 blockAt(int b,vec2 size){if(b==0)return ivec2(0);int n=max((int(size.x)-512)/448,0),m=max(int(size.x)/448,1),h=int(size.y);if(b<=n)return ivec2(64+448*b,0);b-=n+1;int r=b/m;return ivec2(448*(b%m),r%2==0?h-DATA.y*(1+r/2):DATA.y*((r+1)/2));}
+// Are they there? A pass that reads the picture itself (copy.fsh) notes it for the last one, in the free row 15 of its own.
+bool blockThere(sampler2D s,int b,vec2 size){return distance(texelFetch(s,blockAt(b,size)+cellAt(16),0).rgb*255.,vec3(61.,203.,117.))<2.;}
 ivec2 skinOther(ivec2 t){return ivec2((t.y%7)*64+t.x,2+t.y/7);}
 // Loose things: each writes its origin, two axis ends (9 numbers) and what it is. From 205 on: panes that are gone, in the last row.
 ivec2 propCell(int p,int i){int k=p*10+i+(p>204?4606:512);return ivec2(k%512,k/512);}

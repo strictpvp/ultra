@@ -18,6 +18,12 @@ layout(location=10) flat out vec4 uData;    // camera, or the number of a cell
 layout(location=11) flat out vec4 uTone;    // tint
 layout(location=12) flat out vec4 uDay0;layout(location=13) flat out vec4 uDay1;layout(location=14) flat out vec4 uDay2;layout(location=15) flat out vec2 uDay3;      // daylight
 //TEX
+#ifndef OIT_ALPHA_ONLY
+#define LITE (texelFetch(Sampler2,ivec2(0),0).g<.3)      // the light picture: the server takes the night vision away (logic.py, look/pick)
+#else
+#define LITE false
+#endif
+float near_;                  // where the far town begins
 ivec2 sheet,at0;
 #define TILEAT(q) texelFetch(Sampler0,sheet+TILEMAP+(q),0).rgb
 #define LANDAT(q) texelFetch(Sampler0,sheet+LAND+(q),0).rgb
@@ -45,6 +51,7 @@ bool ultra(){
     int kind=tg&7,cls=(tg>>3)&3;float rolled=0.;
     vec3 raw=vec3(CameraBlockPos)-CameraOffset;int mode=modeOf(raw.y);vec3 eye=raw+vec3(0.,mode==0?0.:liftOf(raw.y,mode)+landAt(raw.xz),0.),here=Position+raw;
     if(kind==0){uKind.x=8;gone();return true;}
+    bool lite=LITE;near_=lite?NEARBY:FAR;
 
     int mat=int(tx(5).y)&31;
     if((mat==14||mat==22&&int(tx(4).x)>>5==1)&&kind==1&&cls!=3){               // a leaf or falling water seen from behind: its corners in the other order
@@ -62,7 +69,7 @@ bool ultra(){
     if(kind!=1&&kind!=4||mat==19||mat==21||mat==22){gone();return true;}
 #define kind (kind==4?4:1)
 #endif
-    uKind=ivec4(kind|cls<<4|((tg>>5)&3)<<8|mode<<12,sheet,mat);
+    uKind=ivec4(kind|cls<<4|((tg>>5)&3)<<8|(lite?mode|16:mode)<<12,sheet,mat);
     uUv=vec4((vec2(t.x*256.+t.y,t.z*256.+b.z)/65535.*2.-1.)*16.,vec2(a.x*256.+a.y,a.z*256.+b.x)/65535.);
     if(kind==3||kind==5){                       // frame data: small squares in the lowest rows of the picture
         if(mode==0||kind==3&&UV2.x==48&&ownerOf(UV2)==slotOf(raw.y)){gone();return true;}      // one's own shadow comes from the real body
@@ -80,7 +87,7 @@ bool ultra(){
     vec3 v=(tx(0)*256.+tx(1))/65535.*2.-1.,p;
     int co=(int(id.z)>>2)|((int(b.y)>>5)<<6);uTint=vec4(texelFetch(Sampler0,sheet+PALETTE+ivec2(co%64,co/64),0).rgb*2.,0.);
     if(kind==1){
-        if(cls==0&&distance(floor((here.xz-ORG)*.0625)*16.+8.+ORG,eye.xz)>FAR||cls==3&&distance(here.xz,eye.xz)>RT){gone();return true;}
+        if(cls==0&&distance(floor((here.xz-ORG)*.0625)*16.+8.+ORG,eye.xz)>near_||cls==3&&distance(here.xz,eye.xz)>RT){gone();return true;}
         uNormal=(tx(2)-128.)/127.;p=v*(cls==3?LONG:SPAN);
         if(cls==0&&shade>0&&abs(uNormal.y)<.5&&(mat==3||mat==4||mat==10||mat==15))uTint.rgb*=SHADE[shade];
         if(cls==2){vec3 X=-normalize(Normal);p=vec3(p.x*X.z+p.z*X.x,p.y,-p.x*X.x+p.z*X.z);uNormal=vec3(uNormal.x*X.z+uNormal.z*X.x,uNormal.y,-uNormal.x*X.x+uNormal.z*X.z);}
@@ -101,7 +108,7 @@ bool ultra(){
     }else if(kind==4){
         if(mode>0&&ownerOf(UV2)!=slotOf(raw.y)){gone();return true;}      // everybody has a far town of their own
         p=v*vec3(1600.,288.,1600.);uNormal=(tx(2)-128.)/127.;
-        if(cls==0){if(distance(vec2(a.xy)*16.+8.+ORG,eye.xz)<=FAR){gone();return true;}if(b.x>0.&&abs(uNormal.y)<.5&&(mat==3||mat==4||mat==10||mat==15))uTint.rgb*=SHADE[int(b.x)];}
+        if(cls==0){if(distance(vec2(a.xy)*16.+8.+ORG,eye.xz)<=near_){gone();return true;}if(b.x>0.&&abs(uNormal.y)<.5&&(mat==3||mat==4||mat==10||mat==15))uTint.rgb*=SHADE[int(b.x)];}
         if(cls==3&&distance(vec2(a.xy)*64.+32.+ORG,eye.xz)<=RT){gone();return true;}
 #ifndef GLINT
         if(mat==19){                            // the sea: rings round the eye, close ones near by, out to the horizon

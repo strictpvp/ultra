@@ -47,5 +47,5 @@ void main(){
     hud=mod(GameTime*24000.+1.-real(texelFetch(CamSampler,ivec2(3,0),0).rgb)+240.,240.)<2.5?1.:0.;
     ok=distance(cell(16)*255.,vec3(61.,203.,117.))<2.?1.:0.;
     rows=vec2(float(DATA.y)+.5,ScreenSize.y-.5);
-    for(int b=1;b<8;b++){ivec2 o=blockAt(b,ScreenSize);if(distance(texelFetch(DataSampler,o+cellAt(16),0).rgb*255.,vec3(61.,203.,117.))>=2.)continue;if(o.y<int(ScreenSize.y)/2)rows.x=max(rows.x,float(o.y+DATA.y)+.5);else rows.y=min(rows.y,float(o.y)-.5);}
+    for(int b=1;b<8;b++){if(texelFetch(DataSampler,ivec2(b,15),0).r<.5)continue;ivec2 o=blockAt(b,ScreenSize);if(o.y<int(ScreenSize.y)/2)rows.x=max(rows.x,float(o.y+DATA.y)+.5);else rows.y=min(rows.y,float(o.y)-.5);}
 }

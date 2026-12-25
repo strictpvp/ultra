@@ -35,7 +35,7 @@ void main(){
     ivec2 px=ivec2(gl_FragCoord.xy),uv;float t;int i;if(!hitOpen(texelFetch(HitSampler,px,0),t,i,uv))discard;
     daylight();vec3 d=normalize(at(gl_FragCoord.xy/ScreenSize,.5)-eye.xyz),rel=eye.xyz+d*t*PX,world=misc.xyz+rel,v=-d;vec4 f=texelFetch(FormSampler,px,0);vec3 N=unoct(f.xy);float ao=f.z;
     vec3 a=lin(texelFetch(InSampler,skinHere(uv),0).rgb),L=indoor(probe(world+N*.18));float nl=max(dot(N,SUN),0.),s=0.;vec2 pr=vec2(1.);
-#ifndef OTHER
+#if !defined(OTHER) && !defined(LITE)
     pr=propShade(world+N*.04,gridMid(feet.xyz+misc.xyz),nl>0.);
 #endif
 

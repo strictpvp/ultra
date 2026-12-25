@@ -51,9 +51,14 @@ vec3 sky(vec3 d){
     }
     return c+mix(vec3(1.,.62,.34),vec3(1.,.93,.80),smoothstep(.05,.4,DISC.y))*14.*smoothstep(.99965,.99985,dot(d,DISC));
 }
+#ifdef LITE
+const vec2 RAYS=vec2(480.,270.);      // rays to the sun
+#else
+const vec2 RAYS=vec2(960.,540.);
+#endif
 float sunAt(ivec2 px,float dist){              // the four nearest rays that fell on the same surface
-    vec2 g=(vec2(px)+.5)/ScreenSize*vec2(960.,540.)-.5;ivec2 i=ivec2(floor(g));g-=vec2(i);float z=log2(dist+1.)/12.,s=0.,q=0.;
-    for(int k=0;k<4;k++){ivec2 o=ivec2(k&1,k>>1);vec4 c=texelFetch(SunSampler,clamp(i+o,ivec2(0),ivec2(959,539)),0);vec2 e=mix(1.-g,g,vec2(o));float w=c.a*(e.x*e.y+.01)*(max(0.,1.-abs((c.g*256.+c.b)*255./65535.-z)*160.)+1e-4);s+=c.r*w;q+=w;}
+    vec2 g=(vec2(px)+.5)/ScreenSize*RAYS-.5;ivec2 i=ivec2(floor(g));g-=vec2(i);float z=log2(dist+1.)/12.,s=0.,q=0.;
+    for(int k=0;k<4;k++){ivec2 o=ivec2(k&1,k>>1);vec4 c=texelFetch(SunSampler,clamp(i+o,ivec2(0),ivec2(RAYS)-1),0);vec2 e=mix(1.-g,g,vec2(o));float w=c.a*(e.x*e.y+.01)*(max(0.,1.-abs((c.g*256.+c.b)*255./65535.-z)*160.)+1e-4);s+=c.r*w;q+=w;}
     return q>1e-9?s/q:1.;
 }
 #ifdef BUSY
@@ -167,15 +172,21 @@ void main(){
     ivec2 px=ivec2(gl_FragCoord.xy);if(eye.w<.5){fragColor=vec4(texelFetch(InSampler,px,0).rgb,0.);return;}
     SUN=uDay0.xyz;DAY=uDay0.w;SUN_COL=uDay1.xyz;DUSK=uDay1.w;SKYLIT=uDay2.xyz;DISC=vec3(uDay2.w,uDay3);
     if(px.y<DATA.y){fragColor=vec4(0.,0.,0.,1.);return;}   // hidden numbers
+    if(min(px.y,int(ScreenSize.y)-1-px.y)<DATA.y*3)for(int b=1;b<8;b++){ivec2 q=px-blockAt(b,ScreenSize);if(q.x>=0&&q.y>=0&&q.x<448&&q.y<DATA.y&&blockThere(InSampler,b,ScreenSize)){fragColor=vec4(0.,0.,0.,1.);return;}}
     // The loose things come first: their loop needs many registers, so nothing else is kept through it.
     float depth=texelFetch(DepthSampler,px,0).r;vec2 pr=vec2(1.);
+#ifndef LITE                 // the light picture has them in the rays to the sun already, see sun.fsh
     if(depth>1e-7&&texelFetch(BodySampler,px,0).a<=.5){float a=texelFetch(InSampler,px,0).a;pr=propShade(at(texCoord,depth)+misc.xyz,gridMid(feet.xyz+misc.xyz),a<.995&&a>=.036&&lum(SUN_COL)>.002&&kinds.w<.5);}
+#endif
     vec4 c=texelFetch(InSampler,px,0);bool pane=c.a<.036&&depth>1e-7;float keep=pane?c.a:1.;if(c.a<.036)c.a=1.;vec3 d=normalize(at(texCoord,.5)-eye.xyz),p=at(texCoord,depth);
     bool far=depth<=1e-7;float dist=far?1e4:length(p-eye.xyz);vec3 col;vec4 b=texelFetch(BodySampler,px,0);
     if(b.a>.5){col=dec(b.rgb);dist=min(dist,distance(eye.xyz,feet.xyz+vec3(0.,.9,0.)));far=true;}
     else if(far){if(d.y<0.){d.y=.0001;d=normalize(d);}col=sky(d);}
     else{col=dec(c.rgb);bool lit=c.a<.995&&lum(SUN_COL)>.002;float s=(lit||pane)&&kinds.w<.5?sunAt(px,dist):1.;col*=mix(c.a,1.,s*b.r*pr.x)*mix(.45,1.,b.g)*pr.y;
-        if(pane&&s>.02){ivec2 q=clamp(px,ivec2(2),ivec2(ScreenSize)-3);vec3 u=at((vec2(q+ivec2(2,0))+.5)/ScreenSize,texelFetch(DepthSampler,q+ivec2(2,0),0).r)-at((vec2(q-ivec2(2,0))+.5)/ScreenSize,texelFetch(DepthSampler,q-ivec2(2,0),0).r),v=at((vec2(q+ivec2(0,2))+.5)/ScreenSize,texelFetch(DepthSampler,q+ivec2(0,2),0).r)-at((vec2(q-ivec2(0,2))+.5)/ScreenSize,texelFetch(DepthSampler,q-ivec2(0,2),0).r),n=cross(u,v);float l=length(n);if(l>1e-12){n/=l;if(dot(n,d)>0.)n=-n;col+=SUN_COL*min(ggx(n,-d,SUN,.10)*.8,6.)*s;}}}      // the sun in a pane
+#ifndef LITE
+        if(pane&&s>.02){ivec2 q=clamp(px,ivec2(2),ivec2(ScreenSize)-3);vec3 u=at((vec2(q+ivec2(2,0))+.5)/ScreenSize,texelFetch(DepthSampler,q+ivec2(2,0),0).r)-at((vec2(q-ivec2(2,0))+.5)/ScreenSize,texelFetch(DepthSampler,q-ivec2(2,0),0).r),v=at((vec2(q+ivec2(0,2))+.5)/ScreenSize,texelFetch(DepthSampler,q+ivec2(0,2),0).r)-at((vec2(q-ivec2(0,2))+.5)/ScreenSize,texelFetch(DepthSampler,q-ivec2(0,2),0).r),n=cross(u,v);float l=length(n);if(l>1e-12){n/=l;if(dot(n,d)>0.)n=-n;col+=SUN_COL*min(ggx(n,-d,SUN,.10)*.8,6.)*s;}}      // the sun in a pane
+#endif
+    }
     if(!far){float h=1.-exp(-max(dist-14.,0.)*.00105);vec3 fd=normalize(vec3(d.x,max(d.y,.02),d.z));col=mix(col,skyBase(fd)*.92,h);}
 #ifdef BUSY
     bangs(col,d,dist,px);

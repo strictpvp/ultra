@@ -7,7 +7,7 @@ import terrain as T
 from shapes import MAT
 W=Path(__file__).parent/'city/work';C,U=[dict(np.load(W/n)) for n in('city.npz','outer.npz')]
 C['paints'][11]=C['paints'][1];C['place_paint'][C['place_paint']==11]=4          # paint 11: a police car with its lamps on, white like the others
-BARK=(.27,.32,.40);SRC=T.SRC;FAR=112.;RT=160.;TX,TZ=40,30
+BARK=(.27,.32,.40);SRC=T.SRC;FAR=112.;NEARBY=56.;RT=160.;TX,TZ=40,30
 def code(k,s):return T.CODE[k]+5*s                                                   # 0..9
 tx=lambda i:T.X0+64*i
 tz=lambda j:T.Z0+64*j

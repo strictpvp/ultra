@@ -57,6 +57,13 @@ def one(a):
     H=K['H'];d=np.hypot((H[:,1]+H[:,4])/2-cx,(H[:,3]+H[:,6])/2-cz);h=np.nonzero(d<H[:,7]+10)[0];B=H[h,1:8].astype(np.float32).copy(order='C');sb=np.zeros(len(h)+1,np.uint8)
     n=K['l'].cell(c.byref(K['w']),c.c_float(cx),c.c_float(cz),c.c_float(13.),c.c_float(lv+y0),c.c_float(lv+y1),200,300,len(C),v(C),v(f0),v(fn),v(sh),v(p.astype(np.int32)),v(K["order"]),600,c.c_float(town.FAR+14.),v(seen),k*4+band+1,len(h),v(B),v(sb))
     big=H[h,7]>60;h=h[(sb[:len(h)]>0)|big&(d[h]<40)];h=h[np.argsort(d[h]*np.where(H[h,7]>60,.2,1.))][:MOST];h=h[np.cumsum(NF[H[h,0].astype(int)])<BUDGET];C=C[seen[C]>0] if n else C;C=C[np.argsort(np.hypot(A[C,0]-cx,A[C,1]-cz),kind='stable')];return k,band,C,H[h,0].astype(np.int32)   # near ones first: they hide the others
+def apart(k,s,h):
+    """What one sees from a square, in two lists: what the light picture (/trigger lite) shows as well, and the rest. There the far town begins at town.NEARBY, and small things are shown only from close by."""
+    global SMALL
+    i,j=divmod(k,120);cx,cz=T.X0+16*i+8,T.Z0+16*j+8
+    if SMALL is None:_,L=world();SMALL=np.array([(town.CEN[p][0]+dx,town.CEN[p][2]+dz,g>=5) for t,p,g,dx,dy,dz in L]),{int(q[0]):((q[1]+q[4])/2,(q[3]+q[6])/2,q[7]>60 and q[7]<town.FAR+4 and town.THINGS[int(q[0])][1] in town.CARS) for q in loose()}
+    A,H=SMALL;d=np.hypot(A[s,0]-cx,A[s,1]-cz);a=d<=np.where(A[s,2]>0,24.,town.NEARBY+15.);b=np.array([np.hypot(H[q][0]-cx,H[q][1]-cz)<=(town.NEARBY if H[q][2] else 30.) for q in h.tolist()],bool);return [*s[a],*(h[b]+100000)],[*s[~a],*(h[~b]+100000)]
+SMALL=None
 def cells():
     s=set()
     for i,j in T.TILES:

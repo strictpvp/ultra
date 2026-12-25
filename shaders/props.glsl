@@ -14,6 +14,11 @@ vec2 propShade(vec3 p,vec3 mid,bool sun){       // sun share, contact share
     if(any(lessThan(g,vec2(0.)))||any(greaterThanEqual(g,vec2(GN))))return r;
     // Little is kept through the loop, so that the driver still works on 16 pixels at a time: four numbers in one, the ray in units of the box.
     uvec4 q4=uvec4(round(texelFetch(GridSampler,ivec2(g),0)*255.));uint ids=q4.x|q4.y<<8|q4.z<<16|q4.w<<24;float fade=smoothstep(.85,.98,max(abs(g.x-float(GN)*.5),abs(g.y-float(GN)*.5))/float(GN)*2.);
+#ifdef LITE
+    ids&=65535u;const int WALK=6;      // the two nearest ones
+#else
+    const int WALK=14;
+#endif
     for(;ids!=0u;ids>>=8){
         int i=int(ids&255u)-1;if(i<0||i>=PROPN)break;
         int k=propKind(i);if(k<0)continue;vec3 L=LIM[k],o=propPoint(i,0),w=p-o;float R=RAD[k],along=dot(w,SUN),off=dot(w,w);if(off>(R+.17)*(R+.17)&&(!sun||along>R||off-along*along>(R+.12)*(R+.12)))continue;
@@ -23,8 +28,8 @@ vec2 propShade(vec3 p,vec3 mid,bool sun){       // sun share, contact share
         if(!sun||all(lessThan(abs(a),L-.03)))continue;
         b+=vec3(lessThan(abs(b),vec3(1e-4)))*1e-4;vec3 t0=(-L-a)/b,t1=(L-a)/b,lo=min(t0,t1),hi=max(t0,t1);float n=max(max(lo.x,max(lo.y,lo.z)),0.),f=min(hi.x,min(hi.y,hi.z));
         if(f<=n)continue;
-        a=a/L*.5+.5;b=b/L*.5;float t=n+.01,s=1.;int N=min(14,textureSize(VolSampler,0).x);for(int e=0;e<N;e++){      // N is always 14; written so that the driver does not unroll the loop
-            float h=vol(k,a+b*t);s=min(s,(h-.012)/(.012+.035*t));if(s<=0.)break;t+=clamp(h*.8,.025,.16);if(t>f)break;}
+        a=a/L*.5+.5;b=b/L*.5;float t=n+.01,s=1.;int N=min(WALK,textureSize(VolSampler,0).x);for(int e=0;e<N;e++){      // N is always WALK; written so that the driver does not unroll the loop
+            float h=vol(k,a+b*t);s=min(s,(h-.012)/(.012+.035*t));if(s<=0.)break;t+=clamp(h*.8,.35/float(WALK),2.24/float(WALK));if(t>f)break;}
         s=clamp(s,0.,1.);r.x=min(r.x,s*s*(3.-2.*s));
     }
     return mix(r,vec2(1.),fade);

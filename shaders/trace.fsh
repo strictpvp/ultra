@@ -15,6 +15,11 @@ layout(location=5) flat in vec4 feet;
 layout(location=6) flat in vec4 eye;
 layout(location=7) flat in vec4 misc;       // the eye in the town, thin arms + 2 x mode
 layout(location=0) out vec4 fragColor;
+#ifdef LITE
+const int STEPS=30;const float NEAR_=.05;
+#else
+const int STEPS=72;const float NEAR_=.02;
+#endif
 bool slim;
 #include <ultra:body.glsl>
 ivec2 org;
@@ -37,14 +42,14 @@ float trace(vec3 o,vec3 d,float far){
     for(int i=0;i<8;i++){
         if((bits>>i&1)==0)continue;vec2 e=ballAt(i,o,d,0.,0.);float t=max(e.x,from),z=min(e.y,end);if(t>=z)continue;
         load(i);vec4 Q=back(i);vec3 a=qrot(Q,o-bA[i].xyz),b=qrot(Q,d);float g=i==1?.5:.28,r=9.;bool got=false;vec2 uv;
-        for(int j=0;j<72;j++){
+        for(int j=0;j<STEPS;j++){
             r=near(a+b*t);
-            if(r<.02){uv=skinUv(i,bm,false,0.);got=true;break;}
-            if(r-g<.02){uv=skinUv(i,bm,true,g);if(skin(uv).a>.5){got=true;break;}t+=max(.10,min(r,.16));}
+            if(r<NEAR_){uv=skinUv(i,bm,false,0.);got=true;break;}
+            if(r-g<NEAR_){uv=skinUv(i,bm,true,g);if(skin(uv).a>.5){got=true;break;}t+=max(.10,min(r,.16));}
             else t+=(r-g)*.94+.008;
             if(t>z)break;
         }
-        if(!got&&r<.06&&t<z){uv=skinUv(i,bm,false,0.);got=true;}      // along a side: out of steps, but on the body
+        if(!got&&r<.06+NEAR_*2.-.04&&t<z){uv=skinUv(i,bm,false,0.);got=true;}      // along a side: out of steps, but on the body
         if(got){end=t;who=i;huv=uv;hit=true;}
     }
     return hit?end:-1.;

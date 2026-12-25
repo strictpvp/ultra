@@ -661,10 +661,10 @@ def functions(fn,word):
     fn('npc/at',*[f'$scoreboard players set #{k} v $({k})' for k in('sx','sy','sz','sh','job','kk_')],'function ultra:npc/new','execute as @e[type=item_display,tag=u.npc,tag=!u.set] run function ultra:npc/room','$tag @e[type=item_display,tag=u.fresh2] add $(t)','tag @e[type=item_display,tag=u.fresh2] remove u.fresh2')
     fn('npc/room','tag @s add u.set','tag @s add u.fresh2',when('job==4',calc('s.ns=13;s.nj=2')))
     # ======================================================= what a player may ask for with /trigger
-    ASK=dict(weapon='',shadow='',god=calc('god=1-god;msg=19+god;msgt=50'),wanted=['function ultra:menu/calm',calc('nowt=1-nowt;msg=22-nowt;msgt=50')],clear=['function ultra:menu/calm',calc('msg=23;msgt=50')],
+    ASK=dict(weapon='',shadow='',lite=[calc('lite=1-lite;msg=28-lite;msgt=50;celk=-3'),'function ultra:look/pick'],god=calc('god=1-god;msg=19+god;msgt=50'),wanted=['function ultra:menu/calm',calc('nowt=1-nowt;msg=22-nowt;msgt=50')],clear=['function ultra:menu/calm',calc('msg=23;msgt=50')],
         fly=calc('flg=1-flg;sfl=1;msg=24+flg;msgt=50'),heal=when('dead==0 and hp>0',calc('hp=100;msg=26;msgt=50')))
     fn('menu/calm',calc('heat=0;lost=0;sees=0;rph=0;rpc=0;wcr=0;wta=0;wdl=0'))
-    fn('menu',*[f'execute if score @s {k} matches 1.. run function ultra:menu/{k}' for k in ASK],calc('t=now%20'),when('t==3',*[f'scoreboard players enable @s {k}' for k in ASK]))
+    fn('menu',*[f'execute if score @s {k} matches 1.. run function ultra:menu/{k}' for k in ASK],calc('t=now%20'),when('t==3','function ultra:look/pick',*[f'scoreboard players enable @s {k}' for k in ASK]))
     for k,l in ASK.items():
         if l:fn(f'menu/{k}',f'scoreboard players set @s {k} 0',f'scoreboard players enable @s {k}',l)
     fn('menu/shadow','scoreboard players set @s shadow 0','scoreboard players enable @s shadow',calc('nosh=1-nosh;msg=16-nosh;msgt=50'))

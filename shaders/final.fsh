@@ -4,7 +4,9 @@
 #include <ultra:tiles_post.glsl>
 // Antialiasing, exposure, grade, the map and the rest of the display.
 uniform sampler2D InSampler;
+#ifndef LITE
 uniform sampler2D BloomSampler;
+#endif
 uniform sampler2D TownSampler;
 uniform sampler2D WorldSampler;
 uniform sampler2D UiSampler;
@@ -56,7 +58,7 @@ float number(vec2 p,vec2 at,float k,int n){    // right aligned
     float a=0.;for(int i=0;i<4;i++){at.x-=k*30.;a=max(a,label(p,at,k,vec4(float(n%10)*40.+5.,192.,30.,50.)));n/=10;if(n==0)break;}return a;
 }
 float boxAt(vec2 p,vec2 a,vec2 b,float r){vec2 q=abs(p-(a+b)*.5)-(b-a)*.5+r;return clamp(.5-(length(max(q,0.))+min(max(q.x,q.y),0.)-r),0.,1.);}
-const float WIDE[26]=float[26](//WIDE
+const float WIDE[28]=float[28](//WIDE
 );
 void over(inout vec3 c,vec3 k,float a){c=mix(c,k,clamp(a,0.,1.));}
 float seg(vec2 p,vec2 a,vec2 b){p-=a;b-=a;return length(p-b*clamp(dot(p,b)/dot(b,b),0.,1.));}
@@ -75,7 +77,11 @@ void main(){
     float yaw=feet.w;vec2 v=texCoord-.5;
     vec4 r=mapRect(ScreenSize);vec3 wp=warp*vec3(texCoord*2.-1.,1.);vec2 uv=wp.xy/wp.z*.5+.5;uv=(uv-.5)*(1.-2.*max(abs(shake.x),abs(shake.y)))+.5+shake;uv=clamp(uv,0.,1.);mid_=uv*ScreenSize;
     vec2 q=(texCoord*ScreenSize-r.xy)/r.z;
+#ifdef LITE
+    vec3 c=grade(dec(S(vec2(0.))));
+#else
     vec3 c=grade(dec(fxaa())+dec(textureLod(BloomSampler,uv,0.).rgb)*.42);
+#endif
     c*=1.-.32*dot(v,v);
     c+=(fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233))+GameTime*977.)*43758.5)-.5)*.010;
     vec2 m=q-.5,P=vec2(texCoord.x,1.-texCoord.y)*ScreenSize;float U=r.z/254.,low=ScreenSize.y-r.y;             // P from the top left, U: size of the display
