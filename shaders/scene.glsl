@@ -36,10 +36,10 @@ layout(location=30) flat out vec4 gQ;
 #endif
 ivec2 at_(){return ivec2((gl_VertexIndex<<1)&2,gl_VertexIndex&2);}
 bool slim,noSun=false;
+#include <ultra:joint.glsl>
 #ifdef POSE
 #include <ultra:pose.glsl>
 #else
-#include <ultra:joint.glsl>
 //GUNSV
 #endif
 #include <ultra:waves.glsl>
