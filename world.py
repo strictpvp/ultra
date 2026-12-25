@@ -109,7 +109,7 @@ def functions(fn):
     for i,b in O:fn(f'b/{len(I)+i}','data modify storage ultra:g bx set value [I;'+','.join(str(U(b[j])) for j in(0,2,1,3,4,5))+']','function ultra:box_')
     fn('box_',*[f'execute store result score #k{j} v run data get storage ultra:g bx[{j}]' for j in range(6)],'function ultra:box')
     for i,b in I:fn(f'b/{i}',[f'scoreboard players set #k{j} v {U(v)}' for j,v in enumerate((b[0],b[2],b[1],b[3],b[4],b[5]))],*([f'execute if score #who v matches 2 run return run function ultra:gl/{i}'] if i in PANE else []),'function ultra:box')
-    for i,l in PANE.items():fn(f'gl/{i}',calc(f'pzz={U(panes[l[0]][4])}'),'function ultra:ray/glass',*[when(f'bx_i>={U(x0)} and bx_i<={U(x1)} and by_i>={U(y0)} and by_i<={U(y1)}',calc(f'pn={j}')) for j in l for x0,x1,y0,y1,_ in[panes[j]]],'function ultra:ray/pane')
+    for i,l in PANE.items():fn(f'gl/{i}',calc(f'pzz={U(panes[l[0]][4])}'),'function ultra:ray/glass',*[when(f'bx_i>={U(x0)} and bx_i<={U(x1)} and by_i>={U(y0)} and by_i<={U(y1)}',calc(f'pno={j}')) for j in l for x0,x1,y0,y1,_ in[panes[j]]],'function ultra:ray/pane')
     for j,(x0,x1,y0,y1,z) in enumerate(panes):fn(f'glass/p{j}',calc(f'pcx={U((x0+x1)/2)};pcy={U((y0+y1)/2)};pcz={U(z)};phw={U((x1-x0)/2)};phh={U((y1-y0)/2)}'))
     fn('box','execute if score #who v matches 0 run return run function ultra:push','execute if score #who v matches 2 run return run function ultra:ray/box','function ultra:phys/near')
     print('solids',len(I)+len(O),'most in a zone',k)
@@ -120,7 +120,7 @@ def functions(fn):
     fn('over',calc('p0=bx-k0+rr;p1=k1+rr-bx;p2=bz-k2+rr;p3=k3+rr-bz;m=min(p0,p1,p2,p3)'),when('m>0',calc('t+=oy-50;ceil_=min(ceil_,t)')))
     fn('stand',calc('t=k5+oy;p0=bx-k0+1300;p1=k1+1300-bx;p2=bz-k2+1300;p3=k3+1300-bz;m=min(p0,p1,p2,p3)'),when('m>0 and t>gl',calc('gl=t')))
     # the whole step for one walker: in gx gz gy rr, out the same and gl gh
-    fn('walls',calc('ceil_=99999999;by=gy;hits=0;who=0;lt=-9999999'),'function ultra:ground',when('town==1',calc('gl=gl')),'function ultra:frame',calc('bx=gx-ox;bz=gz-oz;by=gy-oy'),when('town==1',calc(f'gl=oy;zn=(bx+1440000)//{SQ}*8+(bz+640000)//{SQ}'),'execute store result storage ultra:g z int 1 run scoreboard players get #zn v','function ultra:zone_ with storage ultra:g',calc('gx=bx+ox;gz=bz+oz')),
+    fn('walls',calc('ceil_=99999999;by=gy;hits=0;who=0;lt=-9999999'),'function ultra:frame',when('town==1','function ultra:ground/h'),when('town==0','function ultra:ground'),calc('bx=gx-ox;bz=gz-oz;by=gy-oy'),when('town==1',calc(f'gl=oy;zn=(bx+1440000)//{SQ}*8+(bz+640000)//{SQ}'),'execute store result storage ultra:g z int 1 run scoreboard players get #zn v','function ultra:zone_ with storage ultra:g',calc('gx=bx+ox;gz=bz+oz')),
        calc('bx=gx;bz=gz;by=gy;ox=0;oy=0;oz=0'),'function ultra:outer_ with storage ultra:g',calc('gx=bx;gz=bz'))
     # --- pieces of the world round the player
     sq={};pp={};lo={};ld={};ts={};tr={};th={}
@@ -178,16 +178,18 @@ def functions(fn):
     fn('put_','$scoreboard players add #$(k) r.$(n) 1','$execute if score #$(k) r.$(n) matches 1 run function ultra:$(n)/$(k)');less=['$scoreboard players remove #$(k) r.$(n) 1','$execute if score #$(k) r.$(n) matches 1.. run return 0']
     fn('del_',less,'$execute as @e[type=item_display,tag=$(p)$(k),tag=u.npc] run function ultra:npc/gone','$kill @e[type=item_display,tag=$(p)$(k)]');fn('delp_',less,'$execute as @e[type=item_display,tag=$(p)$(k)] run function ultra:prop/gone');fn('delw_','$execute as @e[type=item_display,tag=$(p)$(k)] run tag @s remove u.w')
     for n,(S,rows,tag,p) in W.items():
-        one=lambda i,j,f,a='{n}i',b='{n}j':[calc(f'k_=({a.format(n=n)}+{i})*{rows}+{b.format(n=n)}+{j}'),'execute store result storage ultra:g k int 1 run scoreboard players get #k_ v',f'function ultra:{f} with storage ultra:g']
+        # round vi_ vj_ (wi_ wj_ for what was there before), which the caller sets: with numbers of a player these long lists would be written once for each of the eight
+        base=lambda a='vi_',b='vj_':calc(f'kb_={a}*{rows}+{b}')
+        one=lambda i,j,f:[calc(f'k_=kb_+{i*rows+j}'),'execute store result storage ultra:g k int 1 run scoreboard players get #k_ v',f'function ultra:{f} with storage ultra:g']
         free=n in('ts','tr','th');head=f'data merge storage ultra:g {{n:"{n}",p:"{p}"}}';kill='delw_' if free else 'delp_' if n=='lo' else 'del_';put='puts_' if free else 'put_';end=['function ultra:cell/sweep'] if free else []
-        fn(f'see/{n}',head,[one(i,j,put) for i,j in S],when('wi_>-90',f'function ultra:see/{n}_x'),end);fn(f'see/{n}_x',head,[one(i,j,kill,'wi_','wj_') for i,j in S])
-        for a,b,m in((1,0,'e'),(-1,0,'w'),(0,1,'s'),(0,-1,'n')):fn(f'see/{n}_{m}',head,[one(i-a,j-b,kill) for i,j in S if (i-a,j-b) not in S],[one(i,j,put) for i,j in S if (i+a,j+b) not in S],end)
+        fn(f'see/{n}',head,base(),[one(i,j,put) for i,j in S],when('wi_>-90',f'function ultra:see/{n}_x'),end);fn(f'see/{n}_x',head,base('wi_','wj_'),[one(i,j,kill) for i,j in S])
+        for a,b,m in((1,0,'e'),(-1,0,'w'),(0,1,'s'),(0,-1,'n')):fn(f'see/{n}_{m}',head,base(),[one(i-a,j-b,kill) for i,j in S if (i-a,j-b) not in S],[one(i,j,put) for i,j in S if (i+a,j+b) not in S],end)
     ring=lambda N:[l for n in N for S,rows,tag,p in[W[n]] for l in(calc(f'wi_={n}i;wj_={n}j;a_=(x-({X0}))//{SQ if rows==120 else TILE};b_=(z-({Z0}))//{SQ if rows==120 else TILE};d_=a_-{n}i;e_=b_-{n}j;t=max(abs(d_),abs(e_));f_=d_+e_*3;{n}i=a_'),
-        when('t>1',calc(f'{n}j=b_;f_=0'),f'function ultra:see/{n}'),when('f_!=0',f'function ultra:look_{n}'))]
+        when('t>1',calc(f'{n}j=b_;f_=0;vi_=a_;vj_=b_'),f'function ultra:see/{n}'),when('f_!=0',f'function ultra:look_{n}'))]
     # the rings only change with the square of 16 m
     fn('look',calc(f'a_=(x-({X0}))//{SQ};b_=(z-({Z0}))//{SQ}'),'scoreboard players set #lkn v 0','execute store success score #lkn v if score #a_ v = #lka v if score #b_ v = #lkb v if score #ready v = #lkr v',when('lkn==0',calc('lka=a_;lkb=b_;lkr=ready'),'function ultra:look_all'),when('ready==1','function ultra:cell'))
     fn('look_all',ring(('sq','pp','lo','ld')),when('ready==2',ring(('ts','tr','th'))))
-    for n in W:fn('look_'+n,when('d_==1',f'function ultra:see/{n}_e'),when('d_==-1',f'function ultra:see/{n}_w'),calc(f'{n}j=b_'),when('e_==1',f'function ultra:see/{n}_s'),when('e_==-1',f'function ultra:see/{n}_n'))
+    for n in W:fn('look_'+n,calc(f'vi_={n}i;vj_={n}j'),when('d_==1',f'function ultra:see/{n}_e'),when('d_==-1',f'function ultra:see/{n}_w'),calc(f'{n}j=b_;vj_=b_'),when('e_==1',f'function ultra:see/{n}_s'),when('e_==-1',f'function ultra:see/{n}_n'))
     props(fn,kinds)
 import props as P_,game,sight
 P_.USE.update(game.USE)

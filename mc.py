@@ -1,5 +1,5 @@
 """Tiny compiler: integer arithmetic -> scoreboard commands. Names are fake players (#name v); s.name is the score of @s."""
-import ast,re
+import ast,collections,re
 KEEP=[0]
 CONST=set()
 class Asm:
@@ -93,7 +93,7 @@ def flat(*l):
 # ---- fewer commands for the game to go through: lines in a row that ask the same question first become a function of their own, which is called once ----
 ASK=re.compile(r'(?:if|unless) score (\S+ \S+) (?:matches \S+|[<>=]+ (\S+ \S+))(?= )')
 WRITE=re.compile(r'scoreboard players (?:set|add|remove|operation|reset) (\S+) (\S+)|store (?:result|success) score (\S+) (\S+)|(scoreboard players (?:reset|enable) \S+$)|scoreboard players operation \S+ \S+ >< (\S+) (\S+)')
-CALLS=re.compile(r'function (ultra:\S+|\S*\$\S*|#\S+)');LEAST=3
+CALLS=re.compile(r'function (ultra:\S+|\S*\$\S*|#\S+)');LEAST=2
 def fold(F):
     slot=lambda h,o:f'{h} {o}' if h[0]=='#' else o                                    # scores of entities count by objective: any selector may mean the same one
     def own(l):
@@ -132,28 +132,28 @@ def fold(F):
             if not m or ends(L[i]):o.append(L[i]);i+=1;continue
             q=m[0];reads={slot(*x.split(' ')) for x in m.groups() if x};j=i;ok=True
             while j<len(L) and ok and L[j].startswith(f'execute {q} ') and not ends(L[j]):ok=not writes(L[j])&(reads|{'*'});j+=1
+            # the function may end with the group: then it ends with the call
+            end=ok and j>i and j<len(L) and L[j].startswith(f'execute {q} run return ');j+=end
             if j-i<LEAST:o.append(L[i]);i+=1;continue
-            rest=[x[8+len(q)+1:] for x in L[i:j]];body=go([x[4:] if x.startswith('run ') else 'execute '+x for x in rest])
-            if len(body)==1:o.append(f'execute {q} {body[0][8:]}' if body[0].startswith('execute ') else f'execute {q} run {body[0]}')
-            else:
+            rest=[x[8+len(q)+1:] for x in L[i:j]];body=go([x[4:] if x.startswith('run ') else 'execute '+x for x in rest]);body=body[:-1] if end and body[-1]=='return 0' else body;tail='return run ' if end else ''
+            if len(body)==1 and not end:o.append(f'execute {q} {body[0][8:]}' if body[0].startswith('execute ') else f'execute {q} run {body[0]}')
+            if end or len(body)>1:
                 k='\n'.join(body)
                 if k not in made:made[k]=f'f/{len(made)}';new[made[k]]=body
-                o.append(f'execute {q} run function ultra:{made[k]}')
+                o.append(f'execute {q} run {tail}function ultra:{made[k]}')
             i=j
         return o
     out={n:go(l) for n,l in F.items()};out.update(new)
     # an answer that is kept and then asked for once, by the very next line, need not be kept
-    used={}
-    for l in out.values():
-        for x in l:
-            for v in re.findall(r'#if\d+ v',x):used[v]=used.get(v,0)+1
+    kept=re.compile(r'#if\d+ v');abroad=set()                                                    # answers that a function asks for without having kept them itself
+    for l in out.values():t='\n'.join(l);abroad|=set(kept.findall(t))-{m[1] for m in re.finditer(r'store success score (#if\d+ v)',t)}
     for n,L in out.items():
-        o=[]
+        used=collections.Counter(kept.findall('\n'.join(L)));o=[]
         for x in L:
             m=re.match(r'execute if score (#if\d+ v) matches 1 (.+)',x);k=f'execute store success score {m[1]} ' if m else ''
             if m and o and o[-1].startswith(k):
                 zero=len(o)>1 and o[-2]==f'scoreboard players set {m[1]} 0'
-                if used[m[1]]==2+zero:x=f'execute {o.pop()[len(k):]} {m[2]}';zero and o.pop()
+                if used[m[1]]==2+zero and m[1] not in abroad:x=f'execute {o.pop()[len(k):]} {m[2]}';zero and o.pop()
             o.append(x)
         out[n]=o
     return out
