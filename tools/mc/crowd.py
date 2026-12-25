@@ -3,6 +3,7 @@ Places 1 to N-1 run as the same player, but at another spot of the town. count: 
 import os,pathlib,re,sys
 D=pathlib.Path(__file__).parent/'saves/U/datapacks';F=D/'ultra/data/ultra/function';N=int(sys.argv[1])
 AT={k:p for k,p in enumerate([(0,0),(-288,-96),(288,160),(-224,160),(224,-96),(0,-160),(-800,-480),(672,480)]) if 0<k<N}
+if os.environ.get('OLD'):AT={k:p for k,p in enumerate([(0,0),(-600,-300),(500,350),(-450,250),(420,-260),(-200,-330),(150,330),(-250,60)]) if 0<k<N}      # five of these lie outside the town, without people and cars: as measured before 26 December
 if os.environ.get('NEAR'):AT={k:(k*1.2-4.8,(3.5,5.5)[k%2]) for k in AT}      # all in one picture instead, before the first player at 0 0
 t=F/'slot/tick.mcfunction';s=re.sub(r'@a\[tag=u\.in,scores=\{u\.pl=\d\}','@a[tag=u.in',t.read_text()).replace('execute store result score #in__ v if entity @a[tag=u.in]','scoreboard players operation #in__ v = #live v').replace('score #every v matches 7 ','score #every v matches 99 ')
 for k,(x,z) in AT.items():s,n=re.subn(rf'at @s run function ultra:slot/turn{k}$',f'at @s positioned {x} ~ {z} run function ultra:slot/turn{k}',s,flags=re.M);assert n==1
