@@ -94,7 +94,7 @@ def gantry(name):
         for z in(.0,14.4):m.box((-.25,0,z-.25),(.25,.4,z+.25),'concrete',(1,1,1),'xXzZY');m.tube((0,.4,z),(0,7.6,z),.15,.13,8,tint=c)
         for y in(6.2,7.4):m.bar((0,y,-.1),(0,y,14.5),.12,tint=c,caps=True)
         for i in range(12):z=i*1.2;m.bar((0,6.2 if i%2 else 7.4,z),(0,7.4 if i%2 else 6.2,z+1.2),.06,tint=c)
-        for nm,z in(name,):m.box((.10,5.6,z-3.3),(.18,8.1,z+3.3),'ribbed',(.62,.64,.66),'xyYzZ');m.sign(nm,(.19,6.85,z),(0,0,-1),(0,1,0),6.6,2.475)
+        for nm,z in(name,):m.box((-.18,5.6,z-3.3),(-.10,8.1,z+3.3),'ribbed',(.62,.64,.66),'XyYzZ');m.sign(nm,(-.19,6.85,z),(0,0,1),(0,1,0),6.6,2.475)      # read by whoever drives on the right
     return f
 for i,(nm,z) in enumerate((('road1',7.),('road2',7.),('road3',7.))):make(f'gantry{i+1}',gantry((nm,z)),[(-.3,-.3,.3,.3,0,7,7,0),(-.3,14.1,.3,14.7,0,7,7,0)])
 def board(m):
@@ -154,14 +154,14 @@ for i in range(int(TOTAL//42)):
     if gap(s,22):continue
     c,t=P_(RING,s,0);stand('mast',*c,t+90,float(terrain.road(*c)))
 for j,s in enumerate(SJ):
-    for u in(1,-1):c,t=P_(RING,s-u*110,u*.55);stand(f'gantry{1+(j+(u<0))%2}',*c,t+(90 if u>0 else -90),float(height(*c)))
+    for u in(1,-1):c,t=P_(RING,s-u*110,u*.55);stand(f'gantry{2 if u>0 else 1}',*c,t+(90 if u>0 else -90),float(height(*c)))
 for k,s in enumerate(np.arange(300,TOTAL-200,620)):
     if gap(s,170):continue
     c,t=P_(RING,s,.55);stand(f'gantry{1+k%2}',*c,t+90,float(height(*c)))
 c,t=P_(RING,REST0-180,.55);stand('gantry3',*c,t+90,float(height(*c)))
 for i,s in enumerate(np.arange(170,TOTAL-100,410)):
     u=24 if i%2 else -24
-    if not gap(s,60) and abs(s-REST0)>90:c,t=P_(RING,s,u);stand('board',*c,t+90+(180 if u>0 else 0))
+    if not gap(s,60) and abs(s-REST0)>90:c,t=P_(RING,s,u);stand('board',*c,t+90+(180 if u<0 else 0))
 for n_,P in ROAD+[('',P) for P in AROUND]:
     for i in range(int(P.L//34)):
         c,t=P_(P,17+i*34.,7.6*(1 if i%2 or n_=='' else -1))

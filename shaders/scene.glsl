@@ -90,8 +90,8 @@ void scene(){
     feet=posed(4);eye=posed(5);misc=posed(6);for(int i=0;i<8;i++){bA[i]=posed(7+i);bQ[i]=posed(15+i);}gO=posed(27);gQ=posed(28);vec4 e=posed(29);noSun=e.x>.5;slim=(int(misc.w+.5)&1)>0;
 #ifdef BLOW
     float shot=e.y;ivec3 w7=ivec3(round(cell(71)*255.));vec3 pivot=misc.xyz;
-    ivec3 b=ivec3(round(cell(59)*255.));blow=vec4(chan(4)+chan(0)-pivot,b.y>0?mod(GameTime*24000.-float(b.z)+4.,256.)-4.:-1.);
-    muzzle=vec4(0.,0.,0.,gO.w<7.5&&shot<66.?shot:-1.);aimed=vec4(0.,0.,1.,float(w7.b));foe=vec4(vec3(chan(7).xy,chan(8).y)+chan(0)-pivot,b.x>0?mod(GameTime*24000.-float(b.x)+4.,256.)-4.:-1.);kinds=vec4(float(b.y),floor(gO.w),float(w7.g),noSun?1.:0.);port=vec4(0.);aside=vec4(0.);
+    ivec3 b=ivec3(round(cell(59)*255.));bool struck=b.y>127;b.y&=127;blow=vec4(chan(4)+chan(0)-pivot,b.y>0?mod(GameTime*24000.-float(b.z)+4.,256.)-4.:-1.);
+    muzzle=vec4(0.,0.,0.,gO.w<7.5&&shot<66.?shot:-1.);aimed=vec4(0.,0.,1.,float(w7.b));foe=vec4(vec3(chan(7).xy,chan(8).y)+chan(0)-pivot,b.x>0?mod(GameTime*24000.-float(b.x)+4.,256.)-4.:-1.);kinds=vec4(float(b.y)+(struck?.25:0.),floor(gO.w),float(w7.g),noSun?1.:0.);port=vec4(0.);aside=vec4(0.);
     if(muzzle.w>-.5){
         int id=int(gO.w);float c=cos(feet.w),s=sin(feet.w);mat3 W=mat3(vec3(c,0.,s),vec3(0.,1.,0.),vec3(-s,0.,c));
         muzzle.xyz=feet.xyz+W*(gO.xyz+qrot(gQ,vec3(0.,GUNM[id])))*PX;aimed.xyz=W*qrot(gQ,vec3(0.,0.,1.));

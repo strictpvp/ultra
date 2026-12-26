@@ -114,7 +114,8 @@ void bangs(inout vec3 col,vec3 d,float dist,ivec2 px){
     }
 #endif
     if(foe.w>=0.&&foe.w<9.){                                          // whoever shoots at the player: a flash there, and the bullets are seen coming
-        vec3 s=foe.xyz-eye.xyz,t=feet.xyz+vec3(0.,1.15,0.)-eye.xyz,e=t-s;float L=length(e),z=float(int(GameTime*24000.-foe.w+.5)&255);e/=max(L,.1);vec3 side=normalize(cross(e,vec3(0.,1.,0.)));t+=side*(h1(z)-.5)*1.3+vec3(0.,(h1(z+1.)-.4)*.9,0.);s+=e*.55;
+        vec3 s=foe.xyz-eye.xyz,t=feet.xyz+vec3(0.,1.15,0.)-eye.xyz,e=t-s;float L=length(e),z=float(int(GameTime*24000.-foe.w+.5)&255);e/=max(L,.1);vec3 side=normalize(cross(e,vec3(0.,1.,0.)));bool struck=fract(kinds.x)>.1;t+=side*(struck?(h1(z)-.5)*.30:(h1(z)<.5?-1.:1.)*(.50+.75*h1(z+2.)))+vec3(0.,(h1(z+1.)-.4)*(struck?.45:.9),0.);      // one that hits ends in the body, the others pass beside it
+        s+=e*.55;
         flash(col,d,dist,s,e,foe.w,.42+.006*L,z);float hd=foe.w*3.4/max(L*.05,1.),r=streak(mix(s,t,clamp(hd-5./L,0.,1.25)),mix(s,t,clamp(hd,0.,1.25)),d,k,u);
         if(hd<1.6&&k>.05&&k<dist+.1){float w=.011+.0013*k;col+=vec3(1.,.66,.28)*(3.4*exp(-r*r/(w*w))+.5*exp(-r*r/(w*w*9.)))*(.25+.75*u);}
         r=streak(s,mix(s,t,clamp(hd,0.,1.2)),d,k,u);if(k>.3&&k<dist+.1){float w=.010+.0010*k;col=mix(col,vec3(lum(lit))*1.1+.02,.30*exp(-r*r/(w*w))*(1.-foe.w/9.));}
