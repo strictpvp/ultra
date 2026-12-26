@@ -141,7 +141,7 @@ bool ultra(){
             }
             if(cls==1&&tint.r>0&&tint.g<12){float s=(128.-float(tint.r))/127.*.62,l=length(N.xz);y+=s;Z=vec2(sin(y),cos(y));p.xz=c+vec2(Z.y,-Z.x)*e.x+Z*e.y;y+=a.y/256.*6.28318;N.xz=vec2(sin(y),cos(y))*l;}
         }
-        if(boat){float q;p.y+=wavesK(p.xz,distance(p.xz,eye.xz),tint.b==200?float(tint.g>>4)/15.:.8,q);}
+        if(boat){float y=float(tint.r)/256.*6.28318;vec2 e=vec2(a.z-128.,b.x-128.)/127.*2.75,Z=vec2(sin(y),cos(y)),c=p.xz-vec2(Z.y,-Z.x)*e.x-Z*e.y;p.y+=afloat(p.xz,c,Z,distance(c,eye.xz),tint.b==200?float(tint.g>>4)/15.:.8);}      // every corner knows how far it is from the middle, and tint.r how the boat lies
         uNormal=N;uProbe=probe(p+N*.12);
     }else{if(!person(cls,mat,v,tint,here,mode,p)){gone();return true;}}
 #undef kind

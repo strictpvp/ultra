@@ -70,12 +70,17 @@ void scene(){
     mode=1;f=normalize(chan(9)+vec3(0.,1e-5,0.));      // where the other one looks
 #endif
     feet=vec4(chan(0)-pivot,move.x);
-    float d=atan(-f.x,f.z)-move.x;d=mod(d+3.14159265,6.2831853)-3.14159265;
+#ifdef OTHER
+    float d=length(f.xz)<.03?0.:atan(-f.x,f.z)-move.x;
+#else
+    float d=headingOf(inv)-move.x;
+#endif
+    d=mod(d+3.14159265,6.2831853)-3.14159265;
     ivec3 w2=ivec3(round(cell(51)*255.)),w3=ivec3(round(cell(55)*255.)),w7=ivec3(round(cell(71)*255.));float shot=w7.r>0?mod(GameTime*24000.-float(w7.g)+4.,256.)-4.:-1.;
     pose(move,chan(2),chan(3),word(0),word(1),vec2(-d,-asin(f.y)),w2,w3,chan(5),shot);
-    if((mode==2||mode==5)&&w2.x==0){float c=cos(feet.w),s=sin(feet.w);vec3 e=eye.xyz-feet.xyz;holdUp(vec3(e.x*c+e.z*s,e.y,-e.x*s+e.z*c)/PX,normalize(vec3(f.x*c+f.z*s,f.y,-f.x*s+f.z*c)),move.z,w3,chan(5).x,shot);}
+    if((mode==2||mode==5)&&(w2.x==0||w2.x==13)){float c=cos(feet.w),s=sin(feet.w);vec3 e=eye.xyz-feet.xyz;holdUp(vec3(e.x*c+e.z*s,e.y,-e.x*s+e.z*c)/PX,normalize(vec3(f.x*c+f.z*s,f.y,-f.x*s+f.z*c)),d,move.z,w3,chan(5).x,shot);}
     misc=vec4(pivot,(slim?1.:0.)+2.*float(mode));
-    float wk=max(-chan(3).z,0.);if(wk>.001){vec2 w=chan(0).xz;float q;feet.y+=wavesK(w,distance(w,pivot.xz+eye.xz),wk,q);}       // in the water, in a boat: up and down with the waves
+    float wk=max(-chan(3).z,0.);if(wk>.001){vec2 w=chan(0).xz,Z=vec2(-sin(move.x),cos(move.x));float q,far=distance(w,pivot.xz+eye.xz);feet.y+=w2.x==17||w2.x==18?wavesK(w,far,wk,q):afloat(w,w+Z*(w2.x==22?1.44:.10),Z,far,wk);}       // in the water, in a boat: up and down with the waves
     for(int i=0;i<4;i++){POSED[i]=inv[i];POSED[23+i]=bE[i];}POSED[4]=feet;POSED[5]=eye;POSED[6]=misc;for(int i=0;i<8;i++){POSED[7+i]=bA[i];POSED[15+i]=bQ[i];}POSED[27]=gO;POSED[28]=gQ;POSED[29]=vec4(noSun?1.:0.,shot,0.,0.);
 }
 #else

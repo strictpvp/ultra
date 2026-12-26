@@ -20,20 +20,25 @@ def fence(P,s0,s1,u,h0,h1,w,tint,mat='concrete'):
 def solids(P,s0,s1,u,w,h):
     n=max(1,round((s1-s0)/2.));k=(s1-s0)/n/2+.05
     for i in range(n):
-        p,d=P.at(s0+(s1-s0)*(i+.5)/n);c=p+side_(d)*u;x=max(abs(d[0])*k,abs(d[1])*w)+.02;z=max(abs(d[1])*k,abs(d[0])*w)+.02;y=float(height(*c));BOX.append((c[0]-x,c[1]-z,c[0]+x,c[1]+z,y-1,y+h,7,0))
+        p,d=P.at(s0+(s1-s0)*(i+.5)/n);c=p+side_(d)*u;x=max(abs(d[0])*k,abs(d[1])*w)+.02;z=max(abs(d[1])*k,abs(d[0])*w)+.02;y=float(terrain.road(*c));BOX.append((c[0]-x,c[1]-z,c[0]+x,c[1]+z,y-1,y+h,7,0))
 # ---- motorway
 TOTAL=RING.L;n=int(round(TOTAL/12.));L=TOTAL/n;SJ=[terrain.S_RING(*j) for j in JOIN];gap=lambda s,k:min(abs((s-c+TOTAL/2)%TOTAL-TOTAL/2) for c in SJ)<k
 REST=A((PADS[0][0]+PADS[0][2])/2,terrain.RZ+38.);REST0=terrain.S_RING(REST[0],terrain.RZ)
+BR=terrain.BRIDGE;q=np.argmin(np.hypot(RING.p[:,0]-BR[0],RING.p[:,1]-terrain.RZ));SA=float(RING.t[q]+BR[0]-RING.p[q,0]);SB=SA+BR[2]-BR[0]      # the bridge is made of its own pieces, see below: from where to where along the ring
+land_=lambda s0,s1:[(a,b) for a,b in((s0,min(s1,SA)),(max(s0,SB),s1)) if b-a>.01]
 for i in range(n):
     s0,s1=i*L,(i+1)*L;m=(s0+s1)/2;rest=abs(m-REST0)<40
-    for u0,u1 in((-13.6,0),(0,13.6)):strip(RING,s0,s1,u0,u1,0.,'asphalt',(.94,.94,.96))
-    for u0,u1 in((-14.8,-13.6),(13.6,14.8)):strip(RING,s0,s1,u0,u1,-.015,'concrete',(.80,.78,.74))
-    if not gap(m,20):
-        fence(RING,s0,s1,0,0,.86,.16,(1.08,1.06,1.02));solids(RING,s0,s1,0,.22,.9)
-        for u in(-.95,.95):strip(RING,s0,s1,u-.08,u+.08,.012,tint=YL)
-    for u in(-11.6,11.6):
-        if not(u<0 and gap(m,15)) and not(u>0 and rest):strip(RING,s0,s1,u-.08,u+.08,.012,tint=W_)
-    for u in(-8.05,-4.5,4.5,8.05):strip(RING,s0,s0+5.,u-.07,u+.07,.012,tint=W_)
+    if not gap(m,20):solids(RING,s0,s1,0,.22,.9)
+    for a,b in land_(s0,s1):
+        for u0,u1 in((-13.6,0),(0,13.6)):strip(RING,a,b,u0,u1,0.,'asphalt',(.94,.94,.96))
+        for u0,u1 in((-14.8,-13.6),(13.6,14.8)):strip(RING,a,b,u0,u1,-.015,'concrete',(.80,.78,.74))
+        if not gap(m,20):
+            fence(RING,a,b,0,0,.86,.16,(1.08,1.06,1.02))
+            for u in(-.95,.95):strip(RING,a,b,u-.08,u+.08,.012,tint=YL)
+        for u in(-11.6,11.6):
+            if not(u<0 and gap(m,15)) and not(u>0 and rest):strip(RING,a,b,u-.08,u+.08,.012,tint=W_)
+    if s0+5<SA or s0>SB:
+        for u in(-8.05,-4.5,4.5,8.05):strip(RING,s0,s0+5.,u-.07,u+.07,.012,tint=W_)
 # ---- link roads; the end at the ring reaches its edge
 CROSS=[]
 for (name,P) in ROAD:
@@ -116,6 +121,22 @@ def light(m):                                                                   
     for i in range(12):t=i*np.pi/6;p=(2.15*np.cos(t),18.4,2.15*np.sin(t));m.bar(p,(p[0],19.4,p[2]),.05,tint=(.2,.2,.22))
     for i in range(12):t=i*np.pi/6;u=t+np.pi/6;m.bar((2.15*np.cos(t),19.4,2.15*np.sin(t)),(2.15*np.cos(u),19.4,2.15*np.sin(u)),.05,tint=(.2,.2,.22))
     m.box((-.55,0,2.2),(.55,2.2,2.6),'planks',(.45,.32,.24),'xXZY')
+def span(m):
+    """Twelve metres of the motorway bridge, x along the road, y from its surface."""
+    c=(.80,.78,.74);g=(.66,.65,.62)
+    for z0,z1 in((-13.6,0),(0,13.6)):m.quad([(-6,0,z0),(-6,0,z1),(6,0,z1),(6,0,z0)],'asphalt',(.94,.94,.96))
+    for z,w,t in((-.95,.08,YL),(.95,.08,YL),(-11.6,.08,W_),(11.6,.08,W_)):m.quad([(-6,.012,z-w),(-6,.012,z+w),(6,.012,z+w),(6,.012,z-w)],'plain',t)
+    for z in(-8.05,-4.5,4.5,8.05):m.quad([(-6,.012,z-.07),(-6,.012,z+.07),(-1,.012,z+.07),(-1,.012,z-.07)],'plain',W_)
+    m.box((-6,0,-.16),(6,.86,.16),'concrete',(1.08,1.06,1.02),'zZY');m.box((-6,-.40,-14.8),(6,-.02,14.8),'concrete',g,'y')
+    for s in(-1,1):
+        a,b=sorted((s*13.6,s*14.8));m.box((-6,-.62,a),(6,.20,b),'concrete',c,'zZYy');a,b=sorted((s*14.38,s*14.72));m.box((-6,.20,a),(6,.62,b),'concrete',(.92,.90,.86),'zZY')
+        for x in(-4.5,-1.5,1.5,4.5):m.box((x-.05,.62,s*14.55-.05),(x+.05,1.06,s*14.55+.05),'plain',(.42,.45,.48),'xXzZ')
+        m.box((-6,1.06,s*14.55-.06),(6,1.16,s*14.55+.06),'plain',(.50,.53,.56),'yYzZ')
+    for z in(-11.5,-5.8,0,5.8,11.5):m.box((-6,-1.25,z-.32),(6,-.40,z+.32),'concrete',g,'zZy')
+def pillar(m):
+    g=(.72,.71,.68);m.box((-.85,-2.05,-12.8),(.85,-1.25,12.8),'concrete',g)
+    for z in(-10,0,10):m.tube((0,-10.2,z),(0,-2.05,z),.78,.72,14,'concrete',g)
+make('span',span,[]);make('pillar',pillar,[(-.85,-12.8,.85,12.8,-2.05,-1.25,7,0)]+[(-.7,z-.7,.7,z+.7,-10.2,-2.05,7,0) for z in(-10,0,10)])
 make('light',light,[(-2.3,-2.3,2.3,2.3,0,18.4,7,0)])
 def jetty(m):                                                                   # wooden landing stage, from the shore along +z
     c=(.62,.50,.38)
@@ -131,7 +152,7 @@ P_=lambda P,s,u:(lambda p,d:(p+side_(d)*u,np.degrees(np.arctan2(d[0],d[1]))))(*P
 for i in range(int(TOTAL//42)):
     s=20+i*42.
     if gap(s,22):continue
-    c,t=P_(RING,s,0);stand('mast',*c,t+90,float(height(*c)))
+    c,t=P_(RING,s,0);stand('mast',*c,t+90,float(terrain.road(*c)))
 for j,s in enumerate(SJ):
     for u in(1,-1):c,t=P_(RING,s-u*110,u*.55);stand(f'gantry{1+(j+(u<0))%2}',*c,t+(90 if u>0 else -90),float(height(*c)))
 for k,s in enumerate(np.arange(300,TOTAL-200,620)):
@@ -160,6 +181,16 @@ for x0,z0,x1,z1 in STATIONS:
     for i in range(4):
         for j in range(4):pad(W,x0+(x1-x0)*i/4,z0+(z1-z0)*j/4,x0+(x1-x0)*(i+1)/4,z0+(z1-z0)*(j+1)/4,-.02)
 for i in range(18):x=a[0]+10+i*2.7+(56 if i>8 else 0);pad(W,x,a[3]-6.5,x+.1,a[3]-1.2,.0,'plain',W_)
+# ---- the motorway bridge: the pieces for close by, and the whole of it, a little smaller, for far away
+x0,z0,x1,z1,y=BR;zm=terrain.RZ;PILLAR=[(x0+x1)/2+s*13 for s in(-1,1)]
+for i in range(6):stand('span',x0+6+12*i,zm,0,y)
+for x in PILLAR:
+    stand('pillar',x,zm,0,y);F.box((x-.8,y-2.,zm-12.7),(x+.8,y-1.3,zm+12.7),'concrete',(.72,.71,.68),'xXzZy')
+    for z in(-10,0,10):F.box((x-.5,y-10.2,zm+z-.5),(x+.5,y-2.,zm+z+.5),'concrete',(.72,.71,.68),'xXzZ')
+BOX+=[(x0,z0,x1,z1,y-1.25,y,7,0)]+[(x0,zm+s*14.55-.17,x1,zm+s*14.55+.17,y-1,y+1.1,7,0) for s in(-1,1)]
+FAR_=[(i*RING.L/int(np.ceil(RING.L/24.)),(i+1)*RING.L/int(np.ceil(RING.L/24.))) for i in range(int(np.ceil(RING.L/24.)))];gone_=[(a,b) for a,b in FAR_ if b>SA and a<SB];u0,u1=[x0+s-SA for s in(gone_[0][0],gone_[-1][1])]
+F.quad([(u0,y-.04,zm-14.7),(u0,y-.04,zm+14.7),(u1,y-.04,zm+14.7),(u1,y-.04,zm-14.7)],'asphalt',(.92,.92,.94));F.box((u0,y-1.2,zm-14.7),(u1,y-.04,zm+14.7),'concrete',(.72,.71,.68),'yzZ')
+for s in(-1,1):F.box((x0,y-.04,zm+s*14.55-.14),(x1,y+.58,zm+s*14.55+.14),'concrete',(.92,.90,.86),'zZYxX')
 # ---- harbour: a long pier with boats and a lighthouse at its head
 PX0,PZ0=560.,float(terrain.coast(560.))-26;PZ1=PZ0+190;top=SEA+2.4
 def dry(x,z):return float(height(x,z))
@@ -183,7 +214,7 @@ for i in range(8):                                                              
     yy=float(land(PX0,PZ0-4))+(top-float(land(PX0,PZ0-4)))*(i+1)/9;F.box((PX0-3.5,yy-1.6,PZ0-4+i*.5),(PX0+3.5,yy,PZ0),'concrete',(.9,.88,.84),'xXzY');BOX.append((PX0-3.5,PZ0-4+i*.5,PX0+3.5,PZ0,yy-2,yy,7,0))
 # ---- trees
 def free(x,z,r):
-    if min(rectd(x,z,a) for a in RECT)<r+5 or min(rectd(x,z,a) for a in PADS+STATIONS)<r+3 or height(x,z)<SEA+3.2:return False
+    if min(rectd(x,z,a) for a in RECT)<r+5 or min(rectd(x,z,a) for a in PADS+STATIONS)<r+3 or terrain.road(x,z)<SEA+3.2:return False
     return np.hypot(RING.p[:,0]-x,RING.p[:,1]-z).min()>HALF+4+r and all(np.hypot(P.p[:,0]-x,P.p[:,1]-z).min()>8.5+r for P in[P for _,P in ROAD]+AROUND)
 T=[];seed=[]
 while len(T)<1500:
@@ -226,12 +257,15 @@ for g,(x,z) in enumerate(SITES):
         k=[(u+a_,v+b_) for a_ in(-w,0,w) for b_ in(-d,d)]
         if all(free(*q,3.) for q in k):slab(u,v,w,d,(48 if tall else 28)+14*R.random(),C_[g%5]);E.append((u,v,w+3));N_+=1
 PUT=[p for p in PUT if not(p[0].startswith('tree') and any(np.hypot(p[1]-u,p[3]-v)<q+3 for u,v,q in E))]
+assert not any(float(terrain.flow(np.array(u),np.array(v)))<q+30 for u,v,q in E)
+PUT=[p for p in PUT if p[0] in('span','pillar','mast','jetty') or float(terrain.flow(np.array(p[1]),np.array(p[3])))>30 or float(land(p[1],p[3]))>SEA+2.5]      # what would stand in the river
 # ---- sea, and everything that can be seen from afar
 for P,w,st in[(RING,14.8,24.)]+[(P,7.,16.) for _,P in ROAD]+[(P,7.,16.) for P in AROUND]:
     k=int(np.ceil(P.L/st))
-    for i in range(k):strip(P,i*P.L/k,(i+1)*P.L/k,-w,w,-.05,'asphalt',(.92,.92,.94),FAR)
+    for i in range(k):
+        if P is not RING or not((i+1)*P.L/k>SA and i*P.L/k<SB):strip(P,i*P.L/k,(i+1)*P.L/k,-w,w,-.05,'asphalt',(.92,.92,.94),FAR)
 if __name__=='__main__':
-    names=list(I);out=dict(put=np.array([(names.index(n),x,y,z,t) for n,x,y,z,t in PUT]),names=names,rest=REST,boat=np.array(BOAT,float),box=np.array(BOX),lod=np.array([(l[1],l[2],l[3]) if l else (0,0,0) for _,_,l in I.values()],float))
+    names=list(I);out=dict(put=np.array([(names.index(n),x,y,z,t) for n,x,y,z,t in PUT]),names=names,rest=REST,boat=np.array(BOAT,float),deck=np.array([BR,(PX0-3.5,PZ0,PX0+3.5,PZ1,top),(PX0-14,PZ1,PX0+14,PZ1+20,top)]),box=np.array(BOX),lod=np.array([(l[1],l[2],l[3]) if l else (0,0,0) for _,_,l in I.values()],float))
     def few(a,q=.03):
         u,i=np.unique(np.round(a['tint']/q).astype(int),axis=0,return_inverse=True);a['tint']=np.stack([np.bincount(i.ravel(),a['tint'][:,j])/np.bincount(i.ravel()) for j in range(3)],1)[i.ravel()];return a
     for n,m in dict(w=W,far=FAR,f=F,d=D).items():out.update({f'{n}_{k}':v for k,v in few(m.arrays()).items()})

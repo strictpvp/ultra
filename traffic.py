@@ -142,7 +142,7 @@ def drives():
             for _ in range(8):vv=np.minimum(vv,np.roll(vv,-1)+1.6)                    # slow down before a bend
             m=(np.roll(d,1,0)+d)/2;h=yaw(*m.T);b=blocked(x,z,h,K);q=b.copy()
             for k in(-2,-1,1,2):q=np.maximum(q,np.roll(b,k)*(1-.22*abs(k)))
-            q=np.minimum(soften(q[:,None],.6)[:,0],3.3);g=np.radians(h);x,z=x+np.cos(g)*q,z+np.sin(g)*q;vv=np.where(q>.5,np.minimum(vv,6.),vv);d=np.stack([np.roll(x,-1)-x,np.roll(z,-1)-z],1);m=(np.roll(d,1,0)+d)/2;h=yaw(*m.T);o.append(np.stack([x,z,T.height(x,z),h,vv],1))
+            q=np.minimum(soften(q[:,None],.6)[:,0],3.3);g=np.radians(h);x,z=x+np.cos(g)*q,z+np.sin(g)*q;vv=np.where(q>.5,np.minimum(vv,6.),vv);d=np.stack([np.roll(x,-1)-x,np.roll(z,-1)-z],1);m=(np.roll(d,1,0)+d)/2;h=yaw(*m.T);o.append(np.stack([x,z,T.road(x,z),h,vv],1))
     def block(x0,z0,x1,z1,v=9.):l=lambda z:MAIN if z%64==0 else 1.8;add([([(x0,z0),(x1,z0)],l(z0),v),([(x1,z0),(x1,z1)],3.,v*.8),([(x1,z1),(x0,z1)],l(z1),v),([(x0,z1),(x0,z0)],3.,v*.8)])        # main streets 11 m wide, the crossing ones 12, back streets 7
     for a in((-192,-128,192,0),(-256,0,128,128),(-128,-128,256,128),(-192,-41.5,64,41.5),(0,86.5,256,169.5),(-256,-169.5,0,-86.5),(64,-41.5,192,128),(-128,41.5,0,169.5),(448,448,704,489.5),(512,406.5,640,448),(-832,-448,-576,-406.5),(-768,-489.5,-640,-448)):block(*a)
     E,W=(986.4,0),(-986.4,0);main=[([(-304,0),(-200,0)],2.8,10.),([(-200,0),(200,0)],MAIN,10.),([(200,0),(304,0)],2.8,10.)]

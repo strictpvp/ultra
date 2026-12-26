@@ -62,12 +62,12 @@ void pose(vec3 move,vec3 lean,vec3 fly,ivec2 act,ivec2 land,vec2 view,ivec3 what
         }
     }
     // --- weapon: put the old one away, take the new one out, then low, aimed or reloading
-    float free_=what.x>0?0.:1.,aim=clamp(hold.x,0.,1.);int now_=weapon.x&3,was=(weapon.x>>2)&3,id=gunIn(weapon,now_);gunKind=8;float sw=weapon.y>0?max(mod(ticks-float(weapon.y)+4.,256.)-4.,0.):99.;
+    bool roll=what.x==13;float free_=what.x>0&&!roll?0.:1.,aim=clamp(hold.x,0.,1.);int now_=weapon.x&3,was=(weapon.x>>2)&3,id=gunIn(weapon,now_);gunKind=8;float sw=weapon.y>0?max(mod(ticks-float(weapon.y)+4.,256.)-4.,0.):99.;
     float kick=shot>=0.&&shot<6.?exp(-shot*(id==2||id==3?.5:.9))*GUNK[min(id,6)]:0.;
     if(free_>0.){
         if(sw<6.&&was<2){clip(was==0?28:32,0.,false);arms(1.);clip(was==0?30:34,0.,false);float k=ease(sw/6.);for(int j=LS;j<40;j++)if(j<LL||j>=GP)P[j]=mix(P[j],Q[j],k);gunKind=gunIn(weapon,was);}
         else if(now_<2){
-            int lo=now_==0?28:32;clip(lo,0.,false);float run=smoothstep(4.2,6.,s)*(1.-aim);arms(1.-.25*run);gunKind=id;
+            int lo=now_==0?28:32;clip(lo,0.,false);float run=roll?0.:smoothstep(4.2,6.,s)*(1.-aim);arms(1.-.25*run);gunKind=id;
             if(sw<14.){clip(lo+2,0.,false);float k=1.-ease((sw-6.)/8.);for(int j=LS;j<40;j++)if(j<LL||j>=GP)P[j]=mix(P[j],Q[j],k);}
             float re=weapon.z>0?mod(ticks-float(weapon.z)+4.,256.)-4.:-1.,L=GUNL[id];
             if(re>=0.&&re<L){clip(lo+3,re/L,false);float k=ease(re/4.)*(1.-ease((re-L+5.)/5.));for(int j=LS;j<40;j++)if(j<LL||j>=GP)P[j]=mix(P[j],Q[j],k);aim*=1.-k;}
@@ -79,10 +79,11 @@ void pose(vec3 move,vec3 lean,vec3 fly,ivec2 act,ivec2 land,vec2 view,ivec3 what
     // The head follows the view as far as a neck goes, the chest helps a little.
     float y=clamp(view.x,-1.35,1.35)*smoothstep(3.1,2.2,abs(view.x))*(1.-aim*free_)*(gunKind<8?.55:1.);
     P[CH+2]+=y*.18;if(gunKind<8)P[HE+2]+=y*.5;else P[HE+2]=mix(P[HE+2],y*.62-P[PR+2]*.5-P[CH+2]*.5,.75);P[HE+1]+=clamp(view.y,-.7,.8)*mix(.42,.30,aim);P[CH+1]+=clamp(view.y,-.9,.9)*aim*free_*.72;
+    bool armed=gunKind<8;                    // in a roll the arms keep hold of the gun
     if(what.x>0||what.z>0){                  // motions that take the whole body
         float t=mod(ticks-float(what.y)+4.,256.)-4.;if(t<0.)t=t<-3.9?200.:0.;for(int k=0;k<40;k++)R[k]=P[k];
-        if(what.x>0){if(what.z>0&&t<5.){state(what.z,200.);blend(1.);for(int k=0;k<40;k++)R[k]=P[k];}state(what.x,t);for(int k=0;k<40;k++)P[k]=mix(R[k],Q[k],ease((t+.3)/(what.x>18?3.:what.x>16?9.:what.x>12&&what.x<16||what.x==9?2.5:5.)));if(what.x==4||what.x==5||what.x==7){float e=ease((t-ST[what.x]+6.)/6.);for(int k=0;k<40;k++)P[k]=mix(P[k],R[k],e);}}
-        else if(t<6.){state(what.z,200.);for(int k=0;k<40;k++)P[k]=mix(Q[k],P[k],ease(t/6.));}
+        if(what.x>0){if(what.z>0&&t<5.){state(what.z,200.);blend(1.);for(int k=0;k<40;k++)R[k]=P[k];}state(what.x,t);for(int k=0;k<40;k++)if(!(roll&&armed&&(k>=LS&&k<LL||k>=GP)))P[k]=mix(R[k],Q[k],ease((t+.3)/(what.x>18?3.:what.x>16?9.:what.x>12&&what.x<16||what.x==9?2.5:5.)));if(what.x==4||what.x==5||what.x==7){float e=ease((t-ST[what.x]+6.)/6.);for(int k=0;k<40;k++)P[k]=mix(P[k],R[k],e);}}
+        else if(t<6.){state(what.z,200.);for(int k=0;k<40;k++)if(!(what.z==13&&armed&&(k>=LS&&k<LL||k>=GP)))P[k]=mix(Q[k],P[k],ease(t/6.));}
         if(what.x==1||what.x==2||what.x==3||what.x>16){P[HE+2]+=clamp(view.x,-1.2,1.2)*.8*smoothstep(3.1,2.2,abs(view.x));P[HE+1]+=clamp(view.y,-.6,.6)*.4;}
     }
     // --- frames
@@ -110,13 +111,13 @@ vec4 axes(vec3 X,vec3 Y,vec3 Z){
     float s=sqrt(1.+Z.z-X.x-Y.y)*2.;return vec4(Z.x+X.z,Z.y+Y.z,.25*s*s,X.y-Y.x)/s;
 }
 void limb(int i,vec3 hand,vec3 from){vec3 d=normalize(hand-from);place(i,hand-d*11.,normalize(vec4(cross(vec3(0.,1.,0.),d),1.+d.y)),vec2(0.),0.,0.);}
-void holdUp(vec3 E,vec3 D,float speed,ivec3 weapon,float aim,float shot){
+void holdUp(vec3 E,vec3 D,float head,float speed,ivec3 weapon,float aim,float shot){
     int now_=weapon.x&3,id=gunIn(weapon,now_);if(now_>1)return;
     float ticks=GameTime*24000.,sw=weapon.y>0?max(mod(ticks-float(weapon.y)+4.,256.)-4.,0.):99.,re=weapon.z>0?mod(ticks-float(weapon.z)+4.,256.)-4.:-1.,L=GUNL[id];
-    float up=ease((sw-3.)/9.),run=smoothstep(4.2,6.,speed)*(1.-aim),load=re>=0.&&re<L?ease(re/6.)*(1.-ease((re-L+7.)/7.)):0.,kick=shot>=0.&&shot<6.?exp(-shot*(id==2||id==3?.5:.9))*GUNK[id]:0.;aim=clamp(aim,0.,1.)*(1.-load)*up;
+    float up=ease((sw-3.)/9.),run=smoothstep(4.2,6.,speed)*(1.-aim)*(shot<0.?1.:smoothstep(9.,22.,shot)),load=re>=0.&&re<L?ease(re/6.)*(1.-ease((re-L+7.)/7.)):0.,kick=shot>=0.&&shot<6.?exp(-shot*(id==2||id==3?.5:.9))*GUNK[id]:0.;aim=clamp(aim,0.,1.)*(1.-load)*up;
     if(id==3&&aim>.72){gunKind=8;gO=vec4(0.,-99.,0.,8.);gQ=vec4(0.,0.,0.,1.);for(int i=2;i<4;i++)place(i,vec3(0.,-99.,0.),vec4(0.,0.,0.,1.),vec2(0.),0.,0.);return;}      // the eye is at the telescope: nothing but the picture in it
     float w=ticks*.42,b=min(speed,5.)*.05*(1.-aim*.85);
-    vec3 X=normalize(cross(vec3(0.,1.,0.),D)),Y=cross(D,X);                                   // left and up
+    vec3 X=vec3(cos(head),0.,sin(head)),Y=cross(D,X);                                         // left and up; from the heading, which there is when one looks straight up or down as well
     vec3 o=now_==0?mix(vec3(-3.7,-4.7,6.6),vec3(0.,-GUNY[id],5.2),aim):mix(vec3(-3.2,-3.9,9.),vec3(0.,-GUNY[id],9.6),aim);
     o+=vec3(sin(w)*b,-abs(cos(w))*b,0.)+vec3(0.,-9.*(1.-up)-1.4*load-1.2*run,-kick*.9)+vec3(1.2*load,0.,0.);
     float pitch=-.75*(1.-up)+.30*load+kick*.05-.18*run,roll=-.55*load,yaw=.55*run+.10*load+.035*(1.-aim);

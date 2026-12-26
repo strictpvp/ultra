@@ -176,7 +176,7 @@ def street(s,u,models):
         for c,k in(((0,3),(0,2)),((1,2),(1,3))):
             for e,v in enumerate(k):raw[:,c,3+e]=np.round(lr[:,v]*255)[:,None]
         ao=np.zeros((f,4,4));ao[...,0]=np.round(np.clip(g('ao'),0,1)*255);wh=g('wheel');ao[...,1]=np.round(wh[...,1]/(2*np.pi)*256)%256;far_=np.where(wh[...,0]>2,2.,.45);ao[...,2]=np.round(wh[...,3]/far_*127+128);ao[...,3]=np.round(wh[...,2]/far_*127+128);ao=np.clip(ao,0,255) if n[-1]=='_' else ao;assert ao.min()>=0 and ao.max()<256;t=g('T');t=t-np.round(t.mean(1,keepdims=True)/12)*12
-        kind=2+8*wh[:,0,0].astype(int);mat=g('mat');same=[(int(a),int(b),*c) for a,b,c in zip(kind,mat,raw[:,0,:3].astype(int).tolist())];sort=np.concatenate([g('N').reshape(f,12)*127,(raw[:,:2,3:5].reshape(f,4)*1.6),ao[...,0]*.5,ao[...,1:].reshape(f,12)*np.where(kind>2,4.,0.)[:,None]],1)
+        kind=2+8*wh[:,0,0].astype(int);mat=g('mat');same=[(int(a),int(b),*c) for a,b,c in zip(kind,mat,raw[:,0,:3].astype(int).tolist())];sort=np.concatenate([g('N').reshape(f,12)*127,(raw[:,:2,3:5].reshape(f,4)*1.6),ao[...,0]*.5,ao[...,1:].reshape(f,12)*np.where((kind>2)|(n[:4]=='boat'),4.,0.)[:,None]],1)
         i=np.full(f,-1)
         if n[-1]=='_':
             for q,k in enumerate(same):
@@ -223,7 +223,7 @@ def street(s,u,models):
     q=u.parent/'minecraft/textures/misc/enchanted_glint_item.png';sheet.png(q,soft);data(q.with_name(q.name+'.mcmeta'),dict(texture=dict(blur=True)))
     sheet.png(u/'textures/effect/vol.png',np.repeat(im[...,None],3,2))
     c=np.zeros((1,512,3));c[0,:len(pal)]=pal/2;[place(25,u8(c)[:,64*k:64*k+64],489,100+k) for k in range(8)];ims=dict(m0=MIP[0],g0=sg0,ls=ls,la=li[:2048],lb=li[2048:],m1=MIP[1],bd=band);ims={k:s.image(v) for k,v in ims.items()};at=s.finish();at={k:at[v] for k,v in ims.items()};bx,by=at['bd'];B_=lambda k,x=0,y=0:(bx+k%7*576+x,by+k//7*256+y);iv=lambda q:f'ivec2({int(q[0])},{int(q[1])})';arr=lambda n,l:f'const ivec2 {n}[{len(l)}]=ivec2[{len(l)}]('+','.join(map(iv,l))+');\n'
-    TILES=vec('float','SRCX',[town.SRC[k] for k in 'LABCR'])+vec('float','LEVEL',lv);lx,ly=B_(25)
+    DECK=U['deck'].tolist();TILES=f'const int DECKS={len(DECK)};const vec4 DECK[{len(DECK)}]=vec4[{len(DECK)}]('+','.join('vec4(%.2f,%.2f,%.2f,%.2f)'%tuple(d[:4]) for d in DECK)+');\n'+vec('float','DECKY',[d[4] for d in DECK])+vec('float','SRCX',[town.SRC[k] for k in 'LABCR'])+vec('float','LEVEL',lv);lx,ly=B_(25)
     SH8=[(1,1,1),(1.10,.98,.84),(.84,.94,1.08),(1.06,.86,.80),(.88,1.02,.88),(1.12,1.08,.98),(.80,.80,.86),(1.10,.92,.94)]
     TEX=f'const float SPAN={sheet.SPAN:.1f},LONG={LONG:.1f},FAR={town.FAR:.1f},NEARBY={town.NEARBY:.1f},RT={town.RT:.1f};\n'+arr('MIP',[at['m0'],at['m1'],B_(20),B_(26),B_(25,361),B_(25,489),B_(25,489,64),B_(25,521,64)])+arr('SIGN',[at['g0'],at['g0'],at['g0'],B_(26,256),B_(25,361,128)])+arr('SOFT',spot)+f'const vec2 SOFTLY=vec2(1./{soft.shape[1]}.,1./{soft.shape[0]}.);\n'+arr('LIND',[at['la'],(at['la'][0],at['la'][1]+1024),at['lb']])+''.join(f'const ivec2 {n}={iv(q)};\n' for n,q in dict(BAND=(bx,by),PALETTE=B_(25,489,100),LSKY=at['ls'],BONES=(at['g0'][0],at['g0'][1]+2020),BLOCK=s.block).items())+f'const int MAIN={sheet.MAIN};\n'+'ivec2 slot(int k){return BAND+ivec2(k%7*576,k/7*256);}\n'+f'const ivec2 LAND={iv((lx,ly))},TILEMAP={iv((lx+T.NX,ly))};\n'
     TEX+=vec('float','SIZE',X['size'])+vec('float','ROUGH',[*X['rough'],.45])+vec('int','METAL',[*X['metal'],0])+vec('vec3','PAINT',C['paints'])+vec('vec3','SHADE',SH8)+'const uint SLIM[4]=uint[4]('+','.join(f'{sum(b<<i for i,b in enumerate(slim[k:k+32]))}u' for k in range(0,128,32))+');\n'+f'const int LAW[2]=int[2]({skins.POLICE[0]},{skins.POLICE[1]});\n'
@@ -259,7 +259,7 @@ def resources(rp):
     data(mc/'sounds.json',{k:dict(replace=True,sounds=[]) for k in('ambient.cave',*(f'block.cobweb.{i}' for i in('break','step','place','hit','fall')))})
     data(u/'sounds.json',sounds.table())
     # --- shaders
-    LAKES='const vec3 LAKE[4]=vec3[4](%s);'%','.join('vec3(%.1f,%.1f,%.1f)'%(x,z,max(a,b)) for x,z,a,b,_ in town.T.LAKE);inc=u/'shaders/include';post=u/'shaders/post'
+    LAKES='const vec3 LAKE[4]=vec3[4](%s);'%','.join('vec3(%.1f,%.1f,%.1f)'%(x,z,max(a,b)) for x,z,a,b,_ in town.T.LAKE)+'const vec4 STREAM=vec4(%.1f,%.1f,%.1f,%.1f);'%(*town.T.RIVER.p[8],*town.T.RIVER.p[-12]);inc=u/'shaders/include';post=u/'shaders/post'
     for f in SH.glob('*.glsl'):
         if not f.name.startswith('item_'):text(inc/f.name,f.read_text().replace('//CLIPS',clips).replace('//GUNSV',gunv).replace('//GUNSF',gunf).replace('//PROPS',PROPS).replace('//TILES',TILES).replace('//LAKES',LAKES))
     for f in SH.glob('*.?sh'):text(post/f.name,f.read_text().replace('//WIDE',','.join(f'{w:.1f}' for w in wide)).replace('//GUNSL',gunl).replace('//GUNSR',gunr))

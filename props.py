@@ -15,9 +15,10 @@ def private(fn):
     def f(name,*l):fn(name,[re.sub(r'#g_(\w+) w\b',r'#\1 v',re.sub(r'(#\w+) v\b',r'\1 w',x)) for x in flat(*l)])
     return f
 def functions(fn,kinds):
+    BOAT=PN.index('boat')
     f=private(fn);phys.functions(f)
     f('phys/ground',calc('g_gx=px;g_gz=pz;g_by=py;g_who=1;g_ground_=0'),'function ultra:ground','function ultra:frame',when('g_town==1',calc('g_gl=g_oy')),calc('fl=g_gl;g_bx=px-g_ox;g_bz=pz-g_oz;g_by=py-g_oy'),
-      when('g_town==1',calc('g_zn=(g_bx+1440000)//160000*8+(g_bz+640000)//160000'),'execute store result storage ultra:g z int 1 run scoreboard players get #g_zn v','function ultra:zone_ with storage ultra:g'),calc('g_ox=0;g_oy=0;g_oz=0;g_bx=px;g_bz=pz;g_by=py'),'function ultra:outer_ with storage ultra:g',when(f's.kind=={PN.index("boat")}',calc('fl=max(fl,-94500)')))
+      when('g_town==1',calc('g_zn=(g_bx+1440000)//160000*8+(g_bz+640000)//160000'),'execute store result storage ultra:g z int 1 run scoreboard players get #g_zn v','function ultra:zone_ with storage ultra:g'),calc('g_ox=0;g_oy=0;g_oz=0;g_bx=px;g_bz=pz;g_by=py'),'function ultra:outer_ with storage ultra:g',when(f's.kind=={BOAT}',calc('fl=max(fl,-94500)')))
     f('phys/near',calc('t=g_k4-3000'),'execute if score #g_by v < #t v run return 0',calc('s0=g_k0-g_bx;s1=g_bx-g_k1;s2=g_k2-g_bz;s3=g_bz-g_k3;mx=max(s0,s1,s2,s3)'),'execute if score #g_by v >= #g_k5 v run return run function ultra:phys/top','execute if score #mx v matches 9000.. run return 0',
       when('mx==s0',calc('hasx=-1;atx=g_k0+g_ox'),'return 0'),when('mx==s1',calc('hasx=1;atx=g_k1+g_ox'),'return 0'),when('mx==s2',calc('hasz=-1;atz=g_k2+g_oz'),'return 0'),calc('hasz=1;atz=g_k3+g_oz'))
     f('phys/top',when('mx<=0',calc('t=g_k5+g_oy;fl=max(fl,t)')))
@@ -33,10 +34,12 @@ def functions(fn,kinds):
     fn('prop/going','tag @s remove u.near','tag @s remove u.close','tag @s remove u.prop','tag @s add u.going','scoreboard players set #gone_ v 4','execute if score @s u.slot matches 1.. run function ultra:prop/free')
     fn('prop/free','data modify storage ultra:s free append value 0','execute store result storage ultra:s free[-1] int 1 run scoreboard players get @s u.slot',calc('s.slot=0'),'function ultra:prop/tint')
     fn('prop/take','execute store result score @s u.slot run data get storage ultra:s free[-1]','data remove storage ultra:s free[-1]','function ultra:prop/tint')
-    fn('prop/tint',calc('t=(s.paint+s.do*12)*256+s.slot'),when('s.do>0',calc('t+=s.dw')),'execute store result entity @s item.components."minecraft:custom_model_data".colors[0] int 1 run scoreboard players get #t v')
+    fn('prop/tint',calc('t=(s.paint+s.do*12)*256+s.slot'),when(f's.do>0 or s.kind=={BOAT}',calc('t+=s.dw')),'execute store result entity @s item.components."minecraft:custom_model_data".colors[0] int 1 run scoreboard players get #t v')
     st=lambda path,k,n:f'execute store result storage ultra:t p.transformation.{path} float {k} run scoreboard players get {n}'
     fn('prop/send','data modify storage ultra:t p set value {start_interpolation:0,transformation:{translation:[0f,0f,0f],left_rotation:[0f,0f,0f,1f],scale:[2f,2f,2f],right_rotation:[0f,0f,0f,1f]}}',calc(f'tx=s.px-s.hx;ty=s.py+{-mc.LOW*10000};tz=s.pz-s.hz'),
-       *[st(f'translation[{i}]','0.0001',f'#{n} v') for i,n in enumerate(('tx','ty','tz'))],*[st(f'left_rotation[{i}]','0.0000666667','@s u.'+n) for i,n in enumerate(('qx','qy','qz','qw'))],'data modify entity @s {} merge from storage ultra:t p','tag @s add u.off','execute if score #tx v matches -30000..30000 if score #tz v matches -30000..30000 run tag @s remove u.off')
+       *[st(f'translation[{i}]','0.0001',f'#{n} v') for i,n in enumerate(('tx','ty','tz'))],*[st(f'left_rotation[{i}]','0.0000666667','@s u.'+n) for i,n in enumerate(('qx','qy','qz','qw'))],'data modify entity @s {} merge from storage ultra:t p','tag @s add u.off','execute if score #tx v matches -30000..30000 if score #tz v matches -30000..30000 run tag @s remove u.off',when(f's.kind=={BOAT}','function ultra:prop/yaw'))
+    # a boat tells the picture how it lies, see afloat in waves.glsl
+    fn('prop/yaw',calc('bdx=dx;bdz=dz;bdh=dh'),'function ultra:front','function ultra:dir',calc('s.dw=(72000-dh)%36000*256//36000*65536;dx=bdx;dz=bdz;dh=bdh'),'function ultra:prop/tint')
     # every half second: which things are near, and which of them cast a dynamic shadow
     fn('prop/far','tag @s remove u.close','tag @s remove u.near')
     # most are far away and lie still: they need no more than that

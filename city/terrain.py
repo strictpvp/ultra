@@ -97,6 +97,9 @@ def near(P,x,z,far=120.):
     return b,s.astype(int)
 H=N.copy();DROP=np.zeros_like(H);S_RING=lambda x,z:float(RING.t[np.argmin(np.hypot(RING.p[:,0]-x,RING.p[:,1]-z))]);hr=profile(RING,[],.055)
 for a in PADS:q=S_RING((a[0]+a[2])/2,RZ);v=float(np.interp(q,RING.t,hr));hr=profile(RING,[(q+o,v) for o in range(-90,91,30)],.055)
+# the river from the southern end of the big lake to the sea, and the bridge of the motorway over it: x, z, x, z, height of the road. The road is level there
+RIVER=Path(curve([(-642,300),(-640,365),(-655,440),(-628,530),(-607,605),(-607,675),(-592,740),(-600,815)]));BRIDGE=(-643.,RZ-14.8,-571.,RZ+14.8,-2.5)
+for q,w in[(RING.t,1-ss(44,96,np.abs(RING.p[:,0]+607)))]:w=np.where(RING.p[:,1]>RZ-1,w,0);hr=hr*(1-w)+BRIDGE[4]*w
 def lay(P,h,half,wide):
     """Shapes the land along a road."""
     b,s=near(P,gx,gz);t=h[s];w=ss(half+12.5,half+12.5+wide,b);H[:]=t*(1-w)+H*w;DROP[:]=np.maximum(DROP,.45*ss(half+10.5,half+2.5,b))
@@ -112,7 +115,14 @@ for a in RECT:q=rectd(gx,gz,a);w=ss(26,60,q);H[:]=np.where(q<26,a[4],H);DROP[:]=
 STATION=[(x,a[3]+OFFSET+18. if s>0 else a[1]-OFFSET-18.,0 if s>0 else 180,a[4]) for i,x,s in((0,-72,1),(0,88,-1),(1,592,1),(2,-700,1)) for a in[RECT[i]]]
 STATIONS=[(x-17.,z-11.,x+17.,z+23.) if t==0 else (x-17.,z-23.,x+17.,z+11.) for x,z,t,_ in STATION]
 for a,(*_,v) in zip(STATIONS,STATION):q=rectd(gx,gz,a);w=ss(9,46,q);H[:]=v*(1-w)+H*w;DROP[:]=np.maximum(DROP,.45*ss(16,8.5,q))
-H=np.clip(H,-30,220);height=lambda x,z:bil(H,x,z);land=lambda x,z:bil(H-DROP,x,z)
+H=np.clip(H,-30,220);ROADS=H.copy()                                                     # before the river: the bridge goes on at the height of the road
+def flow(x,z):
+    """How far from the middle of the river."""
+    p=RIVER.p;d=np.full(np.shape(x),1e9)
+    for a,b in zip(p,p[1:]):e=b-a;t=np.clip(((x-a[0])*e[0]+(z-a[1])*e[1])/(e@e),0,1);d=np.minimum(d,np.hypot(x-a[0]-t*e[0],z-a[1]-t*e[1]))
+    return d
+q=flow(gx,gz);w=np.minimum(H,np.interp(q,[0,9,17,60,61],[-11.8,-11.5,SEA,SEA+43*.55,300]));DROP[w<H-.02]=0;H=w
+road=lambda x,z:bil(ROADS,x,z);height=lambda x,z:bil(H,x,z);land=lambda x,z:bil(H-DROP,x,z)
 if __name__=='__main__':
     import cairo;print('ring %.0f m, links %s'%(RING.L,[round(P.L) for _,P in ROAD]),'heights %.1f .. %.1f'%(H.min(),H.max()));h=height(*RING.p.T);print('ring heights %.1f .. %.1f, steepest %.3f'%(h.min(),h.max(),np.abs(np.diff(h)/(RING.L/RING.n)).max()))
     for (n,P) in ROAD:h=height(*P.p.T);print(n,'%.1f -> %.1f steepest %.3f'%(h[0],h[-1],np.abs(np.diff(h)/(P.L/P.n)).max()))

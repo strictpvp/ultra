@@ -37,7 +37,7 @@ void main(){
     vec4 e4=inv*vec4(0.,0.,1.,0.),a0=inv*vec4(0.,0.,.5,1.),ax=inv*vec4(1.,0.,.5,1.),ay=inv*vec4(0.,1.,.5,1.);vec3 eye=e4.xyz/e4.w,F=normalize(a0.xyz/a0.w-eye),R=ax.xyz/ax.w-eye,U=ay.xyz/ay.w-eye;
     R=R/dot(R,F)-F;U=U/dot(U,F)-F;float tx=length(R),ty=length(U);R/=tx;U/=ty;
     int mode;trueEye(mode);if(mode==5&&gun.x==0&&kit.x==3&&stat.w>.72)kit.w=1;float am=stat.w*stat.w*(3.-2.*stat.w),z=SPARE*(mode==4?max(mix(1.,ZOOM,am)/ZOOM,.94):mode==1?mix(1.,ZOOM,am):mode==5?max(mix(1.,CLOSE,am)/CLOSE,.94):mode==2?mix(1.,CLOSE,am):1.);
-    vec2 is=vec2(atan(-F.x,F.z),asin(clamp(F.y,-1.,1.))),lag=vec2(real(texelFetch(CamSampler,ivec2(0,0),0).rgb),real(texelFetch(CamSampler,ivec2(1,0),0).rgb))-is;lag.x=mod(lag.x+3.14159265,6.2831853)-3.14159265;if(length(lag)>.3)lag=vec2(0.);
+    vec2 is=vec2(headingOf(inv),asin(clamp(F.y,-1.,1.))),lag=vec2(real(texelFetch(CamSampler,ivec2(0,0),0).rgb),real(texelFetch(CamSampler,ivec2(1,0),0).rgb))-is;lag.x=mod(lag.x+3.14159265,6.2831853)-3.14159265;if(length(lag)>.3)lag=vec2(0.);
     for(int i=0;i<9;i++){                   // it stays behind only as far as there is picture: all four corners have to lie inside, above the rows of numbers
         float yw=is.x+lag.x,pt=is.y+lag.y;vec3 Fs=vec3(-sin(yw)*cos(pt),sin(pt),cos(yw)*cos(pt)),Rs=vec3(-cos(yw),0.,-sin(yw)),Us=cross(Rs,Fs),X=Rs*tx/z,Y=Us*ty/z;
         warp=mat3(dot(X,R)/tx,dot(X,U)/ty,dot(X,F),dot(Y,R)/tx,dot(Y,U)/ty,dot(Y,F),dot(Fs,R)/tx,dot(Fs,U)/ty,dot(Fs,F));

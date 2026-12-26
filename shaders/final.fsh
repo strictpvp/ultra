@@ -171,8 +171,8 @@ void main(){
         over(c,vec3(0.),o*.40);over(c,vec3(1.),k*.95);if(more.w>=0.&&more.w<8.){float x=abs(a.x-a.y);over(c,vec3(1.,.30,.24),step(x,t*1.6)*step(g*.75,a.x)*step(a.x,g*.75+l*1.1)*(1.-more.w/8.));}
     }
     if(hit.y>=0.&&stat.z<0.){                  // a red bow round the middle on the side the shots come from
-        vec4 a4=inv*vec4(0.,0.,.5,1.),e4=inv*vec4(0.,0.,1.,0.);vec3 f=a4.xyz/a4.w-e4.xyz/e4.w;vec2 d=P-ScreenSize*.5;float l=length(d);
-        if(abs(l-104.*U)<16.*U){float a=mod(atan(d.x,-d.y)+(hit.x-atan(f.x,f.z))+3.14159265,6.2831853)-3.14159265;float w=(1.-smoothstep(.16,.42,abs(a)))*smoothstep(9.*U*(1.-abs(a)),5.*U*(1.-abs(a)),abs(l-104.*U));over(c,vec3(.95,.14,.10),w*.85*(1.-smoothstep(5.,22.,hit.y)));}
+        vec2 d=P-ScreenSize*.5;float l=length(d);
+        if(abs(l-104.*U)<16.*U){float a=mod(atan(d.x,-d.y)+(hit.x+headingOf(inv))+3.14159265,6.2831853)-3.14159265;float w=(1.-smoothstep(.16,.42,abs(a)))*smoothstep(9.*U*(1.-abs(a)),5.*U*(1.-abs(a)),abs(l-104.*U));over(c,vec3(.95,.14,.10),w*.85*(1.-smoothstep(5.,22.,hit.y)));}
     }
     fragColor=vec4(c,1.);
 }

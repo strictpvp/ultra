@@ -34,13 +34,17 @@ def far():
         ok = (i >= 0) & (j >= 0) & (i < nx) & (j < nz)
         i, j, top = i[ok], j[ok], np.broadcast_to(top, i.shape)[ok]
         np.maximum.at(a[..., 0], (j, i), np.clip((top - base[j, i]) * 4, 0, 255).astype(np.uint8))
+    X0, Z0, X1, Z1, deck = town.U['deck'][0]          # the bridge hangs over the river: only its pillars reach the ground
     for x0, z0, x1, z1, low, high, *_ in town.OUTER:
+        if x0 > X0 - 2 and x1 < X1 + 2 and z0 > Z0 - 1 and z1 < Z1 + 1 and low > deck - 1.3: continue
         if high - low < 1.5 or x1 - x0 < .5 and z1 - z0 < .5: continue
         x, z = np.meshgrid(np.arange(np.floor(x0) + .5, max(x1, np.floor(x0) + .6)), np.arange(np.floor(z0) + .5, max(z1, np.floor(z0) + .6)))
         stand(x.ravel(), z.ravel(), high)
     U = town.U
     for k in 'dw':                                    # roofs, bridges
-        P, up = U[k + '_P'].astype(float), U[k + '_N'][..., 1].mean(-1) > .7 if U[k + '_N'].ndim == 3 else U[k + '_N'][:, 1] > .7
+        P = U[k + '_P'].astype(float)
+        if k == 'w': P[..., 1] += T.road(P[..., 0], P[..., 2])      # stored from the road level
+        up = U[k + '_N'][..., 1].mean(-1) > .7 if U[k + '_N'].ndim == 3 else U[k + '_N'][:, 1] > .7
         P = P[up]
         m = P.mean(1)
         P = P[m[:, 1] > T.height(m[:, 0], m[:, 2]) + 2.2]
@@ -49,6 +53,11 @@ def far():
             s, t = [v.ravel()[:, None] for v in np.meshgrid(np.linspace(0, 1, n[1]), np.linspace(0, 1, n[0]))]
             v = (q[1] * (1 - s) + q[2] * s) * (1 - t) + (q[0] * (1 - s) + q[3] * s) * t
             stand(v[:, 0], v[:, 2], v[:, 1])
+    x, z = [v.ravel() + .5 for v in np.meshgrid(np.arange(X0, X1), np.arange(np.floor(Z0), np.ceil(Z1)))]
+    i, j = grid(x, z)
+    edge = np.abs(np.abs(z - T.RZ) - 14.5) < .6
+    top = np.where(edge, deck + .62, np.where(np.abs(z - T.RZ) < 1, deck + .86, deck - .3))
+    a[j, i, 1], a[j, i, 2] = [np.clip((v - base[j, i]) * 4, 1, 254).astype(np.uint8) for v in (deck - 1.25, top)]
     size = dict(zip(town.NAMES, U['lod']))
     for n, x, y, z, _ in town.PUT:                    # crowns of the trees: balls, and their stems
         if n[:4] != 'tree': continue

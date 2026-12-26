@@ -36,5 +36,7 @@ vec3 float24(float v){           // sign, 7 bit exponent, 16 bit mantissa
 }
 float real(vec3 c){c=round(c*255.);if(c.x<1.)return 0.;
     float e=mod(c.x,128.)-63.;return (c.x>=128.?-1.:1.)*exp2(e)*(1.+(c.y*256.+c.z)/65536.);}
+// Which way the picture looks round the compass, from its right-hand side: that is there too when it looks straight up or down
+float headingOf(mat4 m){vec4 a=m*vec4(0.,0.,.5,1.),b=m*vec4(1.,0.,.5,1.);vec3 r=b.xyz/b.w-a.xyz/a.w;return atan(-r.z,-r.x);}
 // macOS has no glClipControl: there the game projects to -1..1 and the depth picture holds z*.5+.5. The first data cell is drawn at z=.9999, so it tells which of the two it is. Nothing drawn is 0 in both
 #define CLIP_Z(s,d) (texelFetch(s,cellAt(0),0).r>.99992?(d)*2.-1.:(d))

@@ -86,7 +86,9 @@ def model(n,a,whole,tol,more=0.):
     ao=1-occluded(np.concatenate(o),np.concatenate(d),t,.6).reshape(m,4,K).mean(-1)*.85;lim=np.abs(whole['P']).max((0,1))+.02;g=(np.stack(np.meshgrid(*[(np.arange(G)+.5)/G*2-1]*3,indexing='ij'),-1).reshape(-1,3))*lim
     # wheels: 1 steered, 2 not; 3 the driver's door with its hinge; the way the face looks, and per corner how far it is from the middle of its wheel (x across, z ahead)
     W=np.zeros((m,4,4))
-    if n=='boat':W[...,1]=np.pi                                                # says to the shader: it swims, up and down with the waves
+    if n=='boat':                                                              # says to the shader: it swims. Every corner brings its place, so that all of them ride on the same wave
+        for i,(c,F,w,h,*_) in enumerate(R):
+            for k,(x,y) in enumerate(((-1,1),(-1,-1),(1,-1),(1,1))):o=F@A(x*w/2,y*h/2,0)+c;W[i,k]=(0,np.pi,o[0]*.45/2.75,o[2]*.45/2.75)
     for i,(c,F,w,h,*_,q) in enumerate(R):
         no=a['grp'][q]
         if no<1:continue
