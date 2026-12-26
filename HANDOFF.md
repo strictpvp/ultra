@@ -6,7 +6,7 @@
 - 게임 안 시험(`tools/mc`)은 GPU, 설치된 게임, gamescope, xdotool, xclip이 있는 원래 컴퓨터용이다. fps는 원래 컴퓨터에서만 의미가 있다.
 
 ## 명령
-- 빌드: `python3 build.py` → `dist/ULTRA`. 바뀐 단계만 다시 한다(로직이나 셰이더만 바뀌면 약 40초, 도시까지 전부 약 9분). `--zip`은 `dist/ULTRA.zip`도 만든다.
+- 빌드: `python3 build.py` → `dist/ULTRA`. 바뀐 단계만 다시 한다(로직이나 셰이더만 바뀌면 약 70초, 도시에 물건 하나를 더하면 약 6분, 처음부터면 약 21분). `--zip`은 `dist/ULTRA.zip`도 만든다.
 - `tools/chk.sh`: 빌드된 팩의 셰이더 전부 검사(`gl_VertexIndex` 오류만 정상). `tools/quick.py d|s`, `tools/hot.sh d s`: 켜 둔 시험 월드에 데이터팩/셰이더만 반영
 - 계산만으로 하는 시험: `simtest.py`(물리), `tools/npctest.py`(뺏긴 NPC, 차선 합류), `tools/cartest.py`(차가 벽을 뚫거나 겹치는지), `tools/suntest.py`(그림자 광선), `tools/roofs.py`, `tools/leaks.py`, `tools/slits.py`(충돌과 틈), `tools/wallsim.py`(사람과 경찰차가 얇은 벽을 지나는지), `tools/unset.py`(값을 넣기 전에 읽는 변수), `tools/clash.py <데이터팩 폴더>`(전역 변수 겹침), `tools/calls.py [이름들]`(부른 함수가 계산해 둔 값을 덮어쓰는 곳. 남은 목록은 모두 확인한 것)
 

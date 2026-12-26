@@ -38,8 +38,12 @@ GTA 느낌의 바닐라 마인크래프트 26.3 맵(데이터팩 + 리소스팩,
 - `GLINT` 쪽 픽셀 셰이더는 Intel에서 SIMD16으로 컴파일되어야 빠르다. 그러려면: 바닐라 갈래는 맨 앞에서 끝낸다, 면마다 같은 값은 `flat`으로 넘긴다, 햇빛은 정점 셰이더에서 계산한다, 반사(`around`)는 한 번만 부른다, 짧은 반복문이 펼쳐지지 않게 한다.
 - `light`와 `busy`는 같은 소스다. 총구 불꽃, 총알 자국, 폭발이 있을 때만 `BUSY` 쪽이 그린다(`busy.*`는 pack.py가 만든다).
 - 운전자의 반응은 `car/temper`가 한 번만 뽑아 `u.md`에 둔다. 들이받는 차(`u.mad`)는 차선에서 벗어나 `car/mad`로 움직이고 `car/calm`으로 차선에 돌아간다.
-- 도시 형상을 바꾸면 `python3 build.py`가 필요한 단계(`city/prep.py` → `city/light.py` → 보이는 조각 목록)를 알아서 다시 돌린다(약 6분). 따로 돌려서 `city/work/light.npz`, `probe.npz`, `solid.npz`가 형상과 안 맞으면 조명이 틀린다.
+- 도시 형상을 바꾸면 `python3 build.py`가 필요한 단계(`city/prep.py` → `city/light.py` → 보이는 조각 목록)를 알아서 다시 돌린다(물건 하나면 약 6분, 처음부터면 약 21분). 따로 돌려서 `city/work/light.npz`, `probe.npz`, `solid.npz`가 형상과 안 맞으면 조명이 틀린다.
 - `calc('t=clamp(x,-t,t)')`처럼 결과 이름을 한계값으로도 쓰면 먼저 덮어써서 틀린다. 한계는 다른 이름으로 둔다.
 - 새로 만든 것에는 `solid()`도 붙인다. `tools/roofs.py`(옥상의 충돌), `tools/leaks.py`(안에서 보이는 틈), `tools/slits.py`(밖에서 보이는 틈), `tools/cartest.py`(차가 벽을 뚫는지), `tools/wallsim.py`(사람이 벽을 뚫는지)로 확인한다.
 - 깊이 그림을 위치로 바꿀 때는 `CLIP_Z`를 거친다(맥은 깊이 범위가 다르다). 새 변수는 `rest`에서 값을 넣고 `tools/unset.py`로 확인한다.
 - 카메라가 벽을 피하는 거리는 9 m까지는 입체 지도, 그 위는 `roof_map()`(pack.py)에서 나온다.
+- 부분 굽기(`city/keep.py`, `sight.py`의 `changes()`): 무작위 광선의 씨앗은 번호가 아니라 자리에서 만든다. 번호로 만들면 면 하나만 더해도 전부 달라진다. `sight.c`에서 `// what has changed` 줄 위를 고치면 목록 전체를 다시 계산하고, 아래는 규칙에 들어가지 않는다.
+- 도시의 칠과 조명은 `textures/misc/enchanted_glint_item.png`에도 들어 있다(`SOFT`, `soft()`): 하드웨어가 섞어 준다. 그래서 마법이 붙은 아이템의 반짝임은 단순한 줄무늬로 바뀌어 있다.
+- 많은 곳에서 부르는 함수는 `places.ONCE`에 적는다. 자리마다 만들지 않고 부르는 줄만 자리마다 쓴다.
+- 물건은 `LOW=-106`의 바닥 하나에 세워 두고 `mc.floor_`로 찾는다. 멀리 있는 것은 `u.off`가 붙고, 볼 이유가 생긴 것만 본다. 값이 낡을 수 있는 곳은 `tools/stale.py`가 찾는다.
