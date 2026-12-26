@@ -103,3 +103,11 @@ int cell(const Town*w,float cx,float cz,float half,float y0,float y1,int points,
         for(int k=0;k<60&&!seenb[c];k++){const float*o=v+3*(rnd(&s)%nv);float g[3],l=0;for(int i=0;i<3;i++){g[i]=q[i]+uf(&s)*(q[3+i]-q[i])-o[i];l+=g[i]*g[i];}l=sqrtf(l);if(l>q[6])continue;if(l<.6f){seenb[c]=1;break;}for(int i=0;i<3;i++)g[i]/=l;int bk;if(ray(w,o,g,l-.12f,own,-1,&bk)<0)seenb[c]=1;}}
     free(v);free(own);return nv;
 }
+// what has changed: which of these faces (corners in the world, seen from both sides, from how far) can be seen from the cell
+int open_(const Town*w,float cx,float cz,float half,float y0,float y1,int points,float reach,int n,const float*q,const float*far_,int tries,uint8_t*out,uint32_t seed){
+    float*v=malloc(12*points);uint32_t s=seed*2654435761u+12345u;if(!s)s=1;uint8_t*own=calloc(w->nf+1,1);int nv=views(w,cx,cz,half,y0,y1,points,reach,v,own,&s),bk;
+    if(nv)for(int f=0;f<n;f++)for(int k=0;k<tries&&!out[f];k++){
+        const float*p=q+12*f,*o=v+3*(rnd(&s)%nv);float a=uf(&s),b=uf(&s),g[3],l=0;for(int i=0;i<3;i++){g[i]=(p[i]*(1-a)+p[3+i]*a)*(1-b)+(p[9+i]*(1-a)+p[6+i]*a)*b-o[i];l+=g[i]*g[i];}
+        l=sqrtf(l);if(l>far_[f])continue;if(l<.05f){out[f]=1;break;}for(int i=0;i<3;i++)g[i]/=l;if(ray(w,o,g,l-.03f,own,-1,&bk)<0)out[f]=1;}
+    free(v);free(own);return nv;
+}

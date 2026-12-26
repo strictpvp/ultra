@@ -164,26 +164,81 @@ def state(J):
         for j in range(-REACH,REACH+1):
             if i*i+j*j<=REACH*REACH:c+=big[REACH+i:REACH+i+160,REACH+j:REACH+j+120]
     k=np.array([k for k,_ in J]);x,z=T.X0+16*(k//120)+8,T.Z0+16*(k%120)+8;lv=np.array([float(T.height(u,v)) if level(u,v) is None else level(u,v) for u,v in zip(x.tolist(),z.tolist())])
-    here=os.path.dirname(os.path.abspath(__file__));rule=int(hashlib.sha1(open(os.path.join(here,'sight.c'),'rb').read()+''.join(map(inspect.getsource,(one,setup,rays,loose))).encode()+repr((BANDS,MOST,BUDGET,FEW,POINTS,RAYS,town.FAR,T.X0,T.Z0)).encode()).hexdigest()[:12],16)
-    return a,b,mix(c[k//120,k%120].view(np.int64),k,[b_ for _,b_ in J],np.round(lv*1000),np.full(len(k),rule))
+    here=os.path.dirname(os.path.abspath(__file__));rule=int(hashlib.sha1(open(os.path.join(here,'sight.c'),'rb').read().split(b'// what has changed')[0]+''.join(map(inspect.getsource,(one,setup,rays,loose))).encode()+repr((BANDS,MOST,BUDGET,FEW,POINTS,RAYS,town.FAR,T.X0,T.Z0)).encode()).hexdigest()[:12],16)
+    return a,b,mix(c[k//120,k%120].view(np.int64),k,[b_ for _,b_ in J],np.round(lv*1000),np.full(len(k),rule)),mix(k,[b_ for _,b_ in J],np.round(lv*1000),np.full(len(k),rule))
+def marks():
+    """A number for every face: where it is, which way it looks, whether one sees through it."""
+    bits=lambda a:np.ascontiguousarray(a,np.float32).reshape(len(a),-1).view(np.int32)
+    return mix(*bits(town.P0).T,*bits(np.where(TREE[:,None],0,N)).T,town.SHOP*2+(town.C['s_mat']==14))
+def places(P,own):
+    """Where faces of the source town stand: rows (face, tile). What belongs to no part (own<0) stands where it lies in the tile."""
+    o=[];m=P.mean(1)
+    for t in T.TILES:
+        k,s_,_,_=T.TILES[t];sh=town.shift(t);x0,z0=town.tx(t[0]),town.tz(t[1]);q=(own==town.code(k,s_))|(own<0)&(np.abs(m[:,0]+sh[0]-x0-32)<33)&(np.abs(m[:,2]+sh[2]-z0-32)<33);f=np.flatnonzero(q);o.append(np.c_[f,np.full(len(f),t[0]*30+t[1])])
+    return np.concatenate(o)
+def fresh(a):
+    """What has changed, seen from a square: whether a face that is gone could be seen from there, and which new pieces are to be seen now. The town is looked at without the new faces, so nothing is missed."""
+    k,band=a;i,j=divmod(k,120);cx,cz=T.X0+16*i+8,T.Z0+16*j+8;q,far_,gone,to=K['fresh'];n=np.flatnonzero(np.hypot(np.clip(cx,q[...,0].min(1),q[...,0].max(1))-cx,np.clip(cz,q[...,2].min(1),q[...,2].max(1))-cz)<far_+12.)
+    if not len(n):return a,False,to[:0]
+    lv=level(cx,cz)
+    if lv is None:lv=float(T.height(cx,cz))
+    y0,y1=BANDS[band];n=n[np.argsort(~gone[n],kind='stable')];g=int(gone[n].sum());p=q[n].copy(order='C');f=far_[n].copy(order='C')
+    for b,e in((0,g),(g,len(n))):
+        if e==b:continue
+        out=np.zeros(e-b,np.uint8);r=p[b:e].copy(order='C');d=f[b:e].copy(order='C');w=K['l'].open_(c.byref(K['w']),c.c_float(cx),c.c_float(cz),c.c_float(13.),c.c_float(lv+y0),c.c_float(lv+y1),POINTS,c.c_float(town.FAR+14.),e-b,v_(r),v_(d),max(60,min(600,4000//(e-b))),v_(out),k*4+band+1)
+        if not w:return a,True,to[:0]
+        if e==g and out.any():return a,True,to[:0]
+    return a,False,np.unique(to[n[g:]][out>0]) if g<len(n) else to[:0]
+def changes(z,a):
+    """Faces that are gone or new since sight.npz was written, and what has become of each piece in its place; None if that is not known."""
+    f=town.W/'keep/sight.npz'
+    if not f.exists():return None
+    o=np.load(f);tiles=repr(sorted(T.TILES.items()))
+    if o['a'].shape!=z['a'].shape or (o['a']!=z['a']).any() or str(o['tiles'])!=tiles:return None
+    o={n:o[n] for n in o.files};f=marks();own=OWNER[town.PART];gone=np.flatnonzero(~np.isin(o['f'],f));new=np.flatnonzero(~np.isin(f,o['f']));inst,L=world()
+    if len(gone)+len(new)>6000:return None
+    A,B=places(o['P'][gone],o['own'][gone]),places(town.P0[new],own[new]);sh=np.zeros((1200,3))
+    for t in T.TILES:sh[t[0]*30+t[1]]=town.shift(t)
+    to=inst[B[:,1],PIECE[new[B[:,0]]]] if len(B) else np.zeros(0,int);q=np.concatenate([o['P'][gone[A[:,0]]]+sh[A[:,1]][:,None],town.P0[new[B[:,0]]]+sh[B[:,1]][:,None]]).astype(np.float32);reach=np.r_[np.full(len(A),town.FAR+14.),LIM[PIECE[new[B[:,0]]]]].astype(np.float32)
+    order=np.argsort(f);at=order[np.minimum(np.searchsorted(f[order],o['f']),len(f)-1)];still=np.where(f[at]==o['f'],at,-1);have=dict(zip(a.tolist(),range(len(a))));turn={}
+    def now(i):                                                                # what an old piece in its place is today: itself, or the pieces that hold its faces
+        if i not in turn:
+            n=have.get(int(o['a'][i]))
+            if n is None:t,p=o['at'][i];h=still[o['piece']==p];u=inst[t,np.unique(PIECE[h[h>=0]])] if (h>=0).any() else np.zeros(0,int);turn[i]=u[u>=0]
+            else:turn[i]=np.array([n])
+        return turn[i]
+    clear=np.isin(np.arange(len(N)),new);print(f'  views: {len(gone)} faces are gone, {len(new)} are new',flush=True);return (q,reach,np.r_[np.ones(len(A),bool),np.zeros(len(B),bool)],np.r_[np.full(len(A),-1),to]),now,clear
 def lists():
     """{(square, band): (pieces, loose things)}. Kept in work/sight.npz; only views with something new round them are worked out again (all of them: about four minutes)."""
-    f=town.W/'sight.npz';inside={(i*4+a)*120+j*4+b for i,j in T.TILES for a in range(4) for b in range(4)};J=[(k,b) for k in cells() for b in range(4) if b!=1 or k in inside];a,b,now=state(J);keep={}
+    f=town.W/'sight.npz';inside={(i*4+a)*120+j*4+b for i,j in T.TILES for a in range(4) for b in range(4)};J=[(k,b) for k in cells() for b in range(4) if b!=1 or k in inside];a,b,now,same=state(J);keep={};may={};new=None
     if f.exists():
         z=np.load(f)
         if 'now' in z.files:
             at=lambda new,old:(lambda o,i:np.where(new[o[i]]==old,o[i],-1))(*(lambda o:(o,np.minimum(np.searchsorted(new[o],old),len(new)-1)))(np.argsort(new)))
             k,s,h=z['k'],at(a,z['a'])[z['s']].astype(np.int32),at(b,z['b'])[z['h']].astype(np.int32);u,v=np.r_[0,np.cumsum(k[:,2])],np.r_[0,np.cumsum(k[:,3])];keep={(int(q[0]),int(q[1]),n):(s[u[i]:u[i+1]],h[v[i]:v[i+1]]) for i,(q,n) in enumerate(zip(k,z['now'].tolist()))}
             keep={q:v for q,v in keep.items() if not((v[0]<0).any() or (v[1]<0).any())}
-    todo=[q for q,n in zip(J,now.tolist()) if (*q,n) not in keep];o={}
+            # Something has changed near a view: new faces only hide others, so they are added where they can be seen. All has to be looked at again only where a face that is gone could be seen.
+            if 'same' in z.files and np.array_equal(np.sort(z['b']),np.sort(b)) and (new:=changes(z,a)):
+                w=dict(zip(J,same.tolist()));was=z['s'];may={(int(q[0]),int(q[1])):(was[u[i]:u[i+1]],h[v[i]:v[i+1]]) for i,(q,n) in enumerate(zip(k,z['same'].tolist())) if w.get((int(q[0]),int(q[1])))==n}
+    todo=[q for q,n in zip(J,now.tolist()) if (*q,n) not in keep];o={};o_=len(todo)
     if todo:
-        setup();t0=t1=time.time();print(f'  views: {len(todo)} of {len(J)} to work out',flush=True)
+        setup();print(f'  views: {len(todo)} of {len(J)} have something new round them',flush=True);K_=[q for q in todo if q in may]
+        if K_:
+            K['fresh'],turn,hide=new;was=K['w'].clear;soft=np.where(hide,1,K['keep'][6]).astype(np.uint8);K['w'].clear=soft.ctypes.data;A=K['A']
+            with get_context('fork').Pool(7) as p:
+                for q,again,more in p.imap_unordered(fresh,K_,chunksize=16):
+                    if again:continue
+                    s=np.unique(np.concatenate([more[more>=0],*[turn(int(i)) for i in may[q][0]]]).astype(np.int32));x,z_=T.X0+16*(q[0]//120)+8,T.Z0+16*(q[0]%120)+8;o[q]=s[np.argsort(np.hypot(A[s,0]-x,A[s,1]-z_),kind='stable')],may[q][1]
+            K['w'].clear=was;todo=[q for q in todo if q not in o];print(f'  views: {len(todo)} to work out',flush=True)
+        t0=t1=time.time()
         with get_context('fork').Pool(7) as p:
             for i,(k,band,s,h) in enumerate(p.imap_unordered(one,todo,chunksize=4),1):
                 o[k,band]=s,h
                 if time.time()-t1>5:t1=time.time();print(f'  views: {i}/{len(todo)}, about {(t1-t0)/i*(len(todo)-i):.0f} s left',flush=True)
     o={q:o[q] if q in o else keep[(*q,n)] for q,n in zip(J,now.tolist())}
-    if todo or len(keep)!=len(J):np.savez_compressed(f,now=now,a=a,b=b,k=np.array([(*q,len(s),len(h)) for q,(s,h) in o.items()]),s=np.concatenate([s for s,_ in o.values()]),h=np.concatenate([h for _,h in o.values()]))
+    if o_ or len(keep)!=len(J) or 'same' not in z.files:np.savez_compressed(f,now=now,same=same,a=a,b=b,k=np.array([(*q,len(s),len(h)) for q,(s,h) in o.items()]),s=np.concatenate([s for s,_ in o.values()]),h=np.concatenate([h for _,h in o.values()]))
+    g=town.W/'keep/sight.npz'
+    if o_ or not g.exists():_,L=world();g.parent.mkdir(exist_ok=True);np.savez(g,a=a,f=marks(),P=town.P0.astype(np.float32),own=OWNER[town.PART],piece=PIECE,at=np.array([t[:2] for t in L]),tiles=repr(sorted(T.TILES.items())))
     return o
 if __name__=='__main__' and 'pieces' not in sys.argv:
     if 'try' in sys.argv:

@@ -161,7 +161,10 @@ def main():
     mid = C['s_P'].mean(1)
     wide = np.ptp(C['full'][who], 1) * SIZE
     m = np.zeros((3 * SIZE * SIZE, 4), np.float32)
+    half = lambda a: a.astype(np.float16).astype(np.float32)
     def bake(w):
+        # the light after every step: lamps alone, handed on once, twice. All three are remembered, so that new faces see round them what they would see if everything was new
+        step = [np.zeros_like(m) for _ in range(3)]
         t = np.repeat(start[w] - np.r_[0, np.cumsum(many[w])[:-1]], many[w]) + np.arange(many[w].sum())
         # what is known already lights the new ones
         if len(w) < len(who):
@@ -171,24 +174,26 @@ def main():
             ok = (z['key'][i] == key) & (z['size'][i] == many)
             b = np.r_[0, np.cumsum(z['size'])]
             rows = lambda a, c: np.repeat(a - np.r_[0, np.cumsum(c)[:-1]], c) + np.arange(c.sum())
-            m[at[rows(start[ok], many[ok])]] = z['value'][rows(b[i[ok]], many[ok])]
+            v, q = z['value'][rows(b[i[ok]], many[ok])], at[rows(start[ok], many[ok])]
+            step[0][q, :3], step[1][q], step[2][q] = v[:, :3], v[:, 3:7], v[:, 7:]
         at_, p_, n_, face_ = at[t], f4(p[t]), f4(n[t]), face[t]
         hid = np.zeros(len(p_), np.uint8)
         LIB.buried(len(p_), ref(p_), ref(n_), ref(f4(C['s_N'][:, 0])), ref(hid))
         say('texels inside furniture', int(hid.sum()))
         say('lamps', len(L), 'texels', len(at_), 'of', len(at))
-        d = direct(p_, n_)
+        d = half(direct(p_, n_))
         say('direct')
-        m[at_, :3] = d
-        for rays in (12, 40):                     # what the walls hand on: twice
-            g = gather(p_, n_, rays, m)
-            m[at_] = g
-            m[at_, :3] += d
-            spread(m, at_, face_, hid > 0)
+        step[0][at_, :3] = d
+        for rays, a, b in ((12, step[0], step[1]), (40, step[1], step[2])):      # what the walls hand on: twice
+            g = gather(p_, n_, rays, a)
+            g[:, :3] += d
+            b[at_] = g
+            spread(b, at_, face_, hid > 0)
+            b[at_] = half(b[at_])
             say('gathered with', rays, 'rays')
-        return m[at_]
+        return np.concatenate([d, step[1][at_], step[2][at_]], 1).astype(np.float16)
     key = keep.mix(name[who], near.at(mid[who, 0], mid[who, 2]), *np.round(wide).T, np.full(len(who), code))
-    m[at] = keep.recall('light', key, bake, many)
+    m[at] = keep.recall('light', key, bake, many)[:, 7:]
     M = m.reshape(3, SIZE, SIZE, 4)
     np.savez_compressed(W / 'light.npz', lamp=M[..., :3].astype(np.float16), sky=M[..., 3].astype(np.float16))
     c = np.array((-144., 0., -64.)) + (np.argwhere(C['need']) + .5) * np.array((.5, 1., .5))

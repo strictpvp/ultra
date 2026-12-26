@@ -22,6 +22,8 @@ void build(int n,const float*q,const uint8_t*kind){                          /* 
     NT=1;grow(0,0,k);free(CEN);
 }
 static inline uint32_t rnd(uint32_t*s){*s^=*s<<13;*s^=*s>>17;*s^=*s<<5;return *s;}
+/* where chance begins for a point: from the place itself, not from its number, so that it gets the same light whatever else is worked out with it */
+static inline uint32_t start(const float*p,const float*n,uint32_t k){for(int i=0;i<6;i++){int v=(int)lrintf((i<3?p[i]:n[i-3])*1e4f);k=(k^(uint32_t)v)*2654435761u;k^=k>>15;}return k?k:1;}
 static inline float rf(uint32_t*s){return (rnd(s)>>8)*(1.f/16777216.f);}
 static inline int tri(const float*a,const float*b,const float*c,const float*o,const float*d,float*t,float*u,float*v){
     float e[3],g[3],h[3],q[3],k[3];for(int i=0;i<3;i++){e[i]=b[i]-a[i];g[i]=c[i]-a[i];q[i]=o[i]-a[i];}
@@ -59,13 +61,13 @@ static void lamps(const float*p,const float*n,int m,const float*L,const int*cell
 /* direct part for points (place, way): 3 lamp numbers each */
 void direct(int n,const float*P,const float*N,int m,const float*L,const int*cell,const int*list,const int*dim,float*out){
     #pragma omp parallel for schedule(dynamic,2048)
-    for(int i=0;i<n;i++){uint32_t s=(uint32_t)i*2654435761u+77u;rnd(&s);lamps(P+3*i,N+3*i,m,L,cell,list,dim,&s,out+3*i);}
+    for(int i=0;i<n;i++){uint32_t s=start(P+3*i,N+3*i,77u);rnd(&s);lamps(P+3*i,N+3*i,m,L,cell,list,dim,&s,out+3*i);}
 }
 /* what comes from all round: map = light on the pages (size x size x 4: lamps, sky), uv = where a face lies on them, page < 0: not there */
 void gather(int n,const float*P,const float*N,int rays,const float*map,int size,const float*uv,const int*page,const float*col,float*out){
     #pragma omp parallel for schedule(dynamic,2048)
     for(int i=0;i<n;i++){
-        const float*p=P+3*i,*N_=N+3*i;uint32_t s=(uint32_t)i*2246822519u+13u;rnd(&s);rnd(&s);float a[4]={0,0,0,0},X[3],Y[3],o[3],r0=rf(&s),r1=rf(&s);
+        const float*p=P+3*i,*N_=N+3*i;uint32_t s=start(p,N_,13u);rnd(&s);rnd(&s);float a[4]={0,0,0,0},X[3],Y[3],o[3],r0=rf(&s),r1=rf(&s);
         float h[3]={0,0,0};h[fabsf(N_[1])>.9f?0:1]=1;X[0]=h[1]*N_[2]-h[2]*N_[1];X[1]=h[2]*N_[0]-h[0]*N_[2];X[2]=h[0]*N_[1]-h[1]*N_[0];float l=sqrtf(X[0]*X[0]+X[1]*X[1]+X[2]*X[2]);for(int j=0;j<3;j++){X[j]/=l;o[j]=p[j]+N_[j]*.012f;}
         Y[0]=N_[1]*X[2]-N_[2]*X[1];Y[1]=N_[2]*X[0]-N_[0]*X[2];Y[2]=N_[0]*X[1]-N_[1]*X[0];
         for(int k=0;k<rays;k++){
@@ -83,7 +85,7 @@ void gather(int n,const float*P,const float*N,int rays,const float*map,int size,
 void buried(int n,const float*P,const float*N,const float*nm,uint8_t*out){
     #pragma omp parallel for schedule(dynamic,2048)
     for(int i=0;i<n;i++){
-        const float*p=P+3*i,*N_=N+3*i;uint32_t s=(uint32_t)i*2246822519u+91u;rnd(&s);int bad=0;const int R=20;
+        const float*p=P+3*i,*N_=N+3*i;uint32_t s=start(p,N_,91u);rnd(&s);int bad=0;const int R=20;
         for(int k=0;k<R;k++){float d[3],o[3],l=0,t,S,W;for(int j=0;j<3;j++){d[j]=rf(&s)*2-1;l+=d[j]*d[j];}l=sqrtf(l)+1e-6f;float m=0;for(int j=0;j<3;j++){d[j]=d[j]/l+N_[j]*1.05f;m+=d[j]*d[j];}m=sqrtf(m);for(int j=0;j<3;j++){d[j]/=m;o[j]=p[j]+N_[j]*.012f;}
             int f=shoot(o,d,300.f,0,&s,&t,&S,&W);if(f<0)continue;const float*g=nm+f*3;bad+=t<.12f||d[0]*g[0]+d[1]*g[1]+d[2]*g[2]>0;}
         out[i]=bad>=R*7/10;
