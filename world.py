@@ -9,7 +9,7 @@ PN=town.PN;HULL=town.HULL;KIND=town.KIND;Y=-90                                  
 BIG='{width:22f,height:130f'
 near=lambda r2:[(i,j) for i in range(-10,11) for j in range(-10,11) if i*i+j*j<=r2]
 W_=('sq','pp','lo','ld','ts','tr','th')
-SEE,ROOM,LOOSE,LAND,PEOPLE=near(85),near(14),near(14),near(10),near(7)                                 # squares of 16 m; land and road pieces in tiles of 64 m
+SEE,ROOM,LOOSE,LAND,PEOPLE=near(85),near(14),near(14),near(8),near(7)                                 # squares of 16 m; land and road pieces in tiles of 64 m
 def display(tags,item,pos,rot=None,box=(22,540),tint=None,y=0,extra='',deep=Y,sight_=16,mark=True):
     """Summon command of a still display: pos is the place in the town, the entity itself stands far below it."""
     x,yy,z=pos;return f'summon item_display {x:.3f} {deep} {z:.3f} {{Tags:["ultra","{tags}"],width:{box[0]}f,height:{box[1]}f,view_range:{sight_}f,item:{{id:"minecraft:stone",count:1,components:{{"minecraft:item_model":"ultra:{item}"{MARK if mark else ""}}}}},transformation:{{translation:[0f,{yy-deep:.4f}f,0f],left_rotation:[0f,0f,0f,1f],scale:[1f,1f,1f],right_rotation:[0f,0f,0f,1f]}}{extra}}}'
@@ -187,7 +187,19 @@ def functions(fn):
     ring=lambda N:[l for n in N for S,rows,tag,p in[W[n]] for l in(calc(f'wi_={n}i;wj_={n}j;a_=(x-({X0}))//{SQ if rows==120 else TILE};b_=(z-({Z0}))//{SQ if rows==120 else TILE};d_=a_-{n}i;e_=b_-{n}j;t=max(abs(d_),abs(e_));f_=d_+e_*3;{n}i=a_'),
         when('t>1',calc(f'{n}j=b_;f_=0;vi_=a_;vj_=b_'),f'function ultra:see/{n}'),when('f_!=0',f'function ultra:look_{n}'))]
     # the rings only change with the square of 16 m
-    fn('look',calc(f'a_=(x-({X0}))//{SQ};b_=(z-({Z0}))//{SQ}'),'scoreboard players set #lkn v 0','execute store success score #lkn v if score #a_ v = #lka v if score #b_ v = #lkb v if score #ready v = #lkr v',when('lkn==0',calc('lka=a_;lkb=b_;lkr=ready'),'function ultra:look_all'),when('ready==1','function ultra:cell'),calc('t=(now+slot*3)%10'),when('t==4','execute as @e[type=item_display,tag=u.car,scores={u.own=SLOT}] run function ultra:cell/car'))
+    fn('look',calc(f'a_=(x-({X0}))//{SQ};b_=(z-({Z0}))//{SQ}'),'scoreboard players set #lkn v 0','execute store success score #lkn v if score #a_ v = #lka v if score #b_ v = #lkb v if score #ready v = #lkr v',when('lkn==0',calc('lka=a_;lkb=b_;lkr=ready'),'function ultra:force','function ultra:look_all'),when('flk==1','function ultra:force/drop','function ultra:force/add'),when('flk>1',calc('flk-=1')),when('live>1',calc('t=(now+slot*5)%40'),when('t==8','function ultra:force/add')),when('ready==1','function ultra:cell'),calc('t=(now+slot*3)%10'),when('t==4','execute as @e[type=item_display,tag=u.car,scores={u.own=SLOT}] run function ultra:cell/car'))
+    # The town round every player stays loaded and awake, 12 chunks each way, whatever view and simulation distance somebody has set: without that the game sends no news of what is further off than the simulation distance (people without a body, cars that stand still), and what is put into land that is not loaded is lost
+    # A command that wants land waits until it is there, so after a jump it grows by a ring every fourth tick (flr): the game has begun with what lies round a ring by itself
+    box=lambda do,x0,x1,z0,z1:[calc(f'flu=({x0})*16;flw=({x1})*16;flv=({z0})*16;flt=({z1})*16'),*[num(n,v) for n,v in(('x','flu'),('z','flv'),('u','flw'),('w','flt'))],f'function ultra:force/{do} with storage ultra:g']
+    area=lambda do,x,z:[box(do,f'{x}+{a}',f'{x}+{b}',z+'-12',z+'+12') for a,b in((-12,-3),(-2,7),(8,12))];cx,cz=X0//160000,Z0//160000;home='forceload add -16 -16 15 15'
+    fn('force/on','$forceload add $(x) $(z) $(u) $(w)');fn('force/no','$forceload remove $(x) $(z) $(u) $(w)');fn('force/add',when('flr==12',area('on','flx','flz')))
+    fn('force',calc(f'flox=flx;floz=flz;flx=lka+{cx};flz=lkb+{cz};flp=flx-flox;flq=flz-floz;t=max(abs(flp),abs(flq))'),when('t==0','return 0'),when('t>10','function ultra:force/drop',when('flox>-9000',calc('flax=flox;flaz=floz;flk=60')),calc('flr=3'),box('on','flx-3','flx+3','flz-3','flz+3'),'return 0'),
+       when('flp>0',box('on','flox+flr+1','flx+flr','flz-flr','flz+flr'),box('no','flox-flr','flx-flr-1','floz-flr','floz+flr')),when('flp<0',box('on','flx-flr','flox-flr-1','flz-flr','flz+flr'),box('no','flx+flr+1','flox+flr','floz-flr','floz+flr')),
+       when('flq>0',box('on','flx-flr','flx+flr','floz+flr+1','flz+flr'),box('no','flox-flr','flox+flr','floz-flr','flz-flr-1')),when('flq<0',box('on','flx-flr','flx+flr','flz-flr','floz-flr-1'),box('no','flox-flr','flox+flr','flz+flr+1','floz+flr')),home)
+    fn('force/grow',calc('t=now%4'),when('t!=0 or flx<-9000','return 0'),calc('flr+=1'),box('on','flx-flr','flx+flr','flz-flr','flz-flr'),box('on','flx-flr','flx+flr','flz+flr','flz+flr'),box('on','flx-flr','flx-flr','flz-flr','flz+flr'),box('on','flx+flr','flx+flr','flz-flr','flz+flr'))
+    # after a jump the old place stays for a while, until the cars and people there have gone
+    fn('force/drop',when('flk>0',calc('flk=0'),area('no','flax','flaz'),home))
+    fn('force/off','function ultra:force/drop',when('flx>-9000',area('no','flx','flz')),calc('flx=-9999;flr=12'),home)
     fn('look_all',ring(('sq','pp','lo','ld')),when('ready==2',ring(('ts','tr','th'))))
     for n in W:fn('look_'+n,calc(f'vi_={n}i;vj_={n}j'),when('d_==1',f'function ultra:see/{n}_e'),when('d_==-1',f'function ultra:see/{n}_w'),calc(f'{n}j=b_;vj_=b_'),when('e_==1',f'function ultra:see/{n}_s'),when('e_==-1',f'function ultra:see/{n}_n'))
     props(fn,kinds)

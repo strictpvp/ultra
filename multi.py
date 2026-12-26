@@ -47,7 +47,7 @@ def functions(fn,S):
     mine='0-0-0-0-{}';own=['kill '+mine.format(x) for x in('1','4','6','7',*(f'{0x10+i:x}' for i in range(10)))]+['kill @e[type=item_display,tag=u.far0]','kill @e[type=item_display,tag=u.far1]']
     fn('slot/own',*own,'execute as @e[type=item_display,tag=u.mine] run kill @s','kill @e[type=item_display,tag=u.going]')
     fn('slot/free',calc('ready=0'),*each(lambda k:when(f'slot=={k}',calc(f'ck__{k}=-9;st__{k}=9'))),calc('live='+'+'.join(f'on__{k}' for k in K)),when('live==0',calc('world=0'),'return 0'),'function ultra:slot/own','function ultra:slot/leave',f'execute as {CAR} if score @s u.own = #slot v run function ultra:slot/pass',f'execute as {NPC} if score @s u.own = #slot v run function ultra:slot/pass','execute as @e[type=item_display,tag=u.heli] if score @s u.own = #slot v run function ultra:heli/gone')
-    fn('slot/leave',*[l for n in('sq','pp','lo','ld') for l in when(f'{n}i>-90',calc(f'wi_={n}i;wj_={n}j'),f'function ultra:see/{n}_x',calc(f'{n}i=-99'))],'function ultra:cell/off','function ultra:cell/sweep')
+    fn('slot/leave',*[l for n in('sq','pp','lo','ld') for l in when(f'{n}i>-90',calc(f'wi_={n}i;wj_={n}j'),f'function ultra:see/{n}_x',calc(f'{n}i=-99'))],'function ultra:cell/off','function ultra:cell/sweep','function ultra:force/off')
     fn('slot/pass','execute if entity @s[tag=u.pol] run return run function ultra:car/gone','execute if entity @s[tag=u.npc,scores={u.nj=3}] run return run function ultra:npc/gone','function ultra:slot/nearest')
     # who is nearest to @s? ex ez a place: nd how far the nearest player is, nj_ which
     fn('slot/near',calc('nd=99999999;nj_=slot'),*each(lambda k:when(f'on__{k}==1',calc(f'nq=max(abs(ex-px__{k}),abs(ez-pz__{k}))'),when('nq<nd',calc(f'nd=nq;nj_={k}')))))

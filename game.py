@@ -308,7 +308,7 @@ def functions(fn,word):
        calc('ax=abs(sx-x);az=abs(sz-z);d=max(ax,az)'),'execute unless score #d v matches 480000..1500000 run return 0',when('live>1',calc('ex=sx;ez=sz'),'function ultra:slot/near',when('nd<480000','return 0')),calc('f=(sx-x)//100*(fx//100)+(sz-z)//100*(fz//100)'),when('f>0 and d<950000','return 0'),calc('free_=1'),f'execute as {CAR} run function ultra:car/clear',when('free_==0','return 0'),
        g('x','#sx v',XZ,'double'),g('z','#sz v',XZ,'double'),'function ultra:car/new_ with storage ultra:g')
     fn('car/clear',calc('ax=abs(s.nx-sx);az=abs(s.nz-sz);d=max(ax,az)'),when('d<170000',calc('free_=0')))
-    fn('car/new_',f'$execute positioned $(x) {-DEEP} $(z) summon item_display run function ultra:car/init')
+    fn('car/new_',f'$execute positioned $(x) {-DEEP} $(z) if loaded ~ ~ ~ summon item_display run function ultra:car/init')
     mix=['sedan']*4+['hatch']*3+['suv']*3+['van','truck','truck','taxi','taxi','moto','moto','scooter'];
     # there are fewer numbers for shadows than cars when many play: five are left for the police, who do not come without one
     fn('car/init',f'execute store result score #q v run random value 0..{len(mix)-1}','execute store result score #p v run random value 0..10',*[when(f'q=={i}',calc(f'ck_={VN.index(n)}'+(f';p={town_paint(n)}' if n=='taxi' else ''))) for i,n in enumerate(mix)],*[when(f'ck_=={i}',f'function ultra:car/k{i}') for i in range(len(VN))],
@@ -454,7 +454,7 @@ def functions(fn,word):
     fn('npc/face',calc('dx=x-s.nx;dz=z-s.nz'),'function ultra:dir',calc('s.nh=dh'))
     # new: at sx sy sz sh, #job 0 walker 1 staff 2 guest 3 police
     fn('npc/new',g('x','#sx v',XZ,'double'),g('z','#sz v',XZ,'double'),*low('sy'),g('r','#sh v',.01,'double'),'function ultra:npc/new_ with storage ultra:g')
-    fn('npc/new_','$execute positioned $(x) $(y) $(z) rotated $(r) 0 summon item_display run function ultra:npc/init')
+    fn('npc/new_','$execute positioned $(x) $(y) $(z) if loaded ~ ~ ~ rotated $(r) 0 summon item_display run function ultra:npc/init')
     fn('npc/init',disp('"u.npc"','man').replace('scale:[2f,2f,2f]','scale:[1f,1f,1f]').replace('width:16f','width:5f'),calc('s.own=slot;s.nx=sx;s.ny=sy;s.nz=sz;s.nh=sh;s.hx_=sx;s.hz_=sz;s.hh=sh;s.nj=job;s.ns=0;s.nt=0;s.nf=0;s.ni=0;s.ne=100;s.ng=0;s.nl=0;s.nm=0;s.mt=(now-60)%256;s.bl=0;s.sd=1;s.n4=0;s.oc=0;s.bu=5;s.nk=kk_;s.wt=0;s.sk=0;s.td=1'),
        when('job!=1 and job!=3 and job!=5 and job!=6','execute if score #kk_ v matches ..-1 store result score @s u.nk run data get storage ultra:s skin[0]','execute if score #kk_ v matches ..-1 run data remove storage ultra:s skin[0]'),calc('s.hf=s.nk%2*2'),'execute store result score #q v run random value 0..99',calc('s.nr=0'),when('q>44',calc('s.nr=1')),when('q>73',calc('s.nr=2')),when('q>91',calc('s.nr=3')),when('job==1',calc('s.nr=min(s.nr,1);s.ns=12')),when('job==2',calc('s.ns=1;s.nr=min(s.nr,2)')),when('job==3',calc('s.nr=3;s.ne=150;s.ng=1;s.ns=6')),when('job==5',calc('s.nr=3;s.ne=150;s.ns=12')),when('job==6',calc('s.nr=min(s.nr,1);s.ns=13;s.nj=1')),
        'function ultra:npc/tint','function ultra:npc/shade','function ultra:npc/put',calc('kk_=-1'))
@@ -611,7 +611,7 @@ def functions(fn,word):
        calc('dx=nx_-sx;dz=nz_-sz'),when('dx==0 and dz==0',calc('dx=1')),'function ultra:dir',g('x','#sx v',XZ,'double'),g('z','#sz v',XZ,'double'),'function ultra:pol/new_ with storage ultra:g')
     fn('pol/point','$execute store result score #nx_ v run data get storage ultra:way rx[$(i)]','$execute store result score #nz_ v run data get storage ultra:way rz[$(i)]')
     fn('pol/step','$execute store result score #i_ v run data get storage ultra:way rs.r$(i)[$(j)]')
-    fn('pol/new_',f'$execute positioned $(x) {-DEEP} $(z) summon item_display run function ultra:pol/init')
+    fn('pol/new_',f'$execute positioned $(x) {-DEEP} $(z) if loaded ~ ~ ~ summon item_display run function ultra:pol/init')
     fn('pol/init',calc(f'ck_={VN.index("police")};gx=sx;gz=sz;gy=2000000'),f'function ultra:car/k{VN.index("police")}','tag @s add u.pol',calc('s.ci=i_'),'function ultra:ground',calc('s.own=slot;s.cl=-1;s.cf=0;s.cv=4000;s.nx=sx;s.nz=sz;s.ny=gl;s.nh=dh;s.tx=nx_;s.tz=nz_;s.cs=0;s.ct=0;s.ck=ck_;s.cp=11;s.ns=20;s.wa=0;s.slot=0;cph__+=1;s.ph=cph__;s.bl=0;s.ne=130;s.fl=0;s.nj=0;s.n4=0;s.nt=0;s.nk=now%256;s.ax=0;s.az=0;s.ay=0;s.by=0;s.ah=0;s.bh=0;s.do=0'),
        'execute store result score @s u.slot run data get storage ultra:s vehs[-1]','data remove storage ultra:s vehs[-1]','function ultra:car/word','function ultra:pol/face',calc('k=kk_;kk_=-1'),'tag @s add u.me','function ultra:car/seat','tag @s remove u.me',when('ok_==0','return run function ultra:car/gone'),calc('t=0'),'function ultra:car/put')
     fn('pol/tick',calc('ax=x-s.nx;az=z-s.nz;d=max(abs(ax),abs(az))+min(abs(ax),abs(az))*4//10;dy=abs(y-s.ny)'),when('d>2600000','return run function ultra:car/gone'),when('heat<=0 and d>600000','return run function ultra:car/gone'),when('heat<=0 and s.cp==11',calc(f's.cp={town_paint("police")}'),'function ultra:car/word'),when('heat>0 and s.cp!=11',calc('s.cp=11'),'function ultra:car/word'),

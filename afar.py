@@ -41,7 +41,7 @@ def view(k,band,lite,tile):
     """The parts that can be seen from one square (or from a whole tile, where there is nothing near by), then the rings, then the sea by directions."""
     near=NEAR[lite];s=64 if tile else 16;i,j=divmod(k,30 if tile else 120);cx,cz=T.X0+s*i+s/2,T.Z0+s*j+s/2;lv=sight.level(cx,cz);lv=float(T.height(cx,cz)) if lv is None else lv;y0,y1=sight.BANDS[band];y1=190. if band==3 else y1
     if K['far']!=near:c_=K['cls'][K['occ']];K['from']=np.where(c_==0,near+18,np.where(c_==3,town.RT+51,0)).astype(np.float32);K['b'].surely(v_(K['from']));K['far']=near
-    q=K['mid'];d=np.hypot(np.abs(q[:,0]-cx)+s/2,np.abs(q[:,1]-cz)+s/2);cl=K['cls'];ok=(K['lab']>=0)&np.where(cl==0,d>near,np.where(cl==3,d>town.RT,True));n=len(K['cn']);g=n+len(RINGS)+WAYS*len(SEA);there=np.zeros(g,np.uint8);there[K['lab'][ok]]=1;ot=ok[K['occ']].astype(np.uint8);seen=np.zeros(g,np.uint8)
+    q=K['mid'];d=np.hypot(np.abs(q[:,0]-cx)+s/2,np.abs(q[:,1]-cz)+s/2);cl=K['cls'];ok=(K['lab']>=0)&np.where(cl==0,d>near,np.where(cl==3,d>town.RTLOW,True));n=len(K['cn']);g=n+len(RINGS)+WAYS*len(SEA);there=np.zeros(g,np.uint8);there[K['lab'][ok]]=1;ot=ok[K['occ']].astype(np.uint8);seen=np.zeros(g,np.uint8)
     r=np.random.default_rng(k*8+band*2+lite);grass,sea,low=K['water'];X=[];G=[]
     def at(x,z,which,y,g):
         u,v=np.floor((x-T.X0)/2).astype(int),np.floor((z-T.Z0)/2).astype(int);in_=(u>=0)&(v>=0)&(u<1280)&(v<960);u,v=u.clip(0,1279),v.clip(0,959);m=np.where(in_,(grass,sea)[which][v,u],which==1);X.append(np.stack([x,np.where(m&(which==0),low[v,u]+.3,T.SEA+y),z],-1)[m]);G.append(np.broadcast_to(g,x.shape)[m])
@@ -56,7 +56,7 @@ def lists(P,N,mat,cls,key):
     # a square is looked at again when something large has changed within reach of its near town (small things hide nothing that is so far away), or anything in the far town itself
     big=np.nonzero(np.linalg.norm(np.cross(town.P0[:,2]-town.P0[:,0],town.P0[:,3]-town.P0[:,1]),axis=1)>1.6)[0];Q=town.P0[big];name=keep.names(Q,town.SHOP[big],town.C['s_mat'][big]==14);own=sight.OWNER[town.PART[big]];R=keep.Round(town.FAR,16.,T.X0,T.Z0,T.X1,T.Z1)
     for (i,j),(k,st,lv,_) in T.TILES.items():w=own==town.code(k,st);v=np.array(town.shift((i,j)));R.faces(keep.mix(name[w],np.full(w.sum(),round(lv*100))),Q[w]+v)
-    all_=keep.rule(hashlib.sha1(b''.join(np.ascontiguousarray(a).tobytes() for a in(P.astype(np.float32),N.astype(np.float32),mat,cls,key,*[x for b in PARTS for x in b]))).hexdigest(),sorted(T.TILES),town.FAR,town.NEARBY,town.RT,BITS,TRIES,POINTS,LOOKS,REACH,WAYS,SEA,sight.BANDS,waters,setup,view,Path(HERE)/'afar.c',Path(HERE)/'sight.c')
+    all_=keep.rule(hashlib.sha1(b''.join(np.ascontiguousarray(a).tobytes() for a in(P.astype(np.float32),N.astype(np.float32),mat,cls,key,*[x for b in PARTS for x in b]))).hexdigest(),sorted(T.TILES),town.FAR,town.NEARBY,town.RT,town.RTLOW,BITS,TRIES,POINTS,LOOKS,REACH,WAYS,SEA,sight.BANDS,waters,setup,view,Path(HERE)/'afar.c',Path(HERE)/'sight.c')
     A=np.array(J);side_=np.where(A[:,3]>0,64,16);n_=np.where(A[:,3]>0,30,120);x,z=T.X0+side_*(A[:,0]//n_)+side_/2,T.Z0+side_*(A[:,0]%n_)+side_/2
     def work(w):
         setup(P,N,mat,cls,key);t0=time.time();print(f'  far town: {len(BLOCK)} blocks, {sum(map(len,PARTS))} parts, looking from {len(w)} places',flush=True);w=np.random.default_rng(1).permutation(w);C=np.array_split(w,max(len(w)//140,1));done=sight.get_context('fork').Value('i',0)

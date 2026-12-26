@@ -123,8 +123,9 @@ for q_,n_ in(('tosedan',48),('tosuv',50)):w(q_,when('st==1','function ultra:veh/
 w('cam','$scoreboard players set #cmn v $(n)','function minecraft:cam1')
 w('cam1',calc('cmn-=1'),'tellraw @a ["CAM ",'+',",",'.join('{score:{name:"#%s",objective:"v"}}'%k for k in('now','aim','rc','held','mode','ama','x','z','cx','cz','cy','y','head','speed','pend','yaw','fire','wpn'))+']','execute if score #cmn v matches 1.. run schedule function minecraft:cam1 1t')
 # drivers that sit in no car: how many drivers, how many of them without one, how many of those still have the mark of somebody new
-w('orph',calc('zq1=0;zq2=0;zq3=0'),'execute as @e[type=item_display,tag=u.driver] run function minecraft:orph1','tellraw @a ["ORPH ",'+'," ",'.join('{score:{name:"#%s",objective:"v"}}'%k for k in('zq1','zq2','zq3'))+']')
-w('orph1',calc('zq1+=1;zq4=0'),'execute on vehicle run scoreboard players set #zq4 v 1','execute if score #zq4 v matches 1 run return 0',calc('zq2+=1'),'execute if entity @s[tag=u.fresh] run scoreboard players add #zq3 v 1')
+w('orph',calc('zq1=0;zq2=0;zq3=0;zq5=0;zq8=0'),'execute as @e[type=item_display,tag=u.car] on passengers run scoreboard players add #zq8 v 1','execute as @e[type=item_display,tag=u.driver] run function minecraft:orph1','tellraw @a ["ORPH ",'+'," ",'.join('{score:{name:"#%s",objective:"v"}}'%k for k in('zq1','zq2','zq3','zq5','zq8'))+']')
+w('orph1',calc('zq1+=1;zq4=0'),*[l for i in(0,2) for l in(f'execute store result score #zq6 v run data get entity @s Pos[{i}]',f'execute on vehicle store result score #zq7 v run data get entity @s Pos[{i}]',calc('zq7=abs(zq7-zq6)'),when('zq7>4',calc('zq5+=1')))],'execute on vehicle run scoreboard players set #zq4 v 1','execute if score #zq4 v matches 1 run return 0',calc('zq2+=1'),'execute if entity @s[tag=u.fresh] run scoreboard players add #zq3 v 1')
+# orph: drivers, those without a car, new ones among them, those who are not where their car is, cars with somebody in them
 # a driver dies at the wheel: does the car stop? dead kills the nearest one that drives, deadp prints its speed, how long it stands and where it is
 w('dead','tag @e[tag=dbgd] remove dbgd','execute as @e[type=item_display,tag=u.car,tag=!u.pol,scores={u.ck=0..6,u.cv=1500..,u.ne=1..},limit=1,sort=nearest] run function minecraft:dead1')
 w('dead1','tag @s add dbgd',calc('dmg=200;pfx=0;pfz=0'),'function ultra:car/hurt')

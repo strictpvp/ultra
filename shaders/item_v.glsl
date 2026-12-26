@@ -51,7 +51,7 @@ bool ultra(){
     int kind=tg&7,cls=(tg>>3)&3;float rolled=0.;
     vec3 raw=vec3(CameraBlockPos)-CameraOffset;int mode=modeOf(raw.y);vec3 eye=raw+vec3(0.,mode==0?0.:liftOf(raw.y,mode)+landAt(raw.xz),0.),here=Position+raw;
     if(kind==0){uKind.x=8;gone();return true;}
-    bool lite=LITE;near_=lite?NEARBY:FAR;
+    bool lite=LITE;float sent=max(FogRenderDistanceEnd-16.,48.),land_=min(RT,sent);near_=min(lite?NEARBY:FAR,sent);      // the game does not send what is further off than the view distance: there the far town takes over sooner
 
     int mat=int(tx(5).y)&31;
     if((mat==14||mat==22&&int(tx(4).x)>>5==1)&&kind==1&&cls!=3){               // a leaf or falling water seen from behind: its corners in the other order
@@ -87,7 +87,7 @@ bool ultra(){
     vec3 v=(tx(0)*256.+tx(1))/65535.*2.-1.,p;
     int co=(int(id.z)>>2)|((int(b.y)>>5)<<6);uTint=vec4(texelFetch(Sampler0,sheet+PALETTE+ivec2(co%64,co/64),0).rgb*2.,0.);
     if(kind==1){
-        if(cls==0&&distance(floor((here.xz-ORG)*.0625)*16.+8.+ORG,eye.xz)>near_||cls==3&&distance(here.xz,eye.xz)>RT){gone();return true;}
+        if(cls==0&&distance(floor((here.xz-ORG)*.0625)*16.+8.+ORG,eye.xz)>near_||cls==3&&distance(here.xz,eye.xz)>land_){gone();return true;}
         uNormal=(tx(2)-128.)/127.;p=v*(cls==3?LONG:SPAN);
         if(cls==0&&shade>0&&abs(uNormal.y)<.5&&(mat==3||mat==4||mat==10||mat==15))uTint.rgb*=SHADE[shade];
         if(cls==2){vec3 X=-normalize(Normal);p=vec3(p.x*X.z+p.z*X.x,p.y,-p.x*X.x+p.z*X.z);uNormal=vec3(uNormal.x*X.z+uNormal.z*X.x,uNormal.y,-uNormal.x*X.x+uNormal.z*X.z);}
@@ -109,7 +109,7 @@ bool ultra(){
         if(mode>0&&ownerOf(UV2)!=slotOf(raw.y)){gone();return true;}      // everybody has a far town of their own
         p=v*vec3(1600.,288.,1600.);uNormal=(tx(2)-128.)/127.;
         if(cls==0){if(distance(vec2(a.xy)*16.+8.+ORG,eye.xz)<=near_){gone();return true;}if(b.x>0.&&abs(uNormal.y)<.5&&(mat==3||mat==4||mat==10||mat==15))uTint.rgb*=SHADE[int(b.x)];}
-        if(cls==3&&distance(vec2(a.xy)*64.+32.+ORG,eye.xz)<=RT){gone();return true;}
+        if(cls==3&&distance(vec2(a.xy)*64.+32.+ORG,eye.xz)<=land_){gone();return true;}
 #ifndef GLINT
         if(mat==19){                            // the sea: rings round the eye, close ones near by, out to the horizon
             float t=length(v.xz),r=3.*(exp(7.6*t)-1.),q=0.;vec2 w=eye.xz+v.xz/max(t,1e-6)*r;bool in_=all(lessThan(abs(w),vec2(1279.,959.)));float deep=in_?SEA-landAt(w)+dropAt(w):30.;
