@@ -48,10 +48,10 @@ w('nn',calc('ax_=s.nx;ay_=s.ny;az_=s.nz'))
 w('god',calc('hp=100'),'schedule function minecraft:god 2t')
 w('hot',calc('heat=215'))
 
-# keeps the player turned to the helicopter
-w('lock','execute as @e[type=item_display,tag=u.heli,limit=1] run function minecraft:nn',*[f'execute store result score #p{a}_ v run data get entity @s Pos[{i}] 1000' for i,a in enumerate('xyz')],calc('px_+=(ax_-x)//10;py_+=(ay_-y-14000)//10-1620;pz_+=(az_-z)//10'),*[f'execute store result storage ultra:g l{a} double 0.001 run scoreboard players get #p{a}_ v' for a in 'xyz'],'function minecraft:lock1 with storage ultra:g','execute if score #lk v matches 1 as @a run schedule function minecraft:lock0 1t')
+# keeps the player turned to the helicopter (#lk 1: every tick; #lo: so many tenths of a degree beside it)
+w('lock','execute as @e[type=item_display,tag=u.heli,limit=1] run function minecraft:nn',*[f'execute store result score #p{a}_ v run data get entity @s Pos[{i}] 1000' for i,a in enumerate('xyz')],calc('px_+=(ax_-x)//10;py_+=(ay_-y-14000)//10-1620;pz_+=(az_-z)//10'),*[f'execute store result storage ultra:g l{a} double 0.001 run scoreboard players get #p{a}_ v' for a in 'xyz'],'execute store result storage ultra:g lo double 0.1 run scoreboard players get #lo v','function minecraft:lock1 with storage ultra:g','execute if score #lk v matches 1 as @a run schedule function minecraft:lock0 1t')
 w('lock0','execute as @a at @s run function minecraft:lock')
-w('lock1','$rotate @s facing $(lx) $(ly) $(lz)')
+w('lock1','$rotate @s facing $(lx) $(ly) $(lz)','$execute rotated as @s run rotate @s ~$(lo) ~')
 
 w('mood','$scoreboard players set #mood v $(m)','function minecraft:tofront','execute as @e[tag=dbgc] run function minecraft:mood1',calc('qi=0'),'function minecraft:mlog')
 w('mood1',calc('s.md=mood'),'function ultra:car/temper')
