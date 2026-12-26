@@ -137,3 +137,5 @@ P=os.environ.get('PLACE','0');w('place','scoreboard players set @s u.pl '+P,'tag
 G=pathlib.Path('saves/U/datapacks/ultra/data/ultra/function');own={v for f in(G/('s'+P)).rglob('*.mcfunction') for v in re.findall(rf'#(\w+) p{P}\b',f.read_text())}
 for f in d.glob('*.mcfunction'):
     t=re.sub(r'#(\w+) v\b',lambda m:f'#{m[1]} p{P}' if m[1] in own else m[0],f.read_text());t=re.sub(r'function ultra:([\w/]+)',lambda m:f'function ultra:s{P}/{m[1]}' if (G/('s'+P)/(m[1]+'.mcfunction')).exists() else m[0],t);f.write_text(t)
+# a right click while the note of what kind of car it is says the wrong thing (a driver who jumped out nearby did that)
+for n,k in(('leak',1),('leak0',0)):w(n,f'scoreboard players set #src p0 {k}','function ultra:s0/use/go')
