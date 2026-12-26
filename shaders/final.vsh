@@ -23,7 +23,7 @@ ivec3 word(int k){return ivec3(round(cell(43+4*k)*255.));}
 float since(int stamp){return mod(GameTime*24000.-float(stamp)+4.,256.)-4.;}
 void main(){
     vec2 uv=vec2((gl_VertexIndex<<1)&2,gl_VertexIndex&2);gl_Position=vec4(uv*2.-1.,0.,1.);texCoord=uv;
-    for(int i=0;i<16;i++)inv[i/4][i%4]=real(cell(i));
+    mat4 m;for(int i=0;i<16;i++)m[i/4][i%4]=real(cell(i));inv=m;      // not straight into inv: NVIDIA refuses that
     feet=vec4(real(cell(40)),real(cell(41)),real(cell(42)),real(cell(44)));
     ivec3 w3=word(3),w4=word(4),w5=word(5),w6=word(6),w7=word(7),w8=word(8);float ag=since(w4.b),sh=w7.r>0?since(w7.g):-1.;
     float near_=1.-smoothstep(4.,w4.g==7?55.:9.,length(vec3(real(cell(56)),real(cell(57)),real(cell(58)))));shake=vec2(0.);   // only a crash or an explosion close by shakes the picture

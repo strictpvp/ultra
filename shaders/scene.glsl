@@ -77,7 +77,7 @@ void scene(){
 #endif
     d=mod(d+3.14159265,6.2831853)-3.14159265;
     ivec3 w2=ivec3(round(cell(51)*255.)),w3=ivec3(round(cell(55)*255.)),w7=ivec3(round(cell(71)*255.));float shot=w7.r>0?mod(GameTime*24000.-float(w7.g)+4.,256.)-4.:-1.;
-    pose(move,chan(2),chan(3),word(0),word(1),vec2(-d,-asin(f.y)),w2,w3,chan(5),shot);
+    pose(move,chan(2),chan(3),word(0),word(1),vec2(-d,-asin(clamp(f.y,-1.,1.))),w2,w3,chan(5),shot);
     if((mode==2||mode==5)&&(w2.x==0||w2.x==13)){float c=cos(feet.w),s=sin(feet.w);vec3 e=eye.xyz-feet.xyz;holdUp(vec3(e.x*c+e.z*s,e.y,-e.x*s+e.z*c)/PX,normalize(vec3(f.x*c+f.z*s,f.y,-f.x*s+f.z*c)),d,move.z,w3,chan(5).x,shot);}
     misc=vec4(pivot,(slim?1.:0.)+2.*float(mode));
     float wk=max(-chan(3).z,0.);if(wk>.001){vec2 w=chan(0).xz,Z=vec2(-sin(move.x),cos(move.x));float q,far=distance(w,pivot.xz+eye.xz);feet.y+=w2.x==17||w2.x==18?wavesK(w,far,wk,q):afloat(w,w+Z*(w2.x==22?1.44:.10),Z,far,wk);}       // in the water, in a boat: up and down with the waves
@@ -86,7 +86,8 @@ void scene(){
 #else
 vec4 posed(int i){vec4 r;for(int k=0;k<4;k++){uvec4 c=uvec4(round(texelFetch(PoseSampler,ivec2(i*4+k,ROW),0)*255.));r[k]=uintBitsToFloat(c.r|c.g<<8|c.b<<16|c.a<<24);}return r;}
 void scene(){
-    org=ivec2(0);for(int i=0;i<4;i++){inv[i]=posed(i);bE[i]=posed(23+i);}feet=posed(4);eye=posed(5);misc=posed(6);for(int i=0;i<8;i++){bA[i]=posed(7+i);bQ[i]=posed(15+i);}gO=posed(27);gQ=posed(28);vec4 e=posed(29);noSun=e.x>.5;slim=(int(misc.w+.5)&1)>0;
+    org=ivec2(0);inv=mat4(posed(0),posed(1),posed(2),posed(3));for(int i=0;i<4;i++)bE[i]=posed(23+i);      // what goes out is never written with an index that changes (vectors, matrices): NVIDIA refuses that
+    feet=posed(4);eye=posed(5);misc=posed(6);for(int i=0;i<8;i++){bA[i]=posed(7+i);bQ[i]=posed(15+i);}gO=posed(27);gQ=posed(28);vec4 e=posed(29);noSun=e.x>.5;slim=(int(misc.w+.5)&1)>0;
 #ifdef BLOW
     float shot=e.y;ivec3 w7=ivec3(round(cell(71)*255.));vec3 pivot=misc.xyz;
     ivec3 b=ivec3(round(cell(59)*255.));blow=vec4(chan(4)+chan(0)-pivot,b.y>0?mod(GameTime*24000.-float(b.z)+4.,256.)-4.:-1.);

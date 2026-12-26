@@ -160,7 +160,7 @@ void main(){
     }
     if(kit.w>0){                                // through the telescope: a round picture, fine lines with marks, darker towards the rim
         vec2 d=P-ScreenSize*.5;float R=ScreenSize.y*.46,l=length(d),t=max(.75,.8*U);vec2 g=abs(d);
-        c=mix(c,c*vec3(.86,.96,.93),.8)*(1.-.75*smoothstep(R*.72,R,l));c+=vec3(.05,.10,.14)*exp(-pow((l-R*.965)/(R*.02),2.))*(.4+.6*smoothstep(.2,-1.,d.y/R));
+        c=mix(c,c*vec3(.86,.96,.93),.8)*(1.-.75*smoothstep(R*.72,R,l));c+=vec3(.05,.10,.14)*exp(-sq((l-R*.965)/(R*.02)))*(.4+.6*smoothstep(.2,-1.,d.y/R));
         float h=max(step(g.x,t)*step(R*.014,g.y),step(g.y,t)*step(R*.014,g.x));h=max(h,max(step(g.x,t*3.4)*step(R*.52,g.y),step(g.y,t*3.4)*step(R*.52,g.x)));
         float m1=abs(fract(g.x/(R*.10)+.5)-.5)*R*.10,m2=abs(fract(g.y/(R*.10)+.5)-.5)*R*.10;h=max(h,max(step(m1,t)*step(g.y,R*.014)*step(g.x,R*.52),step(m2,t)*step(g.x,R*.014)*step(g.y,R*.52)));over(c,vec3(0.),h*.92);over(c,vec3(1.,.10,.06),smoothstep(R*.007+1.,R*.007,l));
         over(c,vec3(0.),smoothstep(R-1.,R+1.,l));if(more.w>=0.&&more.w<8.){float x=abs(g.x-g.y);over(c,vec3(1.,.30,.24),step(x,t*2.)*step(R*.03,g.x)*step(g.x,R*.06)*(1.-more.w/8.));}

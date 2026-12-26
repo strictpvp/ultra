@@ -15,13 +15,13 @@ uniform sampler2D FormSampler;
 #endif
 layout(location=1) flat in mat4 inv;
 layout(location=5) flat in vec4 feet;
-layout(location=6) flat in vec4 eye;
+layout(location=6) flat in vec4 heart;      // the middle of the body from the feet, see body.vsh
+vec4 eye;
 layout(location=7) flat in vec4 misc;       // the eye in the town, thin arms + 2 x mode
 layout(location=8) flat in uvec4 sunA;      // which parts of the body the town leaves in the sun: 4 x 8 places, see body.vsh
 layout(location=0) flat in uvec4 sunB;
-layout(location=31) flat in vec4 heart;
 layout(location=0) out vec4 fragColor;
-ivec2 org;
+ivec2 org=ivec2(0);
 #ifdef OTHER
 ivec2 skinHere(ivec2 t){return blockAt(OTHER,ScreenSize)+skinOther(t);}
 #else
@@ -43,6 +43,7 @@ float sunHere(vec3 p){                      // p from the feet, metres
 }
 vec3 at(vec2 uv,float d){vec4 p=inv*vec4(uv*2.-1.,d,1.);return p.xyz/p.w;}
 void main(){
+    eye=vec4(inv[2].xyz/inv[2].w,heart.w);
     ivec2 px=ivec2(gl_FragCoord.xy),uv;float t;int i;if(!hitOpen(texelFetch(HitSampler,px,0),t,i,uv))discard;
     daylight();vec3 d=normalize(at(gl_FragCoord.xy/ScreenSize,.5)-eye.xyz),rel=eye.xyz+d*t*PX,world=misc.xyz+rel,v=-d;
 #ifdef LITE

@@ -31,7 +31,7 @@ ivec2 org;
 uvec3 mixed(uvec3 v){v=v*1664525u+1013904223u;v.x+=v.y*v.z;v.y+=v.z*v.x;v.z+=v.x*v.y;v^=v>>16u;v.x+=v.y*v.z;v.y+=v.z*v.x;v.z+=v.x*v.y;return v;}
 // Three nets of different width, turned against each other; in each a star stands anywhere in its square, and most squares are empty. More of them along the band of the galaxy.
 vec3 stars(vec3 q){
-    vec3 c=vec3(0.);float band=exp(-pow(dot(q,normalize(vec3(.35,.62,-.70)))*3.4,2.));
+    vec3 c=vec3(0.);float band=exp(-sq(dot(q,normalize(vec3(.35,.62,-.70)))*3.4));
     for(int k=0;k<3;k++){
         float a=1.1+2.3*float(k),s=sin(a),o=cos(a);vec3 p=vec3(q.x*o-q.y*s,(q.x*s+q.y*o)*.8+q.z*.6,q.z*.8-(q.x*s+q.y*o)*.6),b=abs(p);vec2 u=b.x>b.y&&b.x>b.z?p.yz/p.x:b.y>b.z?p.xz/p.y:p.xy/p.z;float side=b.x>b.y&&b.x>b.z?p.x:b.y>b.z?p.y:p.z;
         float n=k==0?17.:k==1?41.:97.;u*=n;ivec2 i=ivec2(floor(u));uvec3 h=mixed(uvec3(uint(i.x+4096),uint(i.y+4096),uint(k*7+(b.x>b.y&&b.x>b.z?0:b.y>b.z?1:2)+(side>0.?3:0))));vec3 r=vec3(h&0xffffu)/65535.,e=vec3(h>>16u)/65535.;

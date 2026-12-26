@@ -7,7 +7,7 @@
 layout(location=6) flat in vec4 eye;
 layout(location=7) flat in vec4 misc;
 layout(location=8) flat in vec3 grip;
-layout(location=31) flat in vec4 heart;
+layout(location=0) flat in vec4 heart;
 layout(location=0) out vec4 fragColor;
 void main(){
     fragColor=vec4(1.);if(heart.w<.5)return;daylight();vec2 g=floor(gl_FragCoord.xy);if(g.x>4.5||g.x>3.5&&g.y>.5)return;

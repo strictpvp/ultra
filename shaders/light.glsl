@@ -11,6 +11,7 @@ float DAY,DUSK;                   // 1 by day; 1 while the sun is low
 vec3 enc(vec3 c){return pow(clamp(c/RANGE,0.,1.),vec3(1./2.2));}
 vec3 dec(vec3 c){return pow(c,vec3(2.2))*RANGE;}
 vec3 lin(vec3 c){return pow(c,vec3(2.2));}
+float sq(float x){return x*x;}                                      // pow() of anything below zero is undefined: NaN on some cards
 float p5(float x){x=clamp(x,0.,1.);return x*x*x*x*x;}        // pow() of a rounding error below zero is NaN
 float lum(vec3 c){return dot(c,vec3(.2126,.7152,.0722));}
 const float DAWN=1500.;           // the hour of a new world, also in logic.py
