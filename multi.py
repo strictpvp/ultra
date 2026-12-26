@@ -6,7 +6,7 @@ from mc import *
 SLOTS=8;K=range(SLOTS)
 SHARED={'now','every','stir','slot','cur','live','world','dst','dage','dcl','ocn','hour','zero'}      # one of each for the whole town
 MINE_=('mine','goal','vend','can','use','going','aimed','far0','far1','w','near','close')                  # marks of which every place has its own
-UID=re.compile(r'\b0-0-0-0-(1|4|6|7|1[0-9])\b(?![0-9a-f-])');FARU=re.compile(r'\b0-0-0-([78])-');NBT=re.compile(r'UUID:\[I;0,0,(0,(?:1|4|6|7|1[6-9]|2[0-5])|458752,\d+|524288,\d+)\]');LIGHT=re.compile(r'brightness:\{block:3,sky:11\}')
+UID=re.compile(r'\b0-0-0-0-(1|4|6|7|1[0-9])\b(?![0-9a-f-])');FARU=re.compile(r'\b0-0-0-([78])-');NBT=re.compile(r'UUID:\[I;0,0,(0,(?:1|4|6|7|1[6-9]|2[0-5])|458752,(?:\d+|\$\(i\))|524288,(?:\d+|\$\(i\)))\]');LIGHT=re.compile(r'brightness:\{block:3,sky:11\}')
 TAG=re.compile(r'(tag=!?|add |remove |")u\.('+'|'.join(MINE_)+r')\b');OWN='u.own=SLOT'
 def at(k,c):
     """One command as it is for place k."""

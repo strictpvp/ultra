@@ -158,7 +158,7 @@ def fold(F):
         out[n]=o
     return out
 # the names of the functions that belong to the town, see split in pack.py
-MAP=re.compile(r'(b|z|o|gl|tile|tcode|sq|pp|lo|ld|cell|see|far|seat|new|spawn|\$\(n\))/|glass/p[\d$]|(setup|ways|views|ground_?|frame|open|tile_|zone_|outer_|solids|walls|push|stand|over|box_?|cell_?|look(_\w+)?|put_|puts__?|del[pw]?_)$')
+MAP=re.compile(r'(b|z|o|gl|tile|tcode|sq|pp|lo|ld|cell|see|far|seat|new|spawn|\$\(n\))/|glass/p[\d$]|(setup|ways|views|fars|ground_?|frame|open|tile_|zone_|outer_|solids|walls|push|stand|over|box_?|cell_?|look(_\w+)?|put_|puts__?|del[pw]?_)$')
 
 # Loose things stand on a floor of their own, 16 m below the pieces of the town: whoever looks for one does not have to go through the thousands of pieces. floor_: everything at most r m away along either axis, on this floor only
 LOW=-106

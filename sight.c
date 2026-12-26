@@ -90,11 +90,14 @@ int faces(const Town*w,float cx,float cz,float half,float y0,float y1,int points
     free(v);free(own);free(got);return nv;
 }
 // one cell: valid points of view, rays in all directions, then rays at the pieces near by; returns the number of valid points
-int cell(const Town*w,float cx,float cz,float half,float y0,float y1,int points,int rays,int nc,const int*cand,const int*cf0,const int*cfn,const float*cshift,const int*faces,int aim,float reach,uint8_t*seen,uint32_t seed,int nb,const float*box,uint8_t*seenb){
+int cell(const Town*w,float cx,float cz,float half,float y0,float y1,int points,int rays,int nc,const int*cand,const int*cf0,const int*cfn,const float*cshift,const int*faces,int aim,float reach,uint8_t*seen,uint32_t seed,int nb,const float*box,uint8_t*seenb,const int*grp,int ng,int few){
     float*v=malloc(12*points);uint32_t s=seed*2654435761u+12345u;if(!s)s=1;uint8_t*own=calloc(w->nf+1,1);int nv=views(w,cx,cz,half,y0,y1,points,reach,v,own,&s),b;
     for(int m=0;m<nv;m++)for(int k=0;k<rays;k++){float a=uf(&s)*6.2831853f,y=uf(&s);y=(y*2-1);y=y*fabsf(y)*.95f;float r=sqrtf(1-y*y);float d[3]={r*cosf(a),y,r*sinf(a)};ray(w,v+3*m,d,reach,seen,-1,&b);}
-    // most rays at what stands close by: a wall in a narrow lane is seen only from the few points in that lane
-    if(nv)for(int c=0;c<nc;c++){const float*q=P+12*faces[cf0[c]];int m=hypotf(q[0]+cshift[3*c]-cx,q[2]+cshift[3*c+2]-cz)<34.f?aim*3/2:80+8*cfn[c]<aim?80+8*cfn[c]:aim;for(int k=0;k<m&&!seen[cand[c]];k++)aimed(w,v+3*(rnd(&s)%nv),faces[cf0[c]+rnd(&s)%cfn[c]],cshift+3*c,reach,seen,&s);}
+    // Most rays at what stands close by: a wall in a narrow lane is seen only from the few points in that lane. A few for everything at first; the rest only at those with something of the same part in sight: whoever sees nothing of a room need not look for each of its cups.
+    if(nv){uint8_t*got=calloc(ng,1);for(int turn=0;turn<2;turn++)for(int c=0;c<nc;c++){if(seen[cand[c]]){got[grp[c]]=1;continue;}if(turn&&!got[grp[c]])continue;
+        const float*q=P+12*faces[cf0[c]];int m=hypotf(q[0]+cshift[3*c]-cx,q[2]+cshift[3*c+2]-cz)<34.f?aim*3/2:80+8*cfn[c]<aim?80+8*cfn[c]:aim,e=few<m?few:m;
+        for(int k=turn?e:0;k<(turn?m:e)&&!seen[cand[c]];k++)aimed(w,v+3*(rnd(&s)%nv),faces[cf0[c]+rnd(&s)%cfn[c]],cshift+3*c,reach,seen,&s);if(seen[cand[c]])got[grp[c]]=1;}
+        free(got);}
     // loose things: a box x0 y0 z0 x1 y1 z1 and how far it is shown
     for(int c=0;c<nb;c++){const float*q=box+7*c;seenb[c]=!nv;
         for(int k=0;k<60&&!seenb[c];k++){const float*o=v+3*(rnd(&s)%nv);float g[3],l=0;for(int i=0;i<3;i++){g[i]=q[i]+uf(&s)*(q[3+i]-q[i])-o[i];l+=g[i]*g[i];}l=sqrtf(l);if(l>q[6])continue;if(l<.6f){seenb[c]=1;break;}for(int i=0;i<3;i++)g[i]/=l;int bk;if(ray(w,o,g,l-.12f,own,-1,&bk)<0)seenb[c]=1;}}

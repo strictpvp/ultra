@@ -2,7 +2,7 @@
 from shapes import *
 import city,props,cairo,lining
 LM=2048;PAGES=3;CHUNK=16;NX,NZ=18,8;PG=(576,10,256);SEE=36.
-S,F=city.S,city.F;lining.close(S,city.INT,city.BOX,city.ROOMK);lining.rest(S,city.HOUSES,city.BOX);a=S.arrays();P=a['P'];mat,probe,grp=a['mat'],a['probe'],a['grp'];OUT=Path(__file__).parent/'work'
+S,F=city.S,city.F;was=len(S.q);lining.close(S,city.INT,city.BOX,city.ROOMK);lining.rest(S,city.HOUSES,city.BOX);lining.twins(S,was);a=S.arrays();P=a['P'];mat,probe,grp=a['mat'],a['probe'],a['grp'];OUT=Path(__file__).parent/'work'
 def pack(w,h):
     """Shelf packing of whole-texel rectangles, tallest first; a shelf never crosses a page."""
     o=np.lexsort((-w,-h));X=np.zeros(len(w),int);Y=X.copy();x=y=0;row=0
@@ -15,13 +15,18 @@ def pack(w,h):
     return X,Y,y+row
 ln=lambda i,j:np.linalg.norm(P[:,i]-P[:,j],axis=1);W=np.maximum(ln(1,2),ln(0,3));H=np.maximum(ln(0,1),ln(3,2));big=np.nonzero(probe==0)[0];n=a['N'].mean(1)
 k=np.where(mat==17,.2,np.where(mat==18,.1,np.where(grp>=0,.62,np.where((n[:,1]<-.5)|(P[:,:,1].min(1)>7.),.5,1.))))[big];W,H=W[big],H[big]
-lo,hi=2.,40.
-for _ in range(9):
-    d=(lo+hi)/2;w=2*np.clip(np.ceil(W*d*k/2),1,LM//4).astype(int);h=2*np.clip(np.ceil(H*d*k/2),1,LM//4).astype(int)
-    if (w*h).sum()>LM*LM*PAGES:hi=d;continue
-    X,Y,t=pack(w,h)
-    if t<=LM*PAGES:lo=d;best=(X,Y,w,h)
-    else:hi=d
+def fits(d):
+    w=2*np.clip(np.ceil(W*d*k/2),1,LM//4).astype(int);h=2*np.clip(np.ceil(H*d*k/2),1,LM//4).astype(int)
+    if (w*h).sum()>LM*LM*PAGES:return None
+    X,Y,t=pack(w,h);return (X,Y,w,h) if t<=LM*PAGES else None
+# the same fineness as last time as long as everything still fits: what has not changed can then keep its light (see light.py)
+was_=np.load(OUT/'city.npz') if (OUT/'city.npz').exists() else {};lo=float(was_['fine']) if 'fine' in was_ else 0;best=fits(lo) if lo else None
+if best is None:
+    lo,hi=2.,40.
+    for _ in range(9):
+        d=(lo+hi)/2;q_=fits(d)
+        if q_ is None:hi=d
+        else:lo=d;best=q_
 X,Y,w,h=best;print('light map texels per metre %.1f, faces with a light map %d'%(lo,len(big)))
 c=np.array([(0,1),(0,0),(1,0),(1,1)],float);page=np.zeros(len(P),int);page[big]=Y//LM;Y=Y%LM;full=np.zeros((len(P),4,2));inner=full.copy();chart=np.zeros((len(P),4),int)
 full[big]=np.stack([X[:,None]+c[None,:,0]*w[:,None],Y[:,None]+c[None,:,1]*h[:,None]],-1)/LM;inner[big]=np.stack([X[:,None]+1+c[None,:,0]*(w[:,None]-2),Y[:,None]+1+c[None,:,1]*(h[:,None]-2)],-1)/LM;chart[big]=np.stack([X,Y,w,h],1)
@@ -93,7 +98,7 @@ x.set_source_rgb(*hexc('4aa3c7'));x.arc(-9,-22.5,4,0,7);x.fill()
 for x0,z0,x1,z1,*_ in city.HOUSES:rect(x0+.45,z0+.35,x1-.05,z1+.55,'1d232b',.5);rect(x0+.2,z0+.2,x1-.2,z1-.2,'8592a3',.5);rect(x0+.7,z0+.7,x1-.7,z1-.7,'96a3b4',.4)
 for tx,tz,h_,r,u in city.TREES:x.set_source_rgb(*hexc(('6fae62','d79a4a','e7a9b8','7fb56b')[int(u)%4]));x.arc(tx,tz,r*.62,0,7);x.fill()
 s.flush();im=np.ndarray((1024,2304,4),np.uint8,s.get_data())[...,2::-1].copy();s.write_to_png(str(OUT/'map.png'))
-out=dict(full=full.astype(np.float32),inner=inner,chart=chart,page=page,part=part,cen=cen,rooms=np.array(city.INT),roomk=city.ROOMK,pal=pal,col=inv[:len(P)],fcol=inv[len(P):],lodc=lodc,need=need,slot=slot,map=im,poi=np.array([(p[1],p[2]) for p in city.POI]),poi_name=[p[0] for p in city.POI])
+out=dict(fine=lo,full=full.astype(np.float32),inner=inner,chart=chart,page=page,part=part,cen=cen,rooms=np.array(city.INT),roomk=city.ROOMK,pal=pal,col=inv[:len(P)],fcol=inv[len(P):],lodc=lodc,need=need,slot=slot,map=im,poi=np.array([(p[1],p[2]) for p in city.POI]),poi_name=[p[0] for p in city.POI])
 a['tint']=pal[inv[:len(P)]];far['tint']=pal[inv[len(P):]];out.update({'s_'+k:v.astype(np.float32) if v.dtype==float else v for k,v in a.items()});out.update({'f_'+k:v for k,v in far.items()})
 out['boxes']=np.array(city.BOX);out['place_name']=[p[0].split(':')[0] for p in city.PLACE];out['place_paint']=np.array([int((p[0]+':0').split(':')[1]) for p in city.PLACE]);out['paints']=np.array(city.PAINTS);out['seat']=np.array(city.SEAT);out['clerk']=np.array(city.CLERK);out['guest']=np.array(city.GUEST).reshape(-1,5);out['houses']=np.array(city.HOUSES);out['trees']=np.array(city.TREES);out['place']=pl;out['prop']=list(props.P)
 for n,p in props.P.items():out.update({f'p_{n}_{k}':v for k,v in p['mesh'].arrays().items()});out[f'h_{n}']=np.array([*p['hull'],p['mass']]);out[f'k_{n}']=p['kind']

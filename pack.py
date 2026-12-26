@@ -2,7 +2,7 @@
 from pathlib import Path
 import gzip,json,re,shutil,struct,subprocess,zipfile
 import numpy as np
-import guns,mc,logic,multi,sounds,sheet,shade,town,people,skins,ui,world,sight,fountain
+import guns,mc,logic,multi,sounds,sheet,shade,town,people,skins,ui,world,afar,sight,fountain
 from shapes import MAT
 LONG=44.                                                                        # half size of the pieces draped over the land
 ROOT=Path(__file__).parent;BUSES=10;FACES=393216;JAR=Path.home()/'.minecraft/versions/26.3/26.3.jar';NAME='ULTRA';OUT=ROOT/'dist/ULTRA';SH=ROOT/'shaders'
@@ -153,17 +153,20 @@ def street(s,u,models):
     # round the eye: the sea (direction times 0..1, the shader makes rings out to the horizon) and the grass (three rings, see item_v)
     t=np.linspace(0,1,49);w=2*np.pi/64;k,r=[v.ravel() for v in np.meshgrid(np.arange(64),np.arange(48))];at=lambda k,r:np.stack([np.cos(k*w)*t[r],k*0.,np.sin(k*w)*t[r]],-1)*AB
     ROUND=[np.stack([at(k,r),at(k+1,r),at(k+1,r+1),at(k,r+1)],1)];add(4|1<<3,ROUND[0],flat(len(k),(0,1,0)),None,None,19,0,span=AB)
-    g=(np.arange(64)-32)/32.;a,b=[v.ravel() for v in np.meshgrid(g,g)];l=np.hypot(a,b);ROUND.append(np.concatenate([np.repeat(np.stack([a[o]+1/128,a[o]*0+i*.25,b[o]+1/128],-1)[:,None],4,1)*AB for i,o in((i,(l<.89)&(l>(.32 if i else -1))) for i in range(3))]));add(4|1<<3,ROUND[1],flat(len(ROUND[1]),(0,1,0)),None,None,21,0,span=AB);sea=np.arange(len(ROUND[0]))//64;ring=np.concatenate([np.select([sea<20,sea<28],[3,4],-1),np.round(ROUND[1][:,0,1]/AB[1]*4).astype(int)]);ROUND=len(ring);first=sum(len(v[0]) for v in parts)-ROUND
+    g=(np.arange(64)-32)/32.;a,b=[v.ravel() for v in np.meshgrid(g,g)];l=np.hypot(a,b);ROUND.append(np.concatenate([np.repeat(np.stack([a[o]+1/128,a[o]*0+i*.25,b[o]+1/128],-1)[:,None],4,1)*AB for i,o in((i,(l<.89)&(l>(.32 if i else -1))) for i in range(3))]));add(4|1<<3,ROUND[1],flat(len(ROUND[1]),(0,1,0)),None,None,21,0,span=AB);sea=np.arange(len(ROUND[0]))//64;ring=np.concatenate([np.select([sea<20,sea<28],[3,4],5),np.round(ROUND[1][:,0,1]/AB[1]*4).astype(int)]);ROUND=len(ring);first=sum(len(v[0]) for v in parts)-ROUND
     p=U['far_P'].copy();p[...,1]+=T.height(p[...,0],p[...,2])+.02;add(4|3<<3,p,U['far_N'],None,np.clip(U['far_T'],-16,16),1,col(U['far_tint']),span=AB,l8=key(tile(p.mean(1))))
     add(4|1<<3,U['f_P'],U['f_N'],None,np.clip(U['f_T'],-16,16),U['f_mat'],col(U['f_tint']),span=AB)
     flats=sum(len(v[0]) for v in parts);add(4|2<<3,U['d_P'],U['d_N'],None,np.clip(U['d_T'],-16,16),U['d_mat'],col(U['d_tint']),span=AB)
     tr=[(n,x,y,z) for n,x,y,z,_ in town.PUT if n[:4]=='tree'];lod=dict(zip(town.NAMES,U['lod']));hue=[(.42,.50,.20),(.85,.55,.18),(.95,.72,.74),(.34,.46,.18)];p=[];nn=[];cc=[]
     for n,x,y,z in tr:H_,r,g_=lod[n];y0,y1=y+(H_-r*2.1),y+H_+r*.2;p.append([(x,y1,z),(x,y0,z),(x,y0,z),(x,y1,z)]);nn.append((r*1.05/8*2-1,-1,0));cc.append(hue[int(g_)%4])
     p=np.array(p);add(4|3<<3,p,np.repeat(np.array(nn)[:,None],4,1),None,np.tile(np.array([(0,1),(0,0),(1,0),(1,1)],float),(len(p),1,1)),14,col(np.array(cc)),span=AB,l8=key(tile(p.mean(1))));far=[np.concatenate(v) for v in zip(*parts)]
-    label=np.full(len(far[1]),-1);label[first:first+ROUND]=ring
-    for n,q in world.blocks(far[1],np.r_[first:first+ROUND,flats:flats+len(U['d_P'])],label):
-        q=q if n in('far',*[r[0] for r in world.ROUND]) else q[outer(far[1][q],far[2][q])];f=[v[q] for v in far];models[n]=('p',s.quads(f[0],f[1],f[2],None,f[3],f[4],f[5],span=AB,l8=f[6]))
-    print('far faces',len(far[0]),'in',len(world.FARS),'blocks')
+    # what can be seen of it from where: in parts, several of them in one block. The sea and the grass turn with the eye: near rings, and further out one piece for every direction
+    use=np.ones(len(far[1]),bool);use[first:first+ROUND]=False;light=np.ones(len(use),int);light[flats:flats+len(U['d_P'])]=0;afar.divide(far[1],far[2],far[4],use,light);n=len(afar.BLOCK)
+    put=lambda q:(lambda f:s.quads(f[0],f[1],f[2],None,f[3],f[4],f[5],span=AB,l8=f[6]))([v[q] for v in far])
+    for i,b in enumerate(afar.PARTS):models[f'far{i}']=('parts',[put(q[outer(far[1][q],far[2][q])]) for q in b])
+    models['round']=('parts',[put(first+np.nonzero(ring==k)[0]) for k in range(4)])
+    for w in range(afar.WAYS):models[f'far{n+w}']=('parts',[put(first+np.nonzero((ring==k)&(np.arange(ROUND)%64//(64//afar.WAYS)==w))[0]) for k in(4,5)])
+    world.VIEWS=afar.lists(far[1],far[2],far[4],far[0]>>3&3,far[6][:,0]);print('far faces',len(far[0]),'in',n,'blocks')
     # loose things: real rectangles, half a turn round because item displays turn models
     z4=lambda n:np.zeros((n,4,3));cells=s.quads(3,z4(9),z4(9),l8=key([(i,0,0) for i in range(9)]));kinds=s.quads(3,z4(len(town.PN)),z4(len(town.PN)),l8=key([(9,i+1,0) for i in range(len(town.PN))]))
     pts=[F@np.array(p,float) for p in((0,0,0),(1,0,0),(0,1,0))];spots=[(pts[i//3 if i<9 else 0],(0,0,0),2e-4,2e-4) for i in range(10)]
@@ -210,11 +213,19 @@ def street(s,u,models):
     v=Q['vol'];im=np.zeros((-(-len(v)*32//64)*32,2048),np.uint8)
     for i in range(len(v)):
         for z in range(32):t=i*32+z;im[t//64*32:t//64*32+32,t%64*32:t%64*32+32]=u8(np.clip(v[i,:,:,z].T/.25,0,1))
+    # The pipeline of the town has a second picture that the graphics chip smooths by itself: the materials with an edge all round, and the light of the faces with its share of the sky. One look instead of four.
+    ed=lambda a,m:np.pad(a,((1,1),(1,1),(0,0)),mode=m);soft=np.zeros((3084,3088,4),np.uint8);spot=[(0,0),(2056,0),(2056,1032)]+[(2576,1032+sum((2048>>j)+8 for j in range(3,l))) for l in range(3,8)]
+    for l,(x,y) in enumerate(spot):
+        z=512>>l
+        for i in range(16):r,c=i//4,i%4;soft[y+r*(z+2):y+(r+1)*(z+2),x+c*(z+2):x+(c+1)*(z+2),:3]=ed(MIP[l][r*z:r*z+z,c*z:c*z+z],'wrap')
+    assert spot[-1][1]+24<2058
+    for k in range(3):soft[2058:,1026*k:1026*k+1026]=ed(np.dstack([li[1024*k:1024*k+1024],ls[...,k]]),'edge')
+    q=u.parent/'minecraft/textures/misc/enchanted_glint_item.png';sheet.png(q,soft);data(q.with_name(q.name+'.mcmeta'),dict(texture=dict(blur=True)))
     sheet.png(u/'textures/effect/vol.png',np.repeat(im[...,None],3,2))
     c=np.zeros((1,512,3));c[0,:len(pal)]=pal/2;[place(25,u8(c)[:,64*k:64*k+64],489,100+k) for k in range(8)];ims=dict(m0=MIP[0],g0=sg0,ls=ls,la=li[:2048],lb=li[2048:],m1=MIP[1],bd=band);ims={k:s.image(v) for k,v in ims.items()};at=s.finish();at={k:at[v] for k,v in ims.items()};bx,by=at['bd'];B_=lambda k,x=0,y=0:(bx+k%7*576+x,by+k//7*256+y);iv=lambda q:f'ivec2({int(q[0])},{int(q[1])})';arr=lambda n,l:f'const ivec2 {n}[{len(l)}]=ivec2[{len(l)}]('+','.join(map(iv,l))+');\n'
     TILES=vec('float','SRCX',[town.SRC[k] for k in 'LABCR'])+vec('float','LEVEL',lv);lx,ly=B_(25)
     SH8=[(1,1,1),(1.10,.98,.84),(.84,.94,1.08),(1.06,.86,.80),(.88,1.02,.88),(1.12,1.08,.98),(.80,.80,.86),(1.10,.92,.94)]
-    TEX=f'const float SPAN={sheet.SPAN:.1f},LONG={LONG:.1f},FAR={town.FAR:.1f},NEARBY={town.NEARBY:.1f},RT={town.RT:.1f};\n'+arr('MIP',[at['m0'],at['m1'],B_(20),B_(26),B_(25,361),B_(25,489),B_(25,489,64),B_(25,521,64)])+arr('SIGN',[at['g0'],at['g0'],at['g0'],B_(26,256),B_(25,361,128)])+arr('LIND',[at['la'],(at['la'][0],at['la'][1]+1024),at['lb']])+''.join(f'const ivec2 {n}={iv(q)};\n' for n,q in dict(BAND=(bx,by),PALETTE=B_(25,489,100),LSKY=at['ls'],BONES=(at['g0'][0],at['g0'][1]+2020),BLOCK=s.block).items())+f'const int MAIN={sheet.MAIN};\n'+'ivec2 slot(int k){return BAND+ivec2(k%7*576,k/7*256);}\n'+f'const ivec2 LAND={iv((lx,ly))},TILEMAP={iv((lx+T.NX,ly))};\n'
+    TEX=f'const float SPAN={sheet.SPAN:.1f},LONG={LONG:.1f},FAR={town.FAR:.1f},NEARBY={town.NEARBY:.1f},RT={town.RT:.1f};\n'+arr('MIP',[at['m0'],at['m1'],B_(20),B_(26),B_(25,361),B_(25,489),B_(25,489,64),B_(25,521,64)])+arr('SIGN',[at['g0'],at['g0'],at['g0'],B_(26,256),B_(25,361,128)])+arr('SOFT',spot)+f'const vec2 SOFTLY=vec2(1./{soft.shape[1]}.,1./{soft.shape[0]}.);\n'+arr('LIND',[at['la'],(at['la'][0],at['la'][1]+1024),at['lb']])+''.join(f'const ivec2 {n}={iv(q)};\n' for n,q in dict(BAND=(bx,by),PALETTE=B_(25,489,100),LSKY=at['ls'],BONES=(at['g0'][0],at['g0'][1]+2020),BLOCK=s.block).items())+f'const int MAIN={sheet.MAIN};\n'+'ivec2 slot(int k){return BAND+ivec2(k%7*576,k/7*256);}\n'+f'const ivec2 LAND={iv((lx,ly))},TILEMAP={iv((lx+T.NX,ly))};\n'
     TEX+=vec('float','SIZE',X['size'])+vec('float','ROUGH',[*X['rough'],.45])+vec('int','METAL',[*X['metal'],0])+vec('vec3','PAINT',C['paints'])+vec('vec3','SHADE',SH8)+'const uint SLIM[4]=uint[4]('+','.join(f'{sum(b<<i for i,b in enumerate(slim[k:k+32]))}u' for k in range(0,128,32))+');\n'+f'const int LAW[2]=int[2]({skins.POLICE[0]},{skins.POLICE[1]});\n'
     TEX+=vec('int','NF',[len(m[1]) for m in people.MOVES])+vec('int','N0',np.cumsum([0]+[len(m[1]) for m in people.MOVES])[:-1])+vec('float','NT',[m[2] for m in people.MOVES])+vec('int','NLOOP',[m[3] for m in people.MOVES])
     lim=[Q[n+'_lim'] for n in town.PN]+[np.array((.23,.88,.17))];return TEX,TILES,vec('vec3','LIM',lim)+vec('float','RAD',[np.linalg.norm(l) for l in lim]),im.shape
@@ -228,7 +239,8 @@ def resources(rp):
     TEX,TILES,PROPS,VOL=street(s,u,models);sheet.png(u/'textures/item/sheet.png',s.a)
     for k in sheet.STEP:data(u/f'models/item/q{k}.json',s.model(range(k)))
     for n,(ids,shape) in models.items():
-        if isinstance(ids,str):
+        if isinstance(ids,str) and ids=='parts':data(u/f'items/{n}.json',dict(model=dict(type='minecraft:composite',models=[dict(type='minecraft:condition',property='minecraft:custom_model_data',index=i,on_true=sheet.pieces(int(q[0]),len(q)),on_false=dict(type='minecraft:empty')) for i,q in enumerate(shape)])))
+        elif isinstance(ids,str):
             q=shape;assert (np.diff(q)==1).all()
             for sh in(range(8) if n[0]=='c' and not sight.ROOM[sight.OWN[int(n[1:])]] else [0]):data(u/f'items/{n}{"_%d"%sh if n[0]=="c" else ""}.json',dict(model=sheet.pieces(int(q[0])+(sh<<19),len(q))))
         else:
@@ -263,6 +275,7 @@ def resources(rp):
         l=read('rendertype_lines.vsh');i=l.rindex('}');text(mc/'shaders/core/rendertype_lines.vsh',swap(l[:i]+'    if(modeOf(float(CameraBlockPos.y)-CameraOffset.y)>0)gl_Position=vec4(2.,2.,2.,1.);\n}\n','void main() {','#include <ultra:frame.glsl>\nvoid main() {'))
         text(mc/'shaders/core/item.vsh',swap(read('item.vsh'),'void main() {',shared+(SH/'item_v.glsl').read_text().replace('//TEX',TEX)+'\nvoid main() {'+blank))
         f=swap(read('item.fsh'),'#ifdef GLINT\n#include <minecraft:globals.glsl>\n#endif\n',shared)
+        f=swap(f,'texture(GlintSampler, texCoordGlint)','vec4(.50,.25,.80,1.)*(.35+.35*sin(texCoordGlint.x*40.))')      # its picture holds something else now, see SOFT
         f=swap(f,'void main() {',(SH/'item_f.glsl').read_text().replace('//TEX',TEX)+'\nvoid main() {\n#ifndef OIT_ALPHA_ONLY\n    if(uFlat.x==0){      // vanilla items first: what comes last keeps its inputs in registers all the way\n#endif');i=f.rindex('}')
         text(mc/'shaders/core/item.fsh',f[:i]+'#ifndef OIT_ALPHA_ONLY\n    return;}\n    fragColor=ultraColour();\n#endif\n}\n')
         # the skin of whoever plays: one face of a player head is unfolded into the data area with the whole skin picture on it

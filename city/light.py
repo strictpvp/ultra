@@ -3,6 +3,7 @@ sun and the moon are traced through in the game (shaders/sun.glsl). Writes work/
 import ctypes, subprocess, time
 from pathlib import Path
 import numpy as np
+import keep
 D = Path(__file__).parent
 W = D / 'work'
 SIZE = 1024
@@ -75,14 +76,16 @@ def texels(C):
     return (C['page'][q][ok].astype(int) * SIZE + y[ok]) * SIZE + x[ok], f4(mix(P)[ok]), f4(n_[ok]), q[ok]
 def solids(C):
     """Two pieces of solid for every column of the town, from the ground and overhead: top, low, high in units of UP (0, 255, 0: nothing)."""
-    nx, nz, ny, part = int(288 / STEP), int(128 / STEP), 256, 256
-    keep = ~np.isin(C['s_mat'], (17, 18, 19))
-    P, N = C['s_P'][keep], C['s_N'][keep][:, 0]
-    out = np.zeros((nz, nx, 3), np.uint8)
+    nx, nz, ny, part = int(288 / STEP), int(128 / STEP), 256, 32
+    hard = ~np.isin(C['s_mat'], (17, 18, 19))
+    P, N = C['s_P'][hard], C['s_N'][hard][:, 0]
     k = np.arange(ny)
-    for z in range(0, nz, part):                  # strips, for the sake of memory
+    name = keep.names(P, np.round(N * 1e3))
+    zs = np.arange(0, nz, part)
+    use = lambda z: (P[..., 2].max(1) >= z * STEP - 64.2) & (P[..., 2].min(1) <= (z + part) * STEP - 63.8)
+    def strip(z):
         z0 = z * STEP - 64
-        q = (P[..., 2].max(1) >= z0 - .2) & (P[..., 2].min(1) <= z0 + part * STEP + .2)
+        q = use(z)
         g = np.zeros((part, nx, ny), np.uint8)
         LIB.columns(int(q.sum()), ref(f4(P[q])), ref(f4(N[q])), ctypes.c_float(STEP), ctypes.c_float(UP), nx, part, ny, ctypes.c_float(z0), ref(g))
         any_ = g.any(2)
@@ -99,8 +102,10 @@ def solids(C):
         # overhead: from the first face above that up to the highest one; whatever is between them is inside a house
         above = (g > 0) & (k >= np.maximum(y + 2, 9)[..., None])
         some = above.any(2)
-        out[z:z + part] = np.stack([y, np.where(some, above.argmax(2), 255), np.where(some, top, 0)], -1).clip(0, 255)
-    return out
+        return np.stack([y, np.where(some, above.argmax(2), 255), np.where(some, top, 0)], -1).clip(0, 255).astype(np.uint8)
+    code = keep.rule(solids, D / 'light.c')
+    key = [keep.mix(z, code, name[use(z)].sum(dtype=np.uint64)) for z in zs]
+    return keep.recall('solids', key, lambda w: np.stack([strip(z) for z in zs[w]])).reshape(nz, nx, 3)
 def spread(m, at, face, hid):
     """Texels inside furniture are dark and would show as a black rim round it: they take over what the open ones of the same face beside them have."""
     own = np.full(len(m), -1)
@@ -137,10 +142,11 @@ def main():
     uv = f4(C['full'].reshape(-1, 8))
     page = i4(np.where(C['page'] < 3, C['page'], -1))
     at, p, n, face = texels(C)
-    hid = np.zeros(len(p), np.uint8)
-    LIB.buried(len(p), ref(p), ref(n), ref(f4(C['s_N'][:, 0])), ref(hid))
-    say('texels inside furniture', int(hid.sum()))
-    say('lamps', len(L), 'texels', len(at))
+    # a face keeps its light as long as nothing changes within 20 m of it and it has as many texels as before
+    name = keep.names(C['s_P'], np.round(C['s_N'].reshape(len(P), -1) * 100), kind, np.round(col * 24))
+    near = keep.Round(20., 4.).faces(name, C['s_P'])
+    near.add(keep.names(np.c_[C['rooms'], C['rooms']], np.unique(C['roomk'], return_inverse=True)[1]), *C['rooms'][:, [0, 2, 0, 2]].T)
+    code = keep.rule(main, lamps, texels, spread, D / 'light.c')
     def direct(p, n):
         o = np.zeros((len(p), 3), np.float32)
         LIB.direct(len(p), ref(p), ref(n), len(L), ref(L), ref(cell), ref(items), ref(size), ref(o))
@@ -149,23 +155,50 @@ def main():
         o = np.zeros((len(p), 4), np.float32)
         LIB.gather(len(p), ref(p), ref(n), rays, ref(m), SIZE, ref(uv), ref(page), ref(col), ref(o))
         return o
-    d = direct(p, n)
-    say('direct')
+    start = np.r_[0, np.flatnonzero(face[1:] != face[:-1]) + 1]
+    many = np.diff(np.r_[start, len(face)])
+    who = face[start]
+    mid = C['s_P'].mean(1)
+    wide = np.ptp(C['full'][who], 1) * SIZE
     m = np.zeros((3 * SIZE * SIZE, 4), np.float32)
-    m[at, :3] = d
-    for rays in (12, 40):                         # what the walls hand on: twice
-        g = gather(p, n, rays, m)
-        m[at] = g
-        m[at, :3] += d
-        spread(m, at, face, hid > 0)
-        say('gathered with', rays, 'rays')
+    def bake(w):
+        t = np.repeat(start[w] - np.r_[0, np.cumsum(many[w])[:-1]], many[w]) + np.arange(many[w].sum())
+        # what is known already lights the new ones
+        if len(w) < len(who):
+            z = np.load(keep.DIR / 'light.npz')
+            o = np.argsort(z['key'], kind='stable')
+            i = o[np.minimum(np.searchsorted(z['key'][o], key), len(o) - 1)]
+            ok = (z['key'][i] == key) & (z['size'][i] == many)
+            b = np.r_[0, np.cumsum(z['size'])]
+            rows = lambda a, c: np.repeat(a - np.r_[0, np.cumsum(c)[:-1]], c) + np.arange(c.sum())
+            m[at[rows(start[ok], many[ok])]] = z['value'][rows(b[i[ok]], many[ok])]
+        at_, p_, n_, face_ = at[t], f4(p[t]), f4(n[t]), face[t]
+        hid = np.zeros(len(p_), np.uint8)
+        LIB.buried(len(p_), ref(p_), ref(n_), ref(f4(C['s_N'][:, 0])), ref(hid))
+        say('texels inside furniture', int(hid.sum()))
+        say('lamps', len(L), 'texels', len(at_), 'of', len(at))
+        d = direct(p_, n_)
+        say('direct')
+        m[at_, :3] = d
+        for rays in (12, 40):                     # what the walls hand on: twice
+            g = gather(p_, n_, rays, m)
+            m[at_] = g
+            m[at_, :3] += d
+            spread(m, at_, face_, hid > 0)
+            say('gathered with', rays, 'rays')
+        return m[at_]
+    key = keep.mix(name[who], near.at(mid[who, 0], mid[who, 2]), *np.round(wide).T, np.full(len(who), code))
+    m[at] = keep.recall('light', key, bake, many)
     M = m.reshape(3, SIZE, SIZE, 4)
     np.savez_compressed(W / 'light.npz', lamp=M[..., :3].astype(np.float16), sky=M[..., 3].astype(np.float16))
     c = np.array((-144., 0., -64.)) + (np.argwhere(C['need']) + .5) * np.array((.5, 1., .5))
-    p = f4(c)
-    n = f4(np.broadcast_to((0, 1, 0), c.shape))
-    g = gather(p, n, 40, m)
-    g[:, :3] += direct(p, n)
+    def cells(w):
+        p = f4(c[w])
+        n = f4(np.broadcast_to((0, 1, 0), p.shape))
+        g = gather(p, n, 40, m)
+        g[:, :3] += direct(p, n)
+        return g
+    g = keep.recall('probe', keep.mix(*np.round(c * 100).T, near.at(c[:, 0], c[:, 2]), np.full(len(c), code)), cells)
     np.savez_compressed(W / 'probe.npz', lamp=g[:, :3].astype(np.float16), sky=g[:, 3].astype(np.float16))
     say('done')
 if __name__ == '__main__': main()

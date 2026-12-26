@@ -16,7 +16,7 @@ def turned(P):
     """The order of corners for the other side of a face, along the same diagonal, so that a bent one is not pierced by its twin."""
     P=np.asarray(P,float);n=cross(P[2]-P[0],P[3]-P[1]);return [3,2,1,0] if abs((P[1]-P[0])@n)<1e-3*max(norm(n),1e-9) else [0,3,2,1]
 class Mesh:
-    def __init__(s):s.q=[];s.M=[(np.eye(3),np.zeros(3))];s.probe=0;s.grp=-1;s.full=False;s.miss=[]          # miss: sides left out, for lining.py
+    def __init__(s):s.q=[];s.M=[(np.eye(3),np.zeros(3))];s.probe=0;s.grp=-1;s.full=False;s.back=False;s.miss=[]          # miss: sides left out, for lining.py; back: see behind() in core.py
     # local frames
     def at(s,o=(0,0,0),R=None):s.M.append((s.M[-1][0]@(np.eye(3) if R is None else R),s.M[-1][1]+s.M[-1][0]@A(*o)));return s
     def __enter__(s):return s
@@ -45,6 +45,7 @@ class Mesh:
         F=dict(Z=[(x0,y1,z1),(x0,y0,z1),(x1,y0,z1),(x1,y1,z1)],z=[(x1,y1,z0),(x1,y0,z0),(x0,y0,z0),(x0,y1,z0)],X=[(x1,y1,z1),(x1,y0,z1),(x1,y0,z0),(x1,y1,z0)],x=[(x0,y1,z0),(x0,y0,z0),(x0,y0,z1),(x0,y1,z1)],
                Y=[(x0,y1,z0),(x0,y1,z1),(x1,y1,z1),(x1,y1,z0)],y=[(x0,y0,z1),(x0,y0,z0),(x1,y0,z0),(x1,y0,z1)])
         if s.full and len(faces)>3:faces='xXyYzZ'                               # a loose thing can lie on any side
+        if s.back and 'Z' in faces:faces+='z'
         for f in 'xXyYzZ':
             s.quad(F[f],mat,tint,**k)
             if f not in faces:s.miss.append(s.q.pop())

@@ -28,6 +28,7 @@ def weld(P,mat,tint):
         d=np.linalg.norm(B[c]-q,axis=1);k=d.min()
         if k<.06:j=[c[m] for m in np.nonzero(d<k+1e-4)[0]];v=(q+B[j[0]])/2;T2[i]=v;B2[j]=v;n+=1
     X=P[f];X[:,(0,3)]=T2.reshape(-1,2,3);X[:,(1,2)]=B2.reshape(-1,2,3);P[f]=X;return P
+SHOP=(C['s_mat']==MAT['glass'])&(np.abs(C['s_tint']-(.98,.96,.92)).max(1)<.012)                                       # shop glass, SEE in city/city.py: can be looked through
 C['s_P']=weld(C['s_P'],C['s_mat'],C['s_tint'])
 for n in[k[:-2] for k in U if k.startswith('i_tree') and k.endswith('_P')]:U[n+'_P']=weld(U[n+'_P'],U[n+'_mat'],U[n+'_tint'])
 P0=C['s_P'];M0=P0.mean(1);PART=C['part'].copy()
@@ -43,7 +44,7 @@ PN=C['prop'].tolist();HULL={n:C['h_'+n].tolist() for n in PN};MATS=['wood','meta
 CARS=('sedan','hatch','suv','van','taxi','police','truck');BIG=CARS+('moto','scooter','vending','parasol','mailbox','barrier','drum')
 def panes():
     """The panes one sees through, all of them facing z: (x0, x1, low, high, z), and for every solid with panes in it their numbers."""
-    g=(C['s_mat']==MAT['glass'])&(np.abs(C['s_tint']-(.98,.96,.92)).max(1)<.012);P=C['s_P'][g];a,b=P.min(1),P.max(1);o=[];w={}
+    g=SHOP;P=C['s_P'][g];a,b=P.min(1),P.max(1);o=[];w={}
     for p,q in zip(a.astype(float),b.astype(float)):
         x,y,z=(p+q)/2;hit=[i for i,s in enumerate(BOXES) if s[0]-.02<=x<=s[2]+.02 and s[1]-.02<=z<=s[3]+.02 and s[4]-.02<=y<=s[5]+.02 and min(s[2]-s[0],s[3]-s[1])<.5]
         if not hit or q[1]-p[1]<.35:continue

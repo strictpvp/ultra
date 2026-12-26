@@ -2,7 +2,7 @@
 from shapes import *
 from props import P
 from cars import DOOR,HINGE
-import heapq
+import heapq,hashlib,keep
 G=32
 def rects(a,tol=1.5e-3):
     """Every piece lies in a rectangle; a face with two parallel sides is cut out of it by l and r (top, bottom). Other faces are halved into triangles.
@@ -95,5 +95,11 @@ def model(n,a,whole,tol,more=0.):
         for k,(x,y) in enumerate(((-1,1),(-1,-1),(1,-1),(1,1))):o=F@A(x*w/2,y*h/2,0)+c-mid;W[i,k]=(1 if no<10 else 2 if no<DOOR else 3,np.arctan2(F[0,2],F[2,2]),o[0],o[2])
     return {n+'_wheel':W,n+'_c':np.array([x[0] for x in R]),n+'_R':np.array([x[1] for x in R]),n+'_wh':np.array([x[2:4] for x in R])+more,n+'_lr':np.array([(*x[4],*x[5]) for x in R]),n+'_T':np.array([x[6] for x in R]),n+'_N':np.array([x[7] for x in R]),n+'_ao':ao,n+'_mat':a['mat'][[x[8] for x in R]],n+'_tint':a['tint'][[x[8] for x in R]],n+'_lim':lim},dist(g,t).reshape(G,G,G)
 if __name__=='__main__':
-    L=[one(n) for n in P]
+    code_=keep.rule(Path(__file__),Path(__file__).parent/'rays.c',DOOR,sorted((k,str(v)) for k,v in HINGE.items()));f=keep.DIR/'props.npz';had=dict(np.load(f,allow_pickle=True)) if f.exists() else {};L=[];store={}
+    for n in P:                                                                 # only what has been changed is worked out again
+        a=P[n]['mesh'].arrays();k=f'{n}_'+hashlib.sha1(b''.join(np.ascontiguousarray(a[x]).tobytes() for x in sorted(a))+repr((P[n]['kind'],int(code_))).encode()).hexdigest()
+        if k in had:q=had[k].item()
+        else:q=one(n);print('  anew:',n,flush=True)
+        L.append(q);v=np.empty((),object);v[()]=q;store[k]=v
+    keep.DIR.mkdir(exist_ok=True);np.savez(f,**store)
     out={k:v for o,_ in L for k,v in o.items()};out['names']=list(P);out['vol']=np.array([v for _,v in L]);np.savez_compressed(Path(__file__).parent/'work/props.npz',**out);print(out['vol'].shape,'faces',sum(len(out[n+'_c']) for n in P),'far away',sum(len(out[n+'__c']) for n in P),'largest half size',max(out[n+'_lim'].max() for n in P))

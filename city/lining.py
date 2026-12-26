@@ -1,6 +1,6 @@
 """No holes: a face is only drawn from its front, so wherever somebody can look at the back of one, a lining is put there.
 Rays start at every place a head can be: around the thing, on its seats, and for cars also with the driver's door open. Glass lets them through."""
-import ctypes,subprocess
+import ctypes,subprocess,keep
 from shapes import *
 HERE=Path(__file__).parent;LIB=HERE/'work/rays.so'
 if not LIB.exists() or LIB.stat().st_mtime<(HERE/'rays.c').stat().st_mtime:subprocess.run(['gcc','-O3','-march=native','-fopenmp','-shared','-fPIC','-o',LIB,HERE/'rays.c','-lm'],check=True)
@@ -69,13 +69,18 @@ def close(S,rooms,solids,kinds,floor=.15):
             if not len(i):break
             who,far,_=first(f,d[i,j]/l[i,j][:,None],P,skip);ok[w[i[far>l[i,j]-.004 if own is False else who==own[w[i]]]]]=True
         return ok&~small
-    def all_(C,front,P,skip,g,own):
+    def judge(C,front,P,skip,g,own):
         # on the stairs of a block of flats the eyes are at every height, elsewhere at that of the floor
         ok=seen(C,front,P,skip,ground(g),own);stair=np.array([v>=0 and kinds[v]=='villa' for v in g])
         for h in(.15,.8,1.5,2.2,2.9,3.6,4.3,5.,5.7,6.3,6.8,7.6,8.4,9.2,10.):
             w=np.flatnonzero(stair&~ok)
             if len(w):ok[w]=seen(C[w],front,P,skip,np.full(len(w),h),False if own is False else own[w])
         return ok
+    code_=keep.rule(close,HERE/'rays.c');BOX_=keep.names(np.c_[B,B][:,:12],np.arange(len(B))*0)
+    def all_(C,front,P,skip,g,own):
+        # only faces that are new or have something new within reach of the farthest eye: the rest is remembered
+        R=keep.Round(4.2);R.faces(keep.names(P,skip),P);R.add(BOX_,B[:,0],B[:,1],B[:,2],B[:,3]);c=C.mean(1);stair=np.array([v>=0 and kinds[v]=='villa' for v in g]);k=keep.mix(keep.names(C),R.at(c[:,0],c[:,2]),np.round(ground(g)*1e4),stair,np.full(len(C),code_))
+        return keep.recall('sides' if own is False else 'backs',k,lambda w:judge(C[w],front,P,skip,g[w],False if own is False else own[w]))
     ground=lambda g:np.array([floor if v<0 else rooms[v][1]-1.5 for v in g]);LEAF=(GLASS,MAT['leaf'],18,20);a=S.arrays();P=a['P'];skip=a['mat']==GLASS;n0=len(S.q)
     M=[m for m in S.miss if m['grp']!=-2 and m['mat'] not in LEAF];C=np.array([m['P'] for m in M]);g=np.array([m['grp'] for m in M]);ok=all_(C,1,P,skip,g,False);S.q+=[M[i] for i in np.flatnonzero(ok)];n1=len(S.q)
     a=S.arrays();P=a['P'];skip=a['mat']==GLASS;key=lambda p,s:tuple(np.r_[p.mean(0)*400,s_unit(p)*s*4].round().astype(int));s_unit=lambda p:(lambda n:n/max(np.linalg.norm(n),1e-9))(np.cross(p[2]-p[0],p[3]-p[1]));have={key(p,1) for p in P}
@@ -99,17 +104,51 @@ def walk(house,B,Q=.25):
                 if u<=t+.62 and u>=t-3 and (i+a,j+e,u) not in seen:seen.add((i+a,j+e,u));todo.append((i+a,j+e,u))
     return np.array([(X[i],t,Z[j]) for i,j,t in seen if x0+.2<X[i]<x1-.2 and z0+.2<Z[j]<z1-.2]).reshape(-1,3)
 def rest(S,houses,solids):
-    """What close() misses, because it looks at the middle of a face only: rays in all directions from everywhere somebody can walk; the back of every face they meet is put in."""
-    B=np.array([b[:6] for b in solids],float);r=np.random.default_rng(4);E=[]
-    for h in houses:
-        w=walk(h,B);w=w[w[:,1]<h[4]-1.];w=w[r.permutation(len(w))[:220]];E+=[w+(0,e,0) for e in(1.62,.9)]
-    x=np.c_[r.uniform(-143,143,9000),np.zeros(9000),r.uniform(-63,63,9000)]
-    for b in B:x=x[~((x[:,0]>b[0]-.2)&(x[:,0]<b[2]+.2)&(x[:,2]>b[1]-.2)&(x[:,2]<b[3]+.2)&(b[5]>.4)&(b[4]<2.2))]
-    E=np.concatenate(E+[x+(0,1.75,0)]);D=ball(700);new=0;LEAF=(GLASS,MAT['leaf'],20)
+    """What close() misses, because it looks at the middle of a face only: rays in all directions from everywhere somebody can walk; the back of every face they meet is put in.
+    House by house, and square by square in the open: what the rays from there meet is remembered as long as nothing changes round it."""
+    B=np.array([b[:6] for b in solids],float);r=np.random.default_rng(4);x=np.c_[r.uniform(-143,143,9000),np.zeros(9000),r.uniform(-63,63,9000)];D=ball(700);new=0;LEAF=(GLASS,MAT['leaf'],20);H=[h[:5] for h in houses];sq=(x[:,0]//24*100+x[:,2]//24).astype(int);A_=[(a,x[sq==a]) for a in np.unique(sq)]
+    def eyes(i):
+        if i<len(H):h=H[i];w=walk(h,B);w=w[w[:,1]<h[4]-1.];w=w[np.random.default_rng(i).permutation(len(w))[:220]];return np.concatenate([w+(0,e,0) for e in(1.62,.9)])
+        q=A_[i-len(H)][1]
+        for b in B:q=q[~((q[:,0]>b[0]-.2)&(q[:,0]<b[2]+.2)&(q[:,2]>b[1]-.2)&(q[:,2]<b[3]+.2)&(b[5]>.4)&(b[4]<2.2))]
+        return q+(0,1.75,0)
+    E={};box=keep.names(np.c_[B,B][:,:12]);n=len(H)+len(A_);where=np.array([((h[0]+h[2])/2,(h[1]+h[3])/2) for h in H]+[tuple(q[:,[0,2]].mean(0)) for _,q in A_]);me=keep.mix(np.arange(n),*np.round(np.array([tuple(h) for h in H]+[(a,0,0,0,0) for a,_ in A_])*1e3).T,np.full(n,keep.rule(rest,walk,first,HERE/'rays.c')))
     for turn in range(2):
-        a=S.arrays();P=a['P'];skip=np.isin(a['mat'],LEAF);cnt=np.zeros(len(P),int)
-        for e in np.array_split(E,24):
-            R=np.linalg.qr(r.normal(size=(3,3)))[0];q,far,back=first(np.repeat(e,len(D),0),np.tile(D@R,(len(e),1)),P,skip);np.add.at(cnt,q[back&(far>.12)],1)
+        a=S.arrays();P=a['P'];skip=np.isin(a['mat'],LEAF);cnt=np.zeros(len(P),int);name=keep.names(P,skip);o=np.argsort(name);R=keep.Round(28.,4.).faces(name,P).add(box,B[:,0],B[:,1],B[:,2],B[:,3]);MOST_=6000
+        def meet(w):
+            T=np.zeros((len(w),MOST_,2),np.uint64)
+            for t,i in enumerate(w):
+                if i not in E:E[i]=eyes(i)
+                e=E[i]
+                if not len(e):continue
+                M=np.linalg.qr(np.random.default_rng(i*2+turn).normal(size=(3,3)))[0];q,far,back=first(np.repeat(e,len(D),0),np.tile(D@M,(len(e),1)),P,skip);u,c=np.unique(q[back&(far>.12)],return_counts=True);assert len(u)<=MOST_,len(u);T[t,:len(u),0]=name[u];T[t,:len(u),1]=c
+            return T
+        T=keep.recall(f'rest{turn}',keep.mix(me,R.at(*where.T)),meet).reshape(-1,2);T=T[T[:,1]>0];k=np.minimum(np.searchsorted(name[o],T[:,0]),len(P)-1);hit=name[o][k]==T[:,0];np.add.at(cnt,o[k[hit]],T[hit,1].astype(int))
         area=np.linalg.norm(np.cross(P[:,2]-P[:,0],P[:,3]-P[:,1]),axis=1)/2
-        for i in np.flatnonzero((cnt>1)&(area>.0016)&(a['grp']!=-2)):v=S.q[i];k=turned(v['P']);p=np.asarray(v['P'])[k];n=np.cross(p[2]-p[0],p[3]-p[1]);S.q.append(dict(v,P=p+n/np.linalg.norm(n)*.001,N=-np.asarray(v['N'])[k],T=np.asarray(v['T'])[k]));new+=1
+        for i in np.flatnonzero((cnt>1)&(area>.0016)&(a['grp']!=-2)):v=S.q[i];k=turned(v['P']);p=np.asarray(v['P'])[k];n_=np.cross(p[2]-p[0],p[3]-p[1]);S.q.append(dict(v,P=p+n_/np.linalg.norm(n_)*.001,N=-np.asarray(v['N'])[k],T=np.asarray(v['T'])[k]));new+=1
     print('backs found by walking about',new)
+def twins(S,n0):
+    """Faces in one plane that look the same way and cover each other: the game cannot tell which is in front, and it changes with the order they are drawn in. n0: how many there were before the linings.
+    One wins: what glows and signs, then what was there before the linings, then the larger lining, or the smaller thing on a larger one. What the winner hides entirely goes, the rest moves back a little. Of faces a millimetre apart the hidden ones go as well."""
+    a=S.arrays();P=a['P'];mat=a['mat'];N=np.cross(P[:,2]-P[:,0],P[:,3]-P[:,1]);l=np.linalg.norm(N,axis=1);ar=l/2;N=N/np.maximum(l,1e-12)[:,None];mid=P.mean(1);d=(mid*N).sum(1);see=(GLASS,MAT['leaf'],MAT['rim']);first_=(MAT['glow'],MAT['sign'])
+    flat_=np.abs(((P-mid[:,None])*N[:,None]).sum(-1)).max(1)<2e-4;ok=np.flatnonzero((ar>4e-4)&flat_&~np.isin(mat,see)&(a['grp']!=-2));gone=np.zeros(len(P),bool);back=np.zeros(len(P),bool);same=0
+    for half in(0,.5):
+        k=np.round(np.c_[N[ok]*50,d[ok]*200+half]).astype(int);o=ok[np.lexsort(k.T)];k=k[np.lexsort(k.T)];cut=np.r_[0,np.flatnonzero((k[1:]!=k[:-1]).any(1))+1,len(k)]
+        for s,e in zip(cut[:-1],cut[1:]):
+            if e-s<2:continue
+            q=o[s:e];n=N[q[0]];u=unit(np.cross(n,(0,1,0) if abs(n[1])<.9 else (1,0,0)));v=np.cross(n,u);X=np.stack([P[q]@u,P[q]@v],-1);lo,hi=X.min(1),X.max(1);r=np.argsort(lo[:,0],kind='stable');q,lo,hi=q[r],lo[r],hi[r];w=(hi-lo).prod(1);rect=ar[q]>w*.995;end=np.searchsorted(lo[:,0],hi[:,0]-2e-3)
+            for i in range(len(q)):
+                j=np.arange(i+1,end[i])
+                if not len(j):continue
+                x=np.minimum(hi[i],hi[j])-np.maximum(lo[i],lo[j]);j=j[(x.min(1)>2e-3)&(rect[i]|rect[j])]
+                for j in j:
+                    f,g=q[i],q[j];z=(mid[f]-mid[g])@n
+                    if abs(z)>1.6e-3 or N[f]@N[g]<.9999:continue
+                    if abs(z)>2e-4:win=z>0
+                    else:
+                        A_=(mat[f] in first_,f<n0);B=(mat[g] in first_,g<n0);win=A_>B if A_!=B else ((ar[f],-f)>(ar[g],-g))==(f>=n0);same+=1
+                    a_,b=(i,j) if win else (j,i)
+                    if rect[a_] and (lo[a_]<lo[b]+1e-3).all() and (hi[a_]>hi[b]-1e-3).all():gone[q[b]]=True
+                    elif abs(z)<=2e-4:back[q[b]]=True
+    for i in np.flatnonzero(back&~gone):S.q[i]['P']=np.asarray(S.q[i]['P'])-N[i]*.0008
+    S.q[:]=[f for f,g in zip(S.q,gone) if not g];print('in the same place',same,'taken away',gone.sum(),'of them linings',gone[n0:].sum(),'moved back',(back&~gone).sum())

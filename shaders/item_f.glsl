@@ -30,6 +30,9 @@ vec3 sign_(int i,vec2 t,ivec2 o){            // the copies of half and quarter s
     bool one=i==0||i>2;int n=one?1:4;float e=one?0.:float(i)*.5;ivec2 s=one?ivec2(2048)>>i:ivec2(2048);if(i<3)s.x-=2;if(one)t/=exp2(float(i));o+=SIGN[one?i:0];vec3 c=vec3(0.);
     for(int k=0;k<n;k++)c+=bil(o,s,t+e*vec2((k&1)*2-1,(k&2)-1),false);return c/float(n);
 }
+#ifdef GLINT
+vec4 soft(vec2 t){return textureLod(GlintSampler,t*SOFTLY,0.);}      // smoothed by the chip itself: the materials with their smaller copies, and the light, see pack.py
+#endif
 vec3 paint(int m,vec2 uv,ivec2 o){
     if(m==16){
         vec2 t=uv*128.;float l=clamp(level(t),0.,4.);int i=int(l);float f=l-float(i);
@@ -37,8 +40,14 @@ vec3 paint(int m,vec2 uv,ivec2 o){
     }
     vec2 t=vec2(uv.x,-uv.y)/SIZE[m]*512.;float l=clamp(level(t),0.,7.);int i=int(l);float f=clamp((l-float(i)-.40)*5.,0.,1.);if(uMore.z>15)f=round(f);ivec2 c=ivec2(m%4,m/4);
     if(f>=1.){i=min(i+1,7);f=0.;}                // only the smaller copy counts
-    int s=512>>i;vec3 a=bil(o+MIP[i]+c*s,ivec2(s),t/exp2(float(i)),true);if(f<=0.)return a;
+    int s=512>>i;
+#ifdef GLINT
+    vec3 a=soft(vec2(SOFT[i]+c*(s+2)+1)+mod(t/exp2(float(i)),float(s))).rgb;if(f<=0.)return a;
+    i=min(i+1,7);s=512>>i;return mix(a,soft(vec2(SOFT[i]+c*(s+2)+1)+mod(t/exp2(float(i)),float(s))).rgb,f);
+#else
+    vec3 a=bil(o+MIP[i]+c*s,ivec2(s),t/exp2(float(i)),true);if(f<=0.)return a;
     int j=min(i+1,7);s=512>>j;vec3 b=bil(o+MIP[j]+c*s,ivec2(s),t/exp2(float(j)),true);return mix(a,b,f);
+#endif
 }
 vec3 around(vec3 r){                            // what a mirror sees: houses low, sky above
     vec3 s=skyBase(vec3(r.x,max(r.y,.02),r.z));float k=smoothstep(.62,.40,r.y);
@@ -140,7 +149,11 @@ vec4 ultraColour(){
         float nl=max(dot(n,SUN),0.);sun=vec3(m==14?.30+.6*nl:m==21?nl*(.86+.20*uUv.y)+.10*uUv.y:nl);ind=SKYLIT*(m==14?.62:mix(n.y>0.?1.:.42,.72,1.-abs(n.y)));
         if(kind==1&&cls==2)ind*=mix(.62,1.,clamp(uNormal.y*.5+.75,0.,1.));
     }else if(kind==1){
+#ifdef GLINT
+        if(uCut.x<=.5){vec4 k=soft(vec2(1026*page+1,2059)+clamp(uUv.zw,0.,1.)*1024.);share=k.a;ind=indoor(vec4(dec(k.rgb),share))*mix(.94,1.,clamp(n.y*.5+.5,0.,1.));sun=vec3(max(dot(n,SUN),0.));}
+#else
         if(uCut.x<=.5){vec2 t=uUv.zw*1024.;share=uMore.z>15?texelFetch(Sampler0,o+LSKY+ivec2(clamp(t,vec2(0.),vec2(1023.))),0)[page]:bil(o+LSKY,ivec2(1024),t,false)[page];ind=indoor(vec4(dec(bil(o+LIND[page],ivec2(1024),t,false)),share))*mix(.94,1.,clamp(n.y*.5+.5,0.,1.));sun=vec3(max(dot(n,SUN),0.));}
+#endif
         else{share=uProbe.a;ind=indoor(uProbe)*mix(n.y>0.?1.:.5,.8,1.-abs(n.y));sun=vec3(max(dot(n,SUN),0.));if(m==14)sun=sun*.65+.35;}
     }else{
         share=uProbe.a;sun=vec3(max(dot(n,SUN),0.));float ao=people?uCut.z:uCut.z*uCut.z;ind=indoor(uProbe)*mix(n.y>0.?1.:.42,.78,1.-abs(n.y))*mix(.3,1.,ao);

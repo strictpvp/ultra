@@ -19,7 +19,7 @@ def rays(piece,lim,inst,nf):
     here=os.path.dirname(os.path.abspath(__file__));so=os.path.join(tempfile.gettempdir(),f'sight_{os.getpid()}.so');subprocess.run(['gcc','-O3','-march=native','-ffast-math','-shared','-fPIC','-o',so,here+'/sight.c','-lm'],check=True);l=c.CDLL(so);os.unlink(so)
     P=town.P0.astype(np.float32).copy(order='C');l.init(len(P),v_(P));strip=np.full(1200,-1,np.int32);shift=np.zeros((1200,3),np.float32)
     for (i,j),(k,s,lv,_) in T.TILES.items():strip[i*30+j]=town.code(k,s);shift[i*30+j]=town.shift((i,j))
-    m,t=town.C['s_mat'],town.C['s_tint'];clear=(((m==17)&(np.abs(t-[1,1,.9]).max(1)<.02))*2+(m==14)).astype(np.uint8);pc=piece.astype(np.int32);nn=N.copy(order='C');nn[TREE]=0
+    m,t=town.C['s_mat'],town.C['s_tint'];clear=((town.SHOP)*2+(m==14)).astype(np.uint8);pc=piece.astype(np.int32);nn=N.copy(order='C');nn[TREE]=0
     keep=[P,strip,shift,OWNER[town.PART],pc,nn,clear,inst,lim];return l,Tw(40,30,T.X0,T.Z0,*[a.ctypes.data for a in keep[1:8]],inst.shape[1],lim.ctypes.data,None,nf),keep
 OWNER=np.array([-1 if i>=len(town.C['cen']) else town.code(*town.intile(x,z)) for i,(x,_,z) in enumerate(town.CEN)],np.int32)
 # --- pieces: faces of one part that are seen from the same places. All that can be seen of a piece from a square is drawn, seen or not: the better they fit together, the less there is to draw.
@@ -66,25 +66,30 @@ def share(f,jobs,n=7):
     for w in range(n):o.update(np.load(f'{d}/{w}.npz'))
     shutil.rmtree(d);return [o[str(i)] for i in range(len(jobs))]
 def groups():
-    """Piece of every face, part of every piece and whether it is small things. Kept in work/parts.npz as long as the town stays the same."""
-    b=first();small=b%G>4;f=town.W/'parts.npz';here=os.path.dirname(os.path.abspath(__file__));key=hashlib.sha1(b''.join(np.ascontiguousarray(a).tobytes() for a in(town.P0,N,b,town.PART,town.CEN))+repr((sorted(T.TILES.items()),ENTITY,MOSTF,town.FAR,T.X0,T.Z0)).encode()+open(os.path.join(here,'sight.c'),'rb').read().split(b'// one cell')[0]+''.join(map(inspect.getsource,(look,fit,groups,first))).encode()).hexdigest()
-    if f.exists():
-        z=np.load(f)
-        if str(z['key'])==key:return z['piece'],z['own'],z['small']
+    """Piece of every face, part of every piece and whether it is small things. Kept in work/parts.npz: only parts in which a face has changed are put together again."""
+    b=first();small=b%G>4;f=town.W/'parts.npz';here=os.path.dirname(os.path.abspath(__file__));k=town.PART*2+small;Q=[q for q in np.split(np.argsort(k,kind='stable'),np.cumsum(np.bincount(k))[:-1]) if len(q)]
+    rule=hashlib.sha1(repr((ENTITY,MOSTF,town.FAR)).encode()+open(os.path.join(here,'sight.c'),'rb').read().split(b'// one cell')[0]+''.join(map(inspect.getsource,(look,fit,first))).encode()).digest();raw=[np.ascontiguousarray(a) for a in(town.P0,N,b)];keys=[hashlib.sha1(rule+b''.join(a[q].tobytes() for a in raw)+repr(int(k[q[0]])).encode()).hexdigest() for q in Q]
+    z=np.load(f) if f.exists() else {};old={h:g for h,g in zip(z['keys'].tolist(),np.split(z['group'],np.cumsum(z['many'])[:-1]))} if 'keys' in z else {}
+    def whole(G_):
+        piece=np.zeros(len(N),int);own=[];sm=[]
+        for q,g in zip(Q,G_):piece[q]=len(own)+g;n=int(g.max())+1;own+=[int(k[q[0]])//2]*n;sm+=[bool(k[q[0]]%2)]*n
+        return piece,np.array(own),np.array(sm)
+    new=[i for i,h in enumerate(keys) if h not in old]
+    if not new:return whole([old[h] for h in keys])
     if __name__!='__main__':subprocess.run([sys.executable,'-W','ignore',__file__,'pieces'],check=True,env={**os.environ,'OMP_NUM_THREADS':'1'});return groups()      # helpers cannot be started in the middle of an import
     t0=time.time();lim=limit(np.repeat(ROOM,G),np.arange(len(town.CEN)*G)%G>4);K['rays']=rays(b,lim,np.zeros((1200,1),np.int32),len(N));o=OWNER[town.PART];K.update(strip=[np.nonzero(o==k)[0].astype(np.int32) for k in range(10)],mid=town.P0.mean(1)[:,[0,2]],lim=lim[b])
     r=np.random.default_rng(3);C=cells();inside=[(i*4+a)*120+j*4+b_ for i,j in T.TILES for a in range(4) for b_ in range(4)];out=sorted(set(C)-set(inside));V=[(int(k),b_) for l,b_,n in((inside,0,420),(out,0,20),(inside,1,90),(inside,2,40),(C,3,15)) for k in r.choice(l,min(n,len(l)),False)]
-    print(f'  pieces: looking from {len(V)} places',flush=True)
+    if len(new)<len(Q):                                                          # from round the changed parts only
+        parts={int(k[Q[i][0]])//2 for i in new};at=[np.array(town.CEN[p])+town.shift(t) for p in parts for t,(a,s_,_,_) in T.TILES.items() if OWNER[p]==town.code(a,s_)]
+        if at and all(OWNER[p]>=0 for p in parts):at=np.array(at)[:,[0,2]];V=[(q,b_) for q,b_ in V if np.hypot(T.X0+16*(q//120)+8-at[:,0],T.Z0+16*(q%120)+8-at[:,1]).min()<90]
+    print(f'  pieces: {len(new)} of {len(Q)} parts have changed, looking from {len(V)} places',flush=True)
     S=share(look,[(v,) for v in V])
-    nf=len(N);col=np.concatenate([np.full(len(s),i) for i,s in enumerate(S)])*1200+np.concatenate(S)//nf;fa=np.concatenate(S)%nf;o=np.argsort(fa,kind='stable');fa,col=fa[o],col[o];piece=np.zeros(nf,int);own=[];sm=[];k=town.PART*2+small
-    J=[]
-    for q in np.split(np.argsort(k,kind='stable'),np.cumsum(np.bincount(k))[:-1]):
-        if not len(q):continue
-        a,e=np.searchsorted(fa,q),np.searchsorted(fa,q,'right');u,i=np.unique(np.concatenate([col[x:y] for x,y in zip(a,e)]),return_inverse=True);J.append((q,np.repeat(np.arange(len(q)),e-a),i.ravel(),max(len(u),1)))
-    J.sort(key=lambda q:-len(q[0]))
-    for (q,*_),g in zip(J,share(fit,J)):piece[q]=len(own)+g;n=g.max()+1;own+=[int(k[q[0]])//2]*n;sm+=[bool(k[q[0]]%2)]*n
-    own,sm=np.array(own),np.array(sm);K.clear();print(f'  pieces: {len(own)} in {time.time()-t0:.0f} s',flush=True);np.savez_compressed(f,key=key,piece=piece,own=own,small=sm);return piece,own,sm
-BANDS=((.25,4.6),(3.6,11.5),(10.,29.),(27.,97.));MOST=420;BUDGET=32000
+    nf=len(N);col=np.concatenate([np.full(len(s),i) for i,s in enumerate(S)])*1200+np.concatenate(S)//nf;fa=np.concatenate(S)%nf;o=np.argsort(fa,kind='stable');fa,col=fa[o],col[o];J=[]
+    for i in new:q=Q[i];a,e=np.searchsorted(fa,q),np.searchsorted(fa,q,'right');u,c_=np.unique(np.concatenate([col[x:y] for x,y in zip(a,e)]),return_inverse=True);J.append((i,(q,np.repeat(np.arange(len(q)),e-a),c_.ravel(),max(len(u),1))))
+    J.sort(key=lambda q:-len(q[1][0]))
+    for (i,_),g in zip(J,share(fit,[q for _,q in J])):old[keys[i]]=g
+    G_=[old[h] for h in keys];K.clear();o=whole(G_);print(f'  pieces: {len(o[1])} in {time.time()-t0:.0f} s',flush=True);np.savez_compressed(f,keys=keys,many=[len(g) for g in G_],group=np.concatenate(G_));return o
+BANDS=((.25,4.6),(3.6,11.5),(10.,29.),(27.,97.));MOST=420;BUDGET=32000;FEW=30;POINTS,RAYS=200,300
 def level(cx,cz):
     t=T.TILES.get((int((cx-T.X0)//64),int((cz-T.Z0)//64)));return None if t is None else t[2]
 def cells():
@@ -123,7 +128,8 @@ def one(a):
     if lv is None:lv=float(T.height(cx,cz))
     y0,y1=BANDS[band];p=A[C,2].astype(int);seen=np.zeros(len(A)+8,np.uint8);f0,fn,sh=K['first'][p],K['cnt'][p],A[C,3:6].astype(np.float32).copy(order='C');v=v_
     H=K['H'];d=np.hypot((H[:,1]+H[:,4])/2-cx,(H[:,3]+H[:,6])/2-cz);h=np.nonzero(d<H[:,7]+10)[0];B=H[h,1:8].astype(np.float32).copy(order='C');sb=np.zeros(len(h)+1,np.uint8)
-    n=K['l'].cell(c.byref(K['w']),c.c_float(cx),c.c_float(cz),c.c_float(13.),c.c_float(lv+y0),c.c_float(lv+y1),200,300,len(C),v(C),v(f0),v(fn),v(sh),v(K["order"]),600,c.c_float(town.FAR+14.),v(seen),k*4+band+1,len(h),v(B),v(sb))
+    g=np.unique(OWN[p]*1200+np.array([K['L'][c][0] for c in C]),return_inverse=True)[1].ravel().astype(np.int32)      # pieces of the same part in the same place
+    n=K['l'].cell(c.byref(K['w']),c.c_float(cx),c.c_float(cz),c.c_float(13.),c.c_float(lv+y0),c.c_float(lv+y1),POINTS,RAYS,len(C),v(C),v(f0),v(fn),v(sh),v(K["order"]),600,c.c_float(town.FAR+14.),v(seen),k*4+band+1,len(h),v(B),v(sb),v(g),int(g.max())+1,FEW)
     big=H[h,7]>60;h=h[(sb[:len(h)]>0)|big&(d[h]<40)];h=h[np.argsort(d[h]*np.where(H[h,7]>60,.2,1.))][:MOST];h=h[np.cumsum(NF[H[h,0].astype(int)])<BUDGET];C=C[seen[C]>0] if n else C;C=C[np.argsort(np.hypot(A[C,0]-cx,A[C,1]-cz),kind='stable')];return k,band,C,H[h,0].astype(np.int32)   # near ones first: they hide the others
 def apart(k,s,h):
     """What one sees from a square, in two lists: what the light picture (/trigger lite) shows as well, and the rest. There the far town begins at town.NEARBY, and small things are shown only from close by."""
@@ -145,7 +151,7 @@ REACH=11                                                                        
 def state(J):
     """Numbers that stay the same as long as nothing changes: of every piece in its place, of every loose thing and of everything that matters to each view."""
     bits=lambda a:np.ascontiguousarray(a,np.float32).reshape(len(a),-1).view(np.int32)
-    P=town.P0;m,t=town.C['s_mat'],town.C['s_tint'];clear=((m==17)&(np.abs(t-[1,1,.9]).max(1)<.02))*2+(m==14);f=mix(*bits(P).T,*bits(np.where(TREE[:,None],0,N)).T,clear);n=len(OWN);w=np.zeros(n,np.uint64);np.add.at(w,PIECE,f)
+    P=town.P0;m,t=town.C['s_mat'],town.C['s_tint'];clear=(town.SHOP)*2+(m==14);f=mix(*bits(P).T,*bits(np.where(TREE[:,None],0,N)).T,clear);n=len(OWN);w=np.zeros(n,np.uint64);np.add.at(w,PIECE,f)
     lo=np.full((n,3),1e9);hi=-lo;np.minimum.at(lo,PIECE,P.min(1));np.maximum.at(hi,PIECE,P.max(1));_,L=world();A=np.array(L,float);p=A[:,1].astype(int);sh=np.round(A[:,2:]*1000)
     a=names(mix(w[p].view(np.int64),A[:,0],*sh.T,LIM[p]*100,np.round(town.CEN[OWN[p]]*1000)[:,0],np.round(town.CEN[OWN[p]]*1000)[:,2]));H=loose();kind=np.array([x[1] for x in town.THINGS]);_,kn=np.unique(kind,return_inverse=True);kn=np.array([int(hashlib.sha1(x.encode()).hexdigest()[:12],16) for x in np.unique(kind)])[kn.ravel()]
     b=np.zeros(len(town.THINGS),np.uint64);q=H[:,0].astype(int);b[q]=mix(kn[q],NF[q],*np.round(H[:,1:]*1000).T);b[q]=names(b[q]);sq=np.zeros((160,120),np.uint64)
@@ -158,7 +164,7 @@ def state(J):
         for j in range(-REACH,REACH+1):
             if i*i+j*j<=REACH*REACH:c+=big[REACH+i:REACH+i+160,REACH+j:REACH+j+120]
     k=np.array([k for k,_ in J]);x,z=T.X0+16*(k//120)+8,T.Z0+16*(k%120)+8;lv=np.array([float(T.height(u,v)) if level(u,v) is None else level(u,v) for u,v in zip(x.tolist(),z.tolist())])
-    here=os.path.dirname(os.path.abspath(__file__));rule=int(hashlib.sha1(open(os.path.join(here,'sight.c'),'rb').read()+''.join(map(inspect.getsource,(one,setup,rays,loose))).encode()+repr((BANDS,MOST,BUDGET,town.FAR,T.X0,T.Z0)).encode()).hexdigest()[:12],16)
+    here=os.path.dirname(os.path.abspath(__file__));rule=int(hashlib.sha1(open(os.path.join(here,'sight.c'),'rb').read()+''.join(map(inspect.getsource,(one,setup,rays,loose))).encode()+repr((BANDS,MOST,BUDGET,FEW,POINTS,RAYS,town.FAR,T.X0,T.Z0)).encode()).hexdigest()[:12],16)
     return a,b,mix(c[k//120,k%120].view(np.int64),k,[b_ for _,b_ in J],np.round(lv*1000),np.full(len(k),rule))
 def lists():
     """{(square, band): (pieces, loose things)}. Kept in work/sight.npz; only views with something new round them are worked out again (all of them: about four minutes)."""

@@ -319,7 +319,8 @@ def toy(w,d):
     for i in range(n):
         for s in(1,-1):
             with S.at((1.9+i*2.1,0,-d/2-.3),rot((0,1,0),90*s)),small():
-                for j,y in enumerate((KERB+.16,.62,.96,1.28)):[toys,pens,note,toys][(j+i)%4](-(d-4.4)/2+.04,(d-4.4)/2-.04,y,.2)
+                for j,y in enumerate((KERB+.16,.62,.96,1.28)):
+                    with behind(j==3):[toys,pens,note,toys][(j+i)%4](-(d-4.4)/2+.04,(d-4.4)/2-.04,y,.2)
     o=dict(frame=(.95,.95,.92),back=(.75,.88,.95));lcase(-d/2-.5,d-2.4,Y5,.32,[toys,note,toys,pens,toys],**o);bcase(d,w/2,w-1.4,Y5,.32,[toys,toys,note,toys,toys],**o);x=w-1.6;counter(x,-3.4,x+.6,-1.8,'plain',(.98,.78,.18));register(x+.3,-2.3,-90);put('ball',w*.4,-1.3);put('ball',w*.4+.5,-1.5);S.out=[('gacha',.75),('gacha',.82),('ball',.3)]
 @shop('cloth','cloth2',wall=('plain',(.94,.92,.88)),floor=('wood',(.95,.88,.82)),lamps='spot',icon='wear',snd=WOOD_)
 def cloth(w,d):
@@ -379,7 +380,7 @@ def flower(w,d):
 def pharmacy(w,d):
     counter(1.2,-d+2.2,w-1.4,-d+2.8,'plain',(.90,.95,.93),top=(.95,.97,.96));register(w-2.2,-d+2.5);o=dict(back=(.86,.90,.90));bcase(d,w/2,w-.8,(.4,.72,1.04,1.36,1.68,2.0),.34,['med'],**o);lcase(-3.4,3.4,Y5,.32,['med','box','med','med','drink'],**o);rcase(w,-3.4,3.4,Y5,.32,['med','home','med','drink','med'],**o)
     S.box((w/2-.35,2.45,-d+.36),(w/2+.35,2.65,-d+.42),'glow',(.05,.75,.30),'Z');S.box((w/2-.10,2.20,-d+.36),(w/2+.10,2.90,-d+.42),'glow',(.05,.75,.30),'Z')
-    with small():[goods(1.4+i*.9,2.1+i*.9,1.03,-d+2.6,'med',.2) for i in range(max(1,int((w-4.4)//.9)))]
+    with small(),behind():[goods(1.4+i*.9,2.1+i*.9,1.03,-d+2.6,'med',.2) for i in range(max(1,int((w-4.4)//.9)))]
     for i in range(3):put('chair_steel',w*.35+i*.55,-1.5-.0*i,0 if 0 else 180);S.out=[('sign_sale',.85)]
 def bed(x,z,turn=0,c=(.62,.78,.86),y=0):
     with S.at((x,y,z),rot((0,1,0),turn)):
@@ -469,7 +470,9 @@ def hardware(w,d):
     for i in range(int((w-3.4)//2.1)):
         a=2.+i*2.1;gondola(a,-d/2-.4,d-4.8,[None]*4);mark(GUEST,a-1.,-d/2+.5*(i%2),KERB,90)
         for s in(1,-1):
-            with S.at((a,0,-d/2-.4),rot((0,1,0),90*s)),small():[K[(j+i)%5](-(d-4.8)/2+.04,(d-4.8)/2-.04,y,.2) for j,y in enumerate((KERB+.16,.62,.96,1.28))]
+            with S.at((a,0,-d/2-.4),rot((0,1,0),90*s)),small():
+                for j,y in enumerate((KERB+.16,.62,.96,1.28)):
+                    with behind(j==3):K[(j+i)%5](-(d-4.8)/2+.04,(d-4.8)/2-.04,y,.2)
     S.out=[('bucket',.15),('bucket',.22),('toolbox',.4),('ladder',.7),('drum',.9)]
 @shop('study',wall=('plain',(.95,.95,.90)),floor=('wood',(.95,.9,.84)),icon='book',snd=WOOD_)
 def study(w,d):

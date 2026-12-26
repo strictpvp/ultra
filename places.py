@@ -59,7 +59,7 @@ def lasting(F,names):
             for c in by[n]-queued:todo.append(c);queued.add(c)
     return set().union(*(first[n] for n in P if not by[n] or TURNS.match(n)))
 # of the town's functions these are too many to be written for each place (lists of pieces, solids, tiles); the rest (what to show, the cells, the far town) is written eight times like the game
-MANY=re.compile(r'(b|z|o|gl|tile|tcode|seat|new|spawn|sq|pp|lo|ld|ts|tr|th|glass|see)/|(tile|zone|outer|box|setup|ways|views|push|stand|over|open|frame|walls|solids|ground)')
+MANY=re.compile(r'(b|z|o|gl|tile|tcode|seat|new|spawn|sq|pp|lo|ld|ts|tr|th|glass|see)/|(tile|zone|outer|box|setup|ways|views|fars|push|stand|over|open|frame|walls|solids|ground)')
 # worked out anew before every use, though lasting() cannot see it: nothing to keep
 FRESH={'k0','k1','k2','k3','k4','k5','bx','by','bz','ox','oy','oz','town','tn','zn','who','rr','w_','p1','p2','gx','gz','bx_i','by_i','pno'}
 GATE=re.compile(r' (if|unless) score #slot v matches (\d?)(\.\.)?(\d?)(?= )')

@@ -13,6 +13,12 @@ def small():
     o=S.probe;S.probe=1
     try:yield
     finally:S.probe=o
+@contextmanager
+def behind(on=True):
+    """What stands here can be seen from behind as well: things for sale get a back."""
+    o=S.back;S.back=on
+    try:yield
+    finally:S.back=o
 def solid(x0,z0,x1,z1,lo,hi,mat=STONE,cam=None):
     """Collision box given in the current local frame (right angles only); lo and hi count from the frame's height."""
     Q,o=S.M[-1];a,b=Q@A(x0,0,z0)+o,Q@A(x1,0,z1)+o;x0,x1=sorted((a[0],b[0]));z0,z1=sorted((a[2],b[2]));lo+=o[1];hi+=o[1]
@@ -80,6 +86,7 @@ def pack(x,y,z,w,h,d,l,puffy=False):
     c=LC[l];S.sign(f'l{l}',(x,y+h/2,z+d/2),(1,0,0),(0,1,0),w,h);k=tuple(.72*v for v in c);t=.35 if puffy else 1
     S.quad([(x+w/2,y+h,z+d/2),(x+w/2,y,z+d/2),(x+w/2,y,z-d/2),(x+w/2,y+h,z+d/2-d*t)],'plain',k);S.quad([(x-w/2,y+h,z+d/2-d*t),(x-w/2,y,z-d/2),(x-w/2,y,z+d/2),(x-w/2,y+h,z+d/2)],'plain',k)
     flat(x-w/2,z+d/2-d*t,x+w/2,z+d/2,y+h,'plain',c)
+    if S.back:S.quad([(x+w/2,y+h,z+d/2-d*t),(x+w/2,y,z-d/2),(x-w/2,y,z-d/2),(x-w/2,y+h,z+d/2-d*t)],'plain',k)
 def bottle(x,y,z,r,h,c,cap=(.9,.9,.9),n=5,lab=None):
     S.tube((x,y,z),(x,y+h*.66,z),r,n=n,tint=c);S.tube((x,y+h*.66,z),(x,y+h*.88,z),r,r*.36,n,tint=c);S.tube((x,y+h*.86,z),(x,y+h,z),r*.42,n=4,tint=cap,caps='b')
     if lab:S.tube((x,y+h*.20,z),(x,y+h*.50,z),r*1.03,n=n,tint=lab)
@@ -109,8 +116,8 @@ def goods(x0,x1,y,z,kind,hmax=.30,gap=.012,runs=(2,5)):
                 else:pack(c,y,q,w,h,d,l,sh==1)
             x+=w+gap
         x+=.03
-def shelf(l,ys,dep,kinds,h=None,frame=(.82,.82,.82),back=(.72,.73,.74),price=True):
-    """Shelves against z=0, boards reach to z=dep, centred on x=0."""
+def shelf(l,ys,dep,kinds,h=None,frame=(.82,.82,.82),back=(.72,.73,.74),price=True,top=False):
+    """Shelves against z=0, boards reach to z=dep, centred on x=0. top: one can look over it, at the backs of what stands on the highest board."""
     h=h or ys[-1]+.42
     if back:wall(-l/2,ys[0]-.08,l/2,h,.012,'plain',back)
     for x in(-l/2,l/2):S.box((x-.015,KERB,0),(x+.015,h,dep*.9),'plain',frame,'XxZY')
@@ -120,12 +127,13 @@ def shelf(l,ys,dep,kinds,h=None,frame=(.82,.82,.82),back=(.72,.73,.74),price=Tru
             if price:wall(-l/2+.02,y-.045,l/2-.02,y+.002,dep+.004,'plain',(.96,.94,.55) if i%2 else (.95,.95,.95))
             k=kinds[i%len(kinds)]
             if callable(k):k(-l/2+.03,l/2-.03,y,dep*.52)
-            elif k:goods(-l/2+.03,l/2-.03,y,dep-.09,k,(ys[i+1]-y-.05) if i+1<len(ys) else .30)
+            elif k:
+                with behind(top and i==len(ys)-1):goods(-l/2+.03,l/2-.03,y,dep-.09,k,(ys[i+1]-y-.05) if i+1<len(ys) else .30)
 def gondola(x,z,l,kinds,h=1.42):
     """Double sided shelf along z."""
     S.box((x-.40,KERB,z-l/2),(x+.40,KERB+.12,z+l/2),'plain',(.30,.31,.33),'XxZzY');ys=(KERB+.16,.62,.96,1.28)
     for s in(1,-1):
-        with S.at((x,0,z),rot((0,1,0),90*s)):shelf(l,ys,.36,kinds[::s],h,price=True)
+        with S.at((x,0,z),rot((0,1,0),90*s)):shelf(l,ys,.36,kinds[::s],h,price=True,top=True)
     solid(x-.40,z-l/2,x+.40,z+l/2,0,h+.1)
 def cooler(x,z,n,kinds,face=(.12,.45,.34),face2='drink'):
     """Upright coolers with things standing inside, open lit fronts."""

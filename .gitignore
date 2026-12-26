@@ -11,3 +11,4 @@ tools/mc/*
 !tools/mc/*.sh
 !tools/mc/size
 !tools/mc/options.txt
+city/work/keep/

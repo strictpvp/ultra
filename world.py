@@ -3,7 +3,7 @@ Units 0.1 mm. A place is first moved into the frame of the baked town (ox, oy, o
 import re
 import numpy as np
 from mc import *
-import mc,phys,town,fountain,multi
+import mc,phys,town,fountain,multi,afar
 T=town.T;U=lambda v:round(v*10000);X0,Z0=-12800000,-9600000;TILE=640000;SQ=160000
 PN=town.PN;HULL=town.HULL;KIND=town.KIND;Y=-90                                       # displays stand this deep, with boxes that reach up to the real eye
 BIG='{width:22f,height:130f'
@@ -24,52 +24,42 @@ def arrays():
     a=T.PADS[0]
     for b in[(a[0],T.RZ,a[2],a[3])]+T.STATIONS:m|=(gx>b[0])&(gx<b[2])&(gz>b[1])&(gz<b[3])
     for x0,z0,x1,z1,_ in T.RECT:m|=(gx>x0-T.OFFSET)&(gx<x1+T.OFFSET)&(gz>z0-T.OFFSET)&(gz<z1+T.OFFSET)
-    b=(m.reshape(960,80,16)*(1<<np.arange(16))).sum(-1);o=['data modify storage ultra:land h set value []','data modify storage ultra:land d set value []','data modify storage ultra:land r set value []',f'data modify storage ultra:land e set value {ints(rings())}']
+    b=(m.reshape(960,80,16)*(1<<np.arange(16))).sum(-1);o=['data modify storage ultra:land h set value []','data modify storage ultra:land d set value []','data modify storage ultra:land r set value []']
     return o+[f'data modify storage ultra:land {n} append value {ints(r)}' for n,a in(('h',h),('d',d),('r',b)) for r in a]
 def pieces():
-    """Middle of every piece and how wide the box is that the game checks before it leaves it out (the camera hangs up to 6 m behind the eye)."""
+    """Middle of every piece and how wide the box is that the game checks before it leaves it out (the camera hangs up to 5.5 m behind the eye)."""
     n=len(sight.OWN);lo=np.full((n,3),1e9);hi=-lo;np.minimum.at(lo,sight.PIECE,town.P0.min(1));np.maximum.at(hi,sight.PIECE,town.P0.max(1));mid=(lo+hi)/2;mid[:,1]=town.CEN[sight.OWN,1];out=sight.OWN<144;c=town.CEN[sight.OWN[out]]
     mid[out]=np.stack([np.clip(mid[out,0],c[:,0]-7.5,c[:,0]+7.5),mid[out,1],np.clip(mid[out,2],c[:,2]-7.5,c[:,2]+7.5)],1)      # always inside its square: the shader tells the square from it, and near and far take turns by squares
-    return mid,np.ceil(2*np.maximum(hi-mid,mid-lo)[:,[0,2]].max(1)+14)
-FARS=[]
+    return mid,np.ceil(2*np.maximum(hi-mid,mid-lo)[:,[0,2]].max(1)+11.5)
 MARK=',"minecraft:enchantment_glint_override":true'       # the lighter pipeline of the town, see GLINT in item_v.glsl
-# What goes round with the eye, in rings: name, from ring .. to ring of the sea or number of the ring of grass, how far it reaches (see mat 19 and 21 in item_v.glsl)
-ROUND=(('grass0',0,14.),('grass1',1,28.),('grass2',2,56.),('sea0',(0,20),69.),('sea1',(20,28),251.));SPARE=12.
-def rings():
-    """For every square of 16 m a number whose bits say which rings can show anything there: open land for the grass, water for the sea. Where there is none the shader throws all of it away or puts it under the ground."""
-    x,z=np.meshgrid(T.X0+2.*np.arange(1280)+1,T.Z0+2.*np.arange(960)+1);tile=np.zeros(x.shape,bool)
-    for i,j in T.TILES:tile[j*32:j*32+32,i*32:i*32+32]=True
-    h=T.height(x.ravel(),z.ravel()).reshape(x.shape);u,v=((x-T.X0)//8).astype(int),((z-T.Z0)//8).astype(int);d=[T.DROP[v+a,u+b] for a in(0,1) for b in(0,1)];lo,hi=np.minimum.reduce(d),np.maximum.reduce(d)
-    kind=(~tile&(lo<=.34)&(h>=T.SEA+5.2),h-hi<=T.SEA+6.4);o=np.zeros((160,120),int)
-    for b,(n,_,r) in enumerate(ROUND):
-        m=np.pad(kind[n[:3]=='sea'].reshape(480,2,640,2).any((1,3)),80,constant_values=n[:3]=='sea');k=int((r+SPARE)//4)+2;y,x=np.mgrid[-k:k+1,-k:k+1];disc=np.hypot(np.maximum(abs(x)-1,0),np.maximum(abs(y)-1,0))*4<=r+SPARE;f=[a+2*k for a in m.shape]
-        o|=(np.fft.irfft2(np.fft.rfft2(m,f)*np.fft.rfft2(disc,f),f)[k:-k,k:-k][80:-80,80:-80]>.5).reshape(120,4,160,4).any((1,3)).T.astype(int)<<b
-    o=o.ravel();o[-1]=(1<<len(ROUND))-1;return o                                        # the last one is also read out at sea, where there is no square
-def blocks(P,here,ring):
-    """The far town in blocks of 320 m, the full ones (the city) of 160 m, so that the game can leave out what is behind the player. Very large faces, and those that go round with the eye or need the heavier pipeline (here: sea, grass, blocks of flats), stay in models that go with the player; ring tells which of ROUND a face belongs to, or -1."""
-    m=P.mean(1);big=np.ptp(P,axis=1).max(1)>400;k=np.clip((m[:,0]-T.X0)//320,0,7).astype(int)*6+np.clip((m[:,2]-T.Z0)//320,0,5).astype(int);n=np.bincount(k,minlength=48);k=k*4+np.where(n[k]>1500,((m[:,0]-T.X0)//160%2*2+(m[:,2]-T.Z0)//160%2).astype(int),0);k[big]=-1;k[here]=-1;k[ring>=0]=-2-ring[ring>=0];FARS.clear();o=[]
-    for b in np.unique(k).tolist():
-        q=np.nonzero(k==b)[0]
-        if b<0:o.append(('far' if b==-1 else ROUND[-2-b][0],q));continue
-        a=P[q].reshape(-1,3);lo,hi=a.min(0),a.max(0);FARS.append(((lo+hi)/2,(hi-lo)[[0,2]].max()));o.append((f'far{len(FARS)-1}',q))
-    return o
+VIEWS={}                                                                        # filled in by pack.py
+def fars(fn,V):
+    """V: afar.lists(). Two numbers for every square: what goes round with the eye, then the blocks of the far town with the parts of them that can be seen (block*1024 + bits)."""
+    n=len(afar.BLOCK);far=10**6;c=lambda k:round(k*100);way=[(round(far*np.cos(t)),round(far*np.sin(t))) for t in(np.arange(afar.WAYS)+.5)*2*np.pi/afar.WAYS]
+    L=[f'[I;{c(m[0])},{c(m[2])},{c(w)},{int(l)}]' for m,w,l in afar.BLOCK]+[f'[I;{c(x/100)},{c(z/100)},{far*5//4},0]' for x,z in way]
+    full=lambda lite:[(1<<len(afar.RINGS)-1),*[i*1024+(1<<len(q))-1 for i,q in enumerate(afar.PARTS)],*[(n+k)*1024+(1<<len(afar.SEA))-1 for k in range(afar.WAYS)]]
+    key=lambda k,b:'cuvw'[b]+(f't{k-10**6}' if k>=10**6 else str(k))
+    fn('fars','data modify storage ultra:see f set value {}','data modify storage ultra:see g set value {}',f'data modify storage ultra:see fb set value [{",".join(L)}]',f'data modify storage ultra:see fa set value {ints(full(0))}','data modify storage ultra:see fl set value ['+','.join('['+','.join(f'{m>>i&1}b' for i in range(afar.BITS))+']' for m in range(1<<afar.BITS))+']',
+       *[f'data modify storage ultra:see {"fg"[l]}.{key(k,b)} set value {ints([r&(9 if l else 15),*(q[:,0]*1024+q[:,1]).tolist()])}' for (k,b,l),(r,q) in V.items()])      # the light picture has the first ring of grass only
 def far(fn):
     # Drawn at the right place whatever the entity does; the entity only tells the game in which direction the block lies. Drawing it closer and smaller by the same factor covers the same part of the view.
-    # What is added last is drawn last, and what is hidden behind the houses then costs little: so a second set is put there now and then, and the first one goes a moment later, when the new one is on screen.
-    n=len(FARS);u=lambda b,i:f'0-0-0-{7+b}-{i:x}';HERE='0-0-0-0-6'
+    # What is added last is drawn last, and what is hidden behind the houses then costs little: so a second set is put there with every new square, and the first one goes a moment later, when the new one is on screen.
+    HERE='0-0-0-0-6';num=lambda k,v,t='int 1':f'execute store result storage ultra:g {k} {t} run scoreboard players get #{v} v'
     for b in(0,1):
-        one=lambda i,m,t:f'summon item_display ~ ~ ~ {{UUID:[I;0,0,{(7+b)<<16},{i}],Tags:["ultra","u.far{b}"],width:400f,height:900f,view_range:16f,brightness:{{block:3,sky:11}},item:{{id:"minecraft:stone",count:1,components:{{"minecraft:item_model":"ultra:{m}"{MARK if i<250 else ""}}}}}}}'
-        fn(f'far/new{b}',one(255,'far',0),*[one(250+i,q[0],0) for i,q in enumerate(ROUND)],calc('rgl=-1'),*[one(i,f'far{i}',0) for i in range(n)],calc(f'fsid={b};fk=6;'+';'.join(f'fpx{t}=9999999' for t in range(8))),*[f'function ultra:far/{b}{t}' for t in range(8)])
-        for t in range(8):fn(f'far/{b}{t}',[f'execute as {u(b,250+i)} at {HERE} run tp @s ~ ~ ~' for i in(*range(len(ROUND)),5)] if t==0 else [],calc('ffx=x//100;ffz=z//100'),when(f'abs(ffx-fpx{t})+abs(ffz-fpz{t})+abs(fy-fpy{t})//2<900','return 0'),calc(f'fpx{t}=ffx;fpz{t}=ffz;fpy{t}=fy'),*[l for i in range(t,n,8) for l in(calc(f'dx={round(FARS[i][0][0]*100)}-ffx;dz={round(FARS[i][0][2]*100)}-ffz;w={round(FARS[i][1]*100)}'),f'execute as {u(b,i)} run function ultra:far/at')])
-        fn(f'far/show{b}',*[l for i in range(len(ROUND)) for l in(calc(f'q=rg//{1<<i}%2'),when('q==0',f'data modify entity {u(b,250+i)} view_range set value 0f'),when('q==1',f'data modify entity {u(b,250+i)} view_range set value 16f'))])
-    fn('far/new',calc('fk=0'),'kill @e[type=item_display,tag=u.far0]','kill @e[type=item_display,tag=u.far1]',f'execute at {HERE} run function ultra:far/new0',calc('fk=0'))
-    fn('far/last',when('fk>0','return 0'),when('fsid==0',f'return run execute at {HERE} run function ultra:far/new1'),f'execute at {HERE} run function ultra:far/new0')
-    fn('far/at',calc('d=max(abs(dx),abs(dz));k=1000'),when('d>8000',calc('k=8000000//d')),calc('dx=ffx+dx*k//1000;dz=ffz+dz*k//1000;w=w*k//1000+2600+(1000-k)*24//10;fy_=fy-20000'),
-       # all at once: every such command reads and writes the whole entity. The numbers go through a list that is there already (load), so nothing has to be parsed. Wide enough for the 9 m the player may go before they move again
-       *[f'execute store result storage ultra:g far.{p} {t} 0.01 run scoreboard players get #{v} v' for p,t,v in(('Pos[0]','double','dx'),('Pos[1]','double','fy_'),('Pos[2]','double','dz'),('width','float','w'))],'data modify entity @s {} merge from storage ultra:g far')
-    # right after a jump or when they are new they cannot be found yet: then it is tried again in the next tick
-    fn('far/ring',calc('rgl=rg'),*[l for b in(0,1) for l in(f'function ultra:far/show{b}',when(f'fsid=={b}',f'execute unless entity {u(b,250)} run scoreboard players set #rgl v -1'))])
-    fn('far/go',when('rg!=rgl','function ultra:far/ring'),calc('t=now%8'),*[when(f'fsid=={b}',*[when(f't=={t}',f'function ultra:far/{b}{t}') for t in range(8)]) for b in(0,1)],when('fk>0',calc('fk-=1'),when('fk==0',when('fsid==0','kill @e[type=item_display,tag=u.far1]'),when('fsid==1','kill @e[type=item_display,tag=u.far0]'))))
+        one=lambda i,m,w,more,at='~ ~ ~':f'$summon item_display {at} {{UUID:[I;0,0,{(7+b)<<16},{i}],Tags:["ultra","u.far{b}"],width:{w}f,height:900f,view_range:16f,brightness:{{block:3,sky:11}},item:{{id:"minecraft:stone",count:1,components:{{"minecraft:item_model":"ultra:{m}",{more}"minecraft:custom_model_data":{{flags:$(f)}}}}}}}}'
+        fn(f'far/ring{b}',one(4095,'round','400',''));fn(f'far/put{b}',one('$(i)','far$(i)','$(w)','"minecraft:enchantment_glint_override":$(q),','$(x) ~ $(z)'))
+    fn('far/new',calc('fk=1;fp_=1;fsid=0'),'kill @e[type=item_display,tag=u.far0]','kill @e[type=item_display,tag=u.far1]')
+    fn('far/last',when('fk>0',calc('fp_=1'),'return 0'),calc('fp_=0'),when('celk==-2','return 0'),calc('fk=3;fsid=1-fsid;cx_=x//100;cz_=z//100'),'data modify storage ultra:g f set value [I;]',
+       when('celk>=0',calc(f'kt_=celk//480*30+celk%120//4;cx_=celk//120*{SQ//100}+{SQ//200+X0//100};cz_=celk%120*{SQ//100}+{SQ//200+Z0//100}'),num('k','celk'),num('t','kt_'),'data modify storage ultra:g v set value "f"',when('lite==1','data modify storage ultra:g v set value "g"'),'data modify storage ultra:g b set value "c"',*[when(f'celb=={i+1}',f'data modify storage ultra:g b set value "{c}"') for i,c in enumerate('uvw')],'function ultra:far/find with storage ultra:g'),
+       'execute unless data storage ultra:g f[0] run data modify storage ultra:g f set from storage ultra:see fa',f'execute at {HERE} run function ultra:far/set')
+    fn('far/find','$data modify storage ultra:g f set from storage ultra:see $(v).$(b)$(k)','execute unless data storage ultra:g f[0] run function ultra:far/tile with storage ultra:g');fn('far/tile','$data modify storage ultra:g f set from storage ultra:see $(v).$(b)t$(t)')
+    put=lambda n:[when(f'fsid=={b}',f'function ultra:far/{n}{b} with storage ultra:g c') for b in(0,1)]
+    fn('far/set','execute store result score #m_ v run data get storage ultra:g f[0]','data remove storage ultra:g f[0]','data modify storage ultra:g c set value {}',when('m_>0',num('m','m_'),'function ultra:far/bits with storage ultra:g',put('ring')),'function ultra:far/next')
+    fn('far/bits','$data modify storage ultra:g c.f set from storage ultra:see fl[$(m)]');fn('far/what','$data modify storage ultra:g o set from storage ultra:see fb[$(i)]','$data modify storage ultra:g c.f set from storage ultra:see fl[$(m)]','$data modify storage ultra:g c.i set value $(i)')
+    # Its middle, drawn in to 80 m from the middle of the square; as wide as it looks from there, and wider by what the player can be off the middle and the camera behind the player
+    fn('far/next','execute unless data storage ultra:g f[0] run return 0','execute store result score #i_ v run data get storage ultra:g f[0]','data remove storage ultra:g f[0]',calc('m_=i_%1024;i_=i_//1024'),num('i','i_'),num('m','m_'),'function ultra:far/what with storage ultra:g',*[f'execute store result score #{v} v run data get storage ultra:g o[{i}]' for i,v in enumerate(('dx','dz','w_','q_'))],
+       calc('dx-=cx_;dz-=cz_;d=max(abs(dx),abs(dz));kf_=1000'),when('d>8000',calc('kf_=8000000//d')),calc('dx=cx_+dx*kf_//1000;dz=cz_+dz*kf_//1000;w_=w_*(kf_+1)//1000+1800-kf_*4//10'),num('c.x','dx','double 0.01'),num('c.z','dz','double 0.01'),num('c.w','w_','float 0.01'),'data modify storage ultra:g c.q set value false',when('q_==1','data modify storage ultra:g c.q set value true'),put('put'),'function ultra:far/next')
+    fn('far/go',when('fk>0',calc('fk-=1'),when('fk==0',when('fsid==0','kill @e[type=item_display,tag=u.far1]'),when('fsid==1','kill @e[type=item_display,tag=u.far0]'),when('fp_==1','function ultra:far/last'))))
 def functions(fn):
     # --- ground: in #gx #gz, out #gh (road level) and #gl (surface to stand on), #pave
     fn('ground',calc(f'u_=clamp(gx-({X0}),0,25599000);w_=clamp(gz-({Z0}),0,19199000);i_=u_//80000;j_=w_//80000;u_%=80000;w_%=80000;i2=i_+1;j2=j_+1;a_=(gx-({X0}))//20000;b_=clamp((gz-({Z0}))//20000,0,959);k_=clamp(a_//16,0,79);a_%=16'),
@@ -157,16 +147,16 @@ def functions(fn):
     fn('npc/at_','$function ultra:npc/at {sx:$(sx),sy:$(sy),sz:$(sz),sh:$(sh),job:$(job),kk_:$(kk_),t:"$(t)"}')
     for D,n,p in((sq,'sq','q'),(pp,'pp','m'),(lo,'lo','p'),(ld,'ld','l')):
         for k,l in D.items():fn(f'{n}/{k}',[c.replace('{Tags:["ultra",',f'{{Tags:["ultra","{p}{k}",') for c in l],[f'tag @e[type=item_display,tag=u.new] add {p}{k}','tag @e[type=item_display,tag=u.new] add u.own',f'tag @e[type=item_display,tag=u.new] remove u.new'] if n=='lo' else [],f'scoreboard players set #{k}_ r.{n} 1')
-    V=sight.lists();print('pieces',len(L),'things',num,'kinds',len(kinds),'views',len(V),'longest',max(len(a)+len(b) for a,b in V.values()))
+    fars(fn,VIEWS);V=sight.lists();print('pieces',len(L),'things',num,'kinds',len(kinds),'views',len(V),'longest',max(len(a)+len(b) for a,b in V.values()))
     chunk=lambda n,A:[f'data modify storage ultra:see {n} set value []',*[f'data modify storage ultra:see {n} append value [{",".join(A[q:q+500])}]' for q in range(0,len(A),500)]]
     fn('views','data modify storage ultra:see p set value {}',chunk('i',E),chunk('h',H),*[f'data modify storage ultra:see p.{x}{"cuvw"[b]}{k} set value {ints(l)}' for (k,b),v in V.items() for x,l in zip(('','x'),sight.apart(k,*v)) if len(l) or not x],*[f'data modify storage ultra:see p.{n}{k} set value {ints(l)}' for n,D in(('ts',ts),('tr',tr),('th',th)) for k,l in D.items()])
     # another square, or up the stairs: what is on the new list and there already stays, the rest is put there or taken away
     fn('cell',when('celr>0',calc('celr-=1'),when('celr==0',calc('celk=-2;cela+=1'))),calc(f'k_=(x-({X0}))//{SQ}*120+(z-({Z0}))//{SQ};b_=0;t=y-floor'),when('k_!=celx',calc('celx=k_;gx=x;gz=z'),'function ultra:frame',calc('cely=oy'),when('town==0',calc('cely=-900000000')),when('tn==-1',calc('cely=-1000000000'))),when('cely==-1000000000',calc('k_=-1')),when('cely>-900000000',calc('t=y-cely'),when('t>26000',calc('b_=1'))),when('k_>=0 and t>90000',calc('b_=2')),when('k_>=0 and t>260000',calc('b_=3')),when('k_==celk and b_==celb','return 0'),when('celk!=-2',calc('cela=0;celr=0')),calc('celk=k_;celb=b_;celm=0'),
-       'function ultra:cell/off','execute store result storage ultra:g k int 1 run scoreboard players get #k_ v','function ultra:cell/rings with storage ultra:g','data modify storage ultra:g b set value "c"',*[when(f'b_=={i+1}',f'data modify storage ultra:g b set value "{c}"') for i,c in enumerate('uvw')],'data modify storage ultra:g a set value [I;]','function ultra:cell_ with storage ultra:g',when('lite==0','function ultra:cell_x with storage ultra:g'),when('lite==1',calc('t=rg//2%4;rg-=t*2')),'function ultra:cell/next',
+       'function ultra:cell/off','execute store result storage ultra:g k int 1 run scoreboard players get #k_ v','data modify storage ultra:g b set value "c"',*[when(f'b_=={i+1}',f'data modify storage ultra:g b set value "{c}"') for i,c in enumerate('uvw')],'data modify storage ultra:g a set value [I;]','function ultra:cell_ with storage ultra:g',when('lite==0','function ultra:cell_x with storage ultra:g'),'function ultra:cell/next',
        'function ultra:cell/sweep',when('celm==1 and cela<8',calc('celr=10')),'function ultra:far/last')
     # what this player can see carries their mark (u.w0 to u.w7); what nobody has marked goes
     none=''.join(f',tag=!u.w{k}' for k in range(multi.SLOTS));fn('cell/off','tag @e[type=item_display,tag=u.w] remove u.w');fn('cell/sweep',f'kill @e[type=item_display,tag=u.tw{none}]',f'execute as @e[type=item_display,tag=u.prop,tag=!u.own{none}] run function ultra:cell/left')
-    fn('cell/rings','$execute store result score #rg v run data get storage ultra:land e[$(k)]');fn('cell_','$data modify storage ultra:g a set from storage ultra:see p.$(b)$(k)');fn('cell_x','$data modify storage ultra:g a append from storage ultra:see p.x$(b)$(k)[]')
+    fn('cell_','$data modify storage ultra:g a set from storage ultra:see p.$(b)$(k)');fn('cell_x','$data modify storage ultra:g a append from storage ultra:see p.x$(b)$(k)[]')
     num=lambda k,v:f'execute store result storage ultra:g {k} int 1 run scoreboard players get #{v} v'
     fn('cell/next','execute unless data storage ultra:g a[0] run return 0','execute store result score #i_ v run data get storage ultra:g a[0]','data remove storage ultra:g a[0]','data modify storage ultra:g l set value "i"',calc('af_=0'),when('i_>=200000',calc('af_=1;i_-=100000')),when('i_>=100000',calc('i_-=100000'),'data modify storage ultra:g l set value "h"'),
        calc('q_=i_//500;i_=i_%500'),num('q','q_'),num('i','i_'),'function ultra:cell/get with storage ultra:g','scoreboard players set #ok_ v 0','execute store success score #ok_ v run function ultra:cell/has with storage ultra:g e','execute if score #ok_ v matches 0 run function ultra:cell/new with storage ultra:g','function ultra:cell/next')
