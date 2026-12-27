@@ -1,11 +1,11 @@
-"""Build the world: python3 build.py. Needs the 26.3 client jar and NumPy."""
+"""Build the world: python3 build.py. Needs the client jar of the game (jar.py) and NumPy."""
 from pathlib import Path
 import gzip,json,re,shutil,struct,subprocess,zipfile
 import numpy as np
-import guns,mc,logic,multi,sounds,sheet,shade,town,people,skins,ui,world,afar,sight,fountain
+import guns,jar,mc,logic,multi,sounds,sheet,shade,town,people,skins,ui,world,afar,sight,fountain
 from shapes import MAT
 LONG=44.                                                                        # half size of the pieces draped over the land
-ROOT=Path(__file__).parent;BUSES=10;FACES=393216;JAR=Path.home()/'.minecraft/versions/26.3/26.3.jar';NAME='ULTRA';OUT=ROOT/'dist/ULTRA';SH=ROOT/'shaders'
+ROOT=Path(__file__).parent;BUSES=10;FACES=393216;NAME='ULTRA';OUT=ROOT/'dist/ULTRA';SH=ROOT/'shaders'
 def text(p,s):p.parent.mkdir(parents=True,exist_ok=True);p.write_text(s,encoding='utf8')
 def data(p,o,**k):text(p,json.dumps(o,ensure_ascii=False,**(k or dict(separators=(',',':'))))+'\n')
 def swap(s,old,new):
@@ -231,7 +231,7 @@ def street(s,u,models):
     lim=[Q[n+'_lim'] for n in town.PN]+[np.array((.23,.88,.17))];return TEX,TILES,vec('vec3','LIM',lim)+vec('float','RAD',[np.linalg.norm(l) for l in lim]),im.shape
 def resources(rp):
     u,mc=rp/'assets/ultra',rp/'assets/minecraft'
-    data(rp/'pack.mcmeta',dict(pack=dict(min_format=[97,1],max_format=[97,1],description=NAME)))
+    data(rp/'pack.mcmeta',dict(pack=dict(min_format=jar.RES,max_format=jar.RES,description=NAME)))
     s=sheet.Sheet(FACES);models={};z=lambda n:np.zeros((n,4,3));cell=lambda r,c=0:s.quads(5|c<<3,z(len(r)),z(len(r)),l8=np.repeat(np.array([(i,0,0) for i in r])[:,None],4,1))
     models['bus0']=(np.concatenate([cell([0],1),cell(range(17)),cell(range(40,44))]),None)
     for k in range(1,BUSES):models[f'bus{k}']=(cell(range(40+4*k,44+4*k)),None)
@@ -267,8 +267,8 @@ def resources(rp):
     for k in range(1,multi.SLOTS):                                                             # the bodies of the other players
         for f in('pose.vsh','outline.vsh','trace.fsh','form.fsh','spots.vsh','body.vsh','body.fsh','gun.vsh','gun.fsh'):text(post/f.replace('.',f'{k}.'),(post/f).read_text().replace('require\n',f'require\n#define OTHER {k}\n',1))
     for n in('sun','soft','light','busy','final','cast',*[f'{n}{k or ""}' for n in('trace','body') for k in range(multi.SLOTS)]):text(post/f'{n}_l.fsh',(post/f'{n}.fsh').read_text().replace('require\n','require\n#define LITE\n',1))
-    with zipfile.ZipFile(JAR) as jar:
-        read=lambda n:jar.read('assets/minecraft/shaders/core/'+n).decode()
+    with zipfile.ZipFile(jar.JAR) as z:
+        read=lambda n:z.read('assets/minecraft/shaders/core/'+n).decode()
         shared='#include <minecraft:globals.glsl>\n#include <ultra:light.glsl>\n#include <ultra:frame.glsl>\n'
         blank='\n    if(ultra()){\n        send();\n    #ifdef GLINT\n        texCoordGlint=vec2(0.);\n    #endif\n        return;\n    }\n    uFlat=ivec4(0);\n'
         # the outline of the invisible blocks round the eye is not wanted; in creative mode lines are drawn as ever
@@ -299,17 +299,17 @@ def resources(rp):
         k=np.zeros((3,5,4),np.uint8);k[...,3]=255;sheet.png(rp/'assets/minecraft/textures/misc/vignette.png',k)      # the game's own dark edge covers the whole picture: black takes nothing away, and known by its size it is not drawn at all
         f=read('position_tex_color.vsh');i=f.rindex('}');text(mc/'shaders/core/position_tex_color.vsh',swap(f[:i]+'    if(textureSize(Sampler0,0)==ivec2(5,3))gl_Position=vec4(2.,2.,2.,1.);\n}\n','void main() {','uniform sampler2D Sampler0;\nvoid main() {'))
         q='assets/minecraft/textures/gui/sprites/hud/'
-        for n in jar.namelist():
+        for n in z.namelist():
             if n.startswith(q) and n.endswith('.png') and n[len(q):].startswith(('heart/','food','armor','air','experience','hotbar','crosshair','jump_bar','locator')):
-                w,h=struct.unpack('>II',jar.read(n)[16:24]);k=np.frombuffer(subprocess.run(['ffmpeg','-v','error','-i','-','-f','rawvideo','-pix_fmt','rgba','-'],input=jar.read(n),stdout=subprocess.PIPE,check=True).stdout,np.uint8).reshape(h,w,4).copy()
+                w,h=struct.unpack('>II',z.read(n)[16:24]);k=np.frombuffer(subprocess.run(['ffmpeg','-v','error','-i','-','-f','rawvideo','-pix_fmt','rgba','-'],input=z.read(n),stdout=subprocess.PIPE,check=True).stdout,np.uint8).reshape(h,w,4).copy()
                 k[...,3]=np.where(k[...,3]>0,k[...,3]&0xf8|5,0);k[...,:3]=k[...,:3]&0xfc|np.array([1,2,3],np.uint8);sheet.png(rp/n,k)      # marked in the lowest bits: the shader leaves them out while playing, creative mode shows them
-                if n+'.mcmeta' in jar.namelist():(rp/(n+'.mcmeta')).write_bytes(jar.read(n+'.mcmeta'))
+                if n+'.mcmeta' in z.namelist():(rp/(n+'.mcmeta')).write_bytes(z.read(n+'.mcmeta'))
     # --- post effect
     main='minecraft:main'
     t=lambda k,target,depth=False,smooth=False:dict(sampler_name=k,target=target,use_depth_buffer=depth,bilinear=smooth)
     tex=lambda k,n,w,h,smooth=False:dict(sampler_name=k,location='ultra:'+n,width=w,height=h,bilinear=smooth)
     step=lambda vert,frag,out,*i,**un:dict(vertex_shader=vert,fragment_shader=f'ultra:post/{frag}',inputs=list(i),output=out,**un)
-    rays=(tex('Near','near',2304,1280),tex('Far','far',3200,1920));around=(t('Grid','grid'),tex('Vol','vol',VOL[1],VOL[0],True),tex('Probe','probe',576,2560,True));arms=tuple(tex(k.capitalize(),'gun_'+k,guns.ART[k].shape[1],guns.ART[k].shape[0],True) for k in('relief','colour','normal'));quad='minecraft:core/screenquad';small=dict(width=320,height=180);way=lambda x,y:dict(uniforms=dict(Blur=[dict(name='Direction',type='vec2',value=[x,y])]))
+    rays=(tex('Near','near',2304,1280),tex('Far','far',3200,1920));around=(t('Grid','grid'),tex('Vol','vol',VOL[1],VOL[0],True),tex('Probe','probe',576,2560,True));arms=tuple(tex(k.capitalize(),'gun_'+k,guns.ART[k].shape[1],guns.ART[k].shape[0],True) for k in('relief','colour','normal'));quad='minecraft:core/screentriangle';small=dict(width=320,height=180);way=lambda x,y:dict(uniforms=dict(Blur=[dict(name='Direction',type='vec2',value=[x,y])]))
     # four of them: alone or with the bodies of the others, and both once more as the light picture for slow computers (/trigger lite, see look/pick in logic.py): a quarter of the rays to the sun, no glow, no smoothing of edges
     def frame(L,alone):
         half=dict(width=480,height=270) if L else dict(width=960,height=540)
@@ -338,7 +338,7 @@ def split(F):
 def datapack(to):
     """Two packs: ultra is the game, ultra_map the town. The town is loaded first."""
     dp=to/'ultra';mp=to/'ultra_map'
-    for d,t in((dp,NAME),(mp,NAME+' map')):data(d/'pack.mcmeta',dict(pack=dict(min_format=[121,0],max_format=[121,0],description=t)))
+    for d,t in((dp,NAME),(mp,NAME+' map')):data(d/'pack.mcmeta',dict(pack=dict(min_format=jar.DATA,max_format=jar.DATA,description=t)))
     for n in('load','tick'):data(dp/f'data/minecraft/tags/function/{n}.json',dict(values=['ultra:'+n]))
     data(mp/'data/minecraft/tags/function/load.json',dict(values=['map:setup']))
     F=mc.fold(logic.functions());G,M=split(F)

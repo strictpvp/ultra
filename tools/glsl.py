@@ -1,7 +1,9 @@
 """Expands the includes of the item shaders and lets glslang look at them (the built resource pack must exist)."""
 import re,subprocess,zipfile,sys
 from pathlib import Path
-R=Path(__file__).resolve().parents[1];jar=zipfile.ZipFile(Path.home()/'.minecraft/versions/26.3/26.3.jar');T=Path(sys.argv[1]);seen=set()
+sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
+from jar import JAR
+R=Path(__file__).resolve().parents[1];jar=zipfile.ZipFile(JAR);T=Path(sys.argv[1]);seen=set()
 def inc(m):
     ns,n=m[1].split(':')
     if m[1] in seen:return ''

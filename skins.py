@@ -2,7 +2,8 @@
 import zlib,struct,zipfile
 from pathlib import Path
 import numpy as np
-JAR=Path.home()/'.minecraft/versions/26.3/26.3.jar';NONE=(255,0,255);N=128;A=lambda *c:np.array(c,float)
+from jar import JAR
+NONE=(255,0,255);N=128;A=lambda *c:np.array(c,float)
 def readpng(b):
     p=8;d=b'';pal=trn=None
     while p<len(b):
